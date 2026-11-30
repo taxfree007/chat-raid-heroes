@@ -53,7 +53,7 @@ button:hover { background: #6f5628; }
 .tile small { display: block; font-size: 11px; color: #a8997a; white-space: pre-line; }
 .grp { margin: 10px 0 3px; font: 700 12px Georgia, serif; color: #f0cf7a; letter-spacing: 1.5px; text-transform: uppercase; }
 .grp:first-child { margin-top: 0; }
-.opt { display: grid; grid-template-columns: 76px 1fr; gap: 6px; align-items: center; padding: 5px 0; border-top: 1px solid rgba(184,146,63,.2); }
+.opt { display: grid; grid-template-columns: 84px 1fr; gap: 6px; align-items: center; padding: 5px 0; border-top: 1px solid rgba(184,146,63,.2); }
 .opt > span { color: #d8c9a8; font-size: 12px; text-transform: uppercase; letter-spacing: .4px; }
 .step { display: grid; grid-template-columns: 30px 1fr 30px; gap: 4px; align-items: center; }
 .step button { padding: 3px 0; font-size: 15px; line-height: 1.2; }

@@ -320,22 +320,34 @@ function drawBuilder(focusKey) {
   } else {
     const group = text => box.appendChild(el('h3', 'grp', text));
     const names = list => list.map(e => e[0]);
+    const NONE = 'linear-gradient(135deg, #14100c 44%, #c8322a 44%, #c8322a 56%, #14100c 56%)';   // the "no colour" swatch
     group('Body');
     swatches('Skin', R.skins.map((c, i) => ['Skin tone ' + (i + 1), c]), ...field('skin'));
     stepper('Build', names(A.BUILDS), ...field('build'));
     stepper('Height', names(A.HEIGHTS), ...field('height'));
+    stepper('Head size', names(A.HEAD_SIZES), ...field('head'));
     if (A.FEATURE[B.race]) stepper(A.FEATURE[B.race], names(A.FEATURE_SIZES), ...field('feature'));
-    group('Head');
+    group('Hair');
     stepper('Hair', A.HAIR_STYLES, ...field('hair'));
     swatches('Hair colour', A.HAIR_COLORS, ...field('hairColor'));
+    swatches('Streak', [['No streak', NONE]].concat(A.HAIR_COLORS), ...field('streak'));
     if (L.body === 0) stepper('Beard', A.BEARDS, ...field('beard'));
+    group('Face');
+    stepper('Jaw', A.JAWS, ...field('jaw'));
     swatches('Eyes', A.EYES, ...field('eyes'));
-    stepper('Face', A.FACES, ...field('face'));
+    stepper('Eye shape', A.EYE_SHAPES, ...field('eyeShape'));
+    stepper('Brows', A.BROWS, ...field('brows'));
+    if (B.race !== 'minotaur') stepper('Nose', A.NOSES, ...field('nose'));
+    stepper('Mouth', A.FACES, ...field('face'));
     stepper('Mark', A.MARKS, ...field('mark'));
     group('Extras');
     stepper('Accessory', A.ACCESSORIES, ...field('acc'));
     stepper('Pet', A.PETS, ...field('pet'));
     swatches('Accent', A.ACCENTS, ...field('accent'));
+    group('Starter clothes');
+    stepper('Outfit', A.RAG_STYLES, ...field('ragStyle'));
+    swatches('Cloth', A.RAGS.map(r => [r[0], r[1]]), ...field('rags'));
+    stepper('Feet', A.FEET, ...field('feet'));
     group('Gear');
     swatches('Gear colour', A.DYES.map(([n, c]) => [n, c || K.color]), ...field('dye'));
     segmented('Headgear', [[1, 'Show'], [0, 'Hide']], ...field('helm'));
@@ -343,7 +355,7 @@ function drawBuilder(focusKey) {
     if (base) gearOpts.unshift(['mine', 'Mine']);
     segmented('Preview gear', gearOpts, () => B.gear, v => { B.gear = v; });
     if (A.RARITY[B.gear]) segmented('Preview style', [[0, 'Style 1'], [1, 'Style 2'], [2, 'Style 3']], () => B.style, v => { B.style = v; });
-    tip = 'Accent is the colour of war paint, tattoos, scarves, flowers, feathers, pendants, pet collars and the slime. Preview gear only shows what loot can look like: every item kind has several shapes, and which one you get is up to the boss.';
+    tip = 'Accent is the colour of face paint, tattoos, scarves, bows, headbands, pet collars, the slime and the dragonling. Starter clothes and feet show until you win a chest or leg piece. Preview gear only shows what loot can look like: every item kind has several shapes, and which one you get is up to the boss.';
   }
   $('btip').textContent = tip; $('btip').classList.toggle('hidden', !tip);
   $('bnext').classList.toggle('hidden', step === 3);
@@ -370,7 +382,7 @@ function randomise() {
   for (const [k, n] of A.LOOK_FIELDS) B.look[k] = pick(n);
   B.look.helm = 1;
   if (B.look.body === 1) B.look.beard = 0;
-  for (const [k, keep] of [['mark', 0.5], ['acc', 0.5], ['pet', 0.4], ['build', 0.5], ['height', 0.5], ['feature', 0.5]]) if (Math.random() > keep) B.look[k] = 0;
+  for (const [k, keep] of [['mark', 0.5], ['acc', 0.5], ['pet', 0.4], ['build', 0.5], ['height', 0.5], ['feature', 0.5], ['head', 0.4], ['streak', 0.3], ['jaw', 0.6], ['nose', 0.7], ['brows', 0.7]]) if (Math.random() > keep) B.look[k] = 0;
   drawBuilder();
 }
 async function copyCommand() {

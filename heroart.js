@@ -26,6 +26,11 @@ const RACES = {
   goblin:   { name: 'Goblin',   h: 0.62, w: 0.95, head: 15, hair: 0, fhair: 6,  hairColor: 0, skins: ['#8fbf3f', '#b0d060', '#6f9f3a', '#c8c060', '#5f8f6a'] },
   minotaur: { name: 'Minotaur', h: 1.20, w: 1.40, head: 16, hair: 0, fhair: 9,  hairColor: 1, skins: ['#8a5a3a', '#b08a62', '#5a3a26', '#d8d0c0', '#3a3030'] },
 };
+// three more skin tones per race, added later (a saved look stores the position in the list)
+const MORE_SKINS = { human: ['#f7e3d4', '#b0764f', '#4a2d1b'], dwarf: ['#f3d9c4', '#b07a55', '#4f3320'], elf: ['#f7e6d6', '#b9e0c8', '#5a4636'],
+  gnome: ['#e8d0f0', '#c8e8f0', '#6a4a36'], orc: ['#3f6a2a', '#a8c070', '#5a7a8a'], troll: ['#2f6f7f', '#9ad0c0', '#8a6fb0'],
+  undead: ['#8f9a90', '#c8d8d0', '#7a8f7a'], goblin: ['#4f7f2a', '#d0e080', '#8f9f3a'], minotaur: ['#6a4a3a', '#c8a880', '#8a8a92'] };
+for (const k of Object.keys(MORE_SKINS)) RACES[k].skins.push(...MORE_SKINS[k]);
 const RACE_KEYS = Object.keys(RACES);
 // stat = the class's main stat (damage and healing). hp/dmg are level-1 values: hp / 10 is the starting Stamina,
 // dmg the starting main stat. heal = chance that an action is a heal instead of an attack.
@@ -81,7 +86,7 @@ function statsOf(d) {
   crit = Math.min(CRIT_CAP, crit);
   return { sta, main, stat: K.stat, hp: sta * 10, dmg: main, critPct: crit, crit: crit / 100 };
 }
-const heroHeight = d => 46 * RACES[d.race].h * HEIGHTS[lookOf(d).height][1] + RACES[d.race].head * 2;
+const heroHeight = d => { const L = lookOf(d); return 46 * RACES[d.race].h * HEIGHTS[L.height][1] + RACES[d.race].head * 2 * HEAD_SIZES[L.head][1]; };
 // What a hero has in a slot before winning anything ('' = nothing at all).
 const STARTER = { sword: 'Wooden Sword', axe: 'Stone Hatchet', mace: 'Gnarled Club', dagger: 'Rusty Shiv', staff: 'Crooked Branch', bow: 'Twig Bow' };
 function starterName(d, slot) {
@@ -125,37 +130,53 @@ const TRINKETS = [['Signet', 'Amulet', 'Fang', 'Coin'], ['Star Charm', 'Watching
 // ───────────────────────── looks ─────────────────────────
 const BODIES = ['Male', 'Female'];
 // Every list below only ever grows at the end: saved looks store positions in these lists.
-const HAIR_STYLES = ['Bald', 'Short', 'Long', 'Mohawk', 'Topknot', 'Puffy', 'Ponytail', 'Spiky', 'Bob', 'Braid', 'Bun', 'Pigtails', 'Afro', 'Dreadlocks', 'Quiff'];
+const HAIR_STYLES = ['Bald', 'Short', 'Long', 'Mohawk', 'Topknot', 'Puffy', 'Ponytail', 'Spiky', 'Bob', 'Braid', 'Bun', 'Pigtails', 'Afro', 'Dreadlocks', 'Quiff',
+  'Side swept', 'Long curls', 'Twin buns', 'Fringe', 'Wild mane', 'High ponytail', 'Flat top', 'Curtains', 'Shaved sides'];
 const HAIR_COLORS = [['Black', '#1d1d1d'], ['Dark brown', '#3b2416'], ['Brown', '#5a3a22'], ['Ginger', '#b5562a'], ['Blond', '#e9d27a'], ['White', '#e8e8e8'],
-  ['Grey', '#6b6f7a'], ['Red', '#e2572b'], ['Pink', '#ff7ab8'], ['Blue', '#3f7fd6'], ['Green', '#4fae5a'], ['Purple', '#8b55c9'], ['Silver', '#b9c2cf'], ['Teal', '#2bb3a3']];
-const BEARDS = ['None', 'Stubble', 'Short beard', 'Long beard', 'Moustache', 'Goatee', 'Braided beard'];
+  ['Grey', '#6b6f7a'], ['Red', '#e2572b'], ['Pink', '#ff7ab8'], ['Blue', '#3f7fd6'], ['Green', '#4fae5a'], ['Purple', '#8b55c9'], ['Silver', '#b9c2cf'], ['Teal', '#2bb3a3'],
+  ['Orange', '#f08a2a'], ['Lavender', '#b9a3e8'], ['Mint', '#8fe0b8'], ['Platinum', '#f4efd8']];
+const BEARDS = ['None', 'Stubble', 'Short beard', 'Long beard', 'Moustache', 'Goatee', 'Braided beard', 'Mutton chops', 'Handlebar', 'Full beard', 'Soul patch', 'Forked beard'];
 // [name, colour, glows]
 const EYES = [['Dark', '#1b1b1b'], ['Blue', '#3f8fe0'], ['Green', '#3fae5a'], ['Amber', '#d9982a'], ['Red', '#d0342c'], ['Glowing gold', '#ffe14a', 1],
-  ['Violet', '#9a5cd6'], ['Grey', '#8a94a3'], ['Glowing blue', '#5fe3ff', 1], ['Glowing red', '#ff4a3a', 1]];
-const MARKS = ['None', 'Scar', 'War paint', 'Eyepatch', 'Rosy cheeks', 'Freckles', 'Tattoo', 'Bandage'];
+  ['Violet', '#9a5cd6'], ['Grey', '#8a94a3'], ['Glowing blue', '#5fe3ff', 1], ['Glowing red', '#ff4a3a', 1],
+  ['Pink', '#ff7ab8'], ['Teal', '#2bb3a3'], ['Pale', '#dfe6ee'], ['Glowing green', '#7dff8a', 1], ['Glowing violet', '#c98bff', 1]];
+const MARKS = ['None', 'Scar', 'War paint', 'Eyepatch', 'Rosy cheeks', 'Freckles', 'Tattoo', 'Bandage', 'Mole', 'Eye scar', 'Whisker stripes', 'Star', 'Mask paint', 'Chin stripe'];
 const DYES = [['Class colour', ''], ['Crimson', '#b8322a'], ['Royal blue', '#2f5fc4'], ['Forest', '#2f7d3a'], ['Gold', '#d9a521'], ['Purple', '#7a3fb0'],
-  ['Teal', '#1f9a8a'], ['White', '#e9e6de'], ['Black', '#34323a'], ['Pink', '#d65a9a']];
-const BUILDS = [['Average', 1], ['Slim', 0.87], ['Stocky', 1.15]];          // [name, width]
-const HEIGHTS = [['Average', 1], ['Short', 0.9], ['Tall', 1.1]];             // [name, height]
-const FACES = ['Calm', 'Smile', 'Grin', 'Frown', 'Angry', 'Surprised'];
+  ['Teal', '#1f9a8a'], ['White', '#e9e6de'], ['Black', '#34323a'], ['Pink', '#d65a9a'], ['Orange', '#d9772a'], ['Sky', '#5fb0e8'], ['Brown', '#7a5230']];
+const BUILDS = [['Average', 1], ['Slim', 0.87], ['Stocky', 1.15], ['Thin', 0.78], ['Broad', 1.28]];          // [name, width]
+const HEIGHTS = [['Average', 1], ['Short', 0.9], ['Tall', 1.1], ['Very short', 0.82], ['Very tall', 1.18]];             // [name, height]
+const FACES = ['Calm', 'Smile', 'Grin', 'Frown', 'Angry', 'Surprised', 'Smirk', 'Open smile', 'Whistle'];
 // the part of a race that can be small, normal or large (races not listed have none)
 const FEATURE = { elf: 'Ears', goblin: 'Ears', orc: 'Tusks', troll: 'Tusks', minotaur: 'Horns' };
 const FEATURE_SIZES = [['Normal', 1], ['Small', 0.6], ['Large', 1.45]];
-const ACCESSORIES = ['None', 'Earring', 'Glasses', 'Flower', 'Scarf', 'Necklace', 'Feather'];
+const ACCESSORIES = ['None', 'Earring', 'Glasses', 'Flower', 'Scarf', 'Necklace', 'Feather', 'Monocle', 'Headband', 'Bow', 'Goggles', 'Bandana mask', 'Earmuffs'];
 // accent: war paint, tattoo, scarf, flower, feather, pendant, pet collar and the slime
 const ACCENTS = [['Red', '#c8322a'], ['Orange', '#e8862a'], ['Yellow', '#f0cf3a'], ['Green', '#3fae5a'], ['Teal', '#2bb3a3'], ['Blue', '#3f7fd6'],
-  ['Purple', '#8b55c9'], ['Pink', '#ff7ab8'], ['White', '#f0ece2'], ['Black', '#2a2830']];
-const PETS = ['None', 'Cat', 'Dog', 'Owl', 'Slime'];
+  ['Purple', '#8b55c9'], ['Pink', '#ff7ab8'], ['White', '#f0ece2'], ['Black', '#2a2830'], ['Gold', '#e2b84a'], ['Lime', '#a8e03a']];
+const PETS = ['None', 'Cat', 'Dog', 'Owl', 'Slime', 'Bat', 'Rabbit', 'Frog', 'Dragonling'];
+// newer choices: the shape of the head and face, a streak in the hair, and what the starter clothes look like
+const HEAD_SIZES = [['Normal', 1], ['Small', 0.88], ['Large', 1.14]];
+const JAWS = ['Round', 'Square', 'Pointed', 'Chubby'];
+const EYE_SHAPES = ['Round', 'Big', 'Narrow', 'Sleepy', 'Lashes', 'Tall'];
+const BROWS = ['None', 'Thin', 'Thick', 'Bushy', 'Arched'];
+const NOSES = ['None', 'Button', 'Round', 'Pointed', 'Wide'];
+const RAGS = [['Sackcloth', '#8c7656', '#5f4e38'], ['Grey', '#8a8a86', '#5c5c5a'], ['Moss', '#6f8050', '#4a5636'], ['Rust', '#9a5a3a', '#6b3c26'], ['Navy', '#4a5a80', '#303c58'],
+  ['Plum', '#7a5078', '#523452'], ['Charcoal', '#4a4640', '#2e2b27'], ['Bleached', '#d8cfb8', '#a89e86'], ['Mustard', '#b89a3a', '#7d6826'], ['Teal', '#4a8a80', '#305e56']];   // [name, cloth, shade]
+const RAG_STYLES = ['Tunic', 'Open vest', 'Sash', 'Striped', 'Patched', 'One shoulder'];
+const FEET = ['Bare', 'Sandals', 'Boots', 'Wraps'];
 // [field, number of choices] in the order they are packed into a look code. look.body (0 male, 1 female) is packed separately.
 // New fields go at the end, and 0 must be their plain default.
-const LOOK_FIELDS = [['skin', 5], ['hair', HAIR_STYLES.length], ['hairColor', HAIR_COLORS.length], ['beard', BEARDS.length],
+const LOOK_FIELDS = [['skin', 8], ['hair', HAIR_STYLES.length], ['hairColor', HAIR_COLORS.length], ['beard', BEARDS.length],
   ['eyes', EYES.length], ['mark', MARKS.length], ['dye', DYES.length], ['helm', 2],
   ['build', BUILDS.length], ['height', HEIGHTS.length], ['face', FACES.length], ['feature', FEATURE_SIZES.length],
-  ['acc', ACCESSORIES.length], ['accent', ACCENTS.length], ['pet', PETS.length]];
+  ['acc', ACCESSORIES.length], ['accent', ACCENTS.length], ['pet', PETS.length],
+  ['head', HEAD_SIZES.length], ['jaw', JAWS.length], ['eyeShape', EYE_SHAPES.length], ['brows', BROWS.length], ['nose', NOSES.length],
+  ['streak', HAIR_COLORS.length + 1], ['rags', RAGS.length], ['ragStyle', RAG_STYLES.length], ['feet', FEET.length]];
 function defaultLook(race, body) {
   const R = RACES[race], fem = body === 1;
   return { body: fem ? 1 : 0, skin: 0, hair: fem ? R.fhair : R.hair, hairColor: R.hairColor, beard: fem ? 0 : R.beard || 0, eyes: R.eyes || 0, mark: 0, dye: 0, helm: 1,
-    build: 0, height: 0, face: 0, feature: 0, acc: 0, accent: 0, pet: 0 };
+    build: 0, height: 0, face: 0, feature: 0, acc: 0, accent: 0, pet: 0,
+    head: 0, jaw: 0, eyeShape: 0, brows: 0, nose: 0, streak: 0, rags: 0, ragStyle: 0, feet: 0 };
 }
 // The look actually drawn: saved choices where valid, race defaults for the rest.
 function lookOf(d) {
@@ -169,27 +190,46 @@ function relook(look, race, body, sameRace) {
   for (const [k, n] of LOOK_FIELDS) if (!skip.includes(k) && Number.isInteger(look[k]) && look[k] >= 0 && look[k] < n) out[k] = look[k];
   return out;
 }
-// Look codes: race + class + body + look packed into 11 characters a viewer can paste into chat.
-const CHECK = '0123456789abcdefghijklmnopqrstu', CODE_LEN = 10;
+// Look codes: race + class + body + look packed into letters and digits a viewer can paste into chat, with one
+// check character at the end. Codes made before the extra choices existed are 11 characters long and still work.
+// A new code gives every field a fixed amount of room (CAPS), larger than its list, so that lists can keep growing
+// without changing what an already copied code means.
+const CHECK = '0123456789abcdefghijklmnopqrstu';
 const checkOf = n => CHECK[(n % 31 * 7 + 13) % 31];
+const V1_FIELDS = [['skin', 5], ['hair', 15], ['hairColor', 14], ['beard', 7], ['eyes', 10], ['mark', 8], ['dye', 10], ['helm', 2],
+  ['build', 3], ['height', 3], ['face', 6], ['feature', 3], ['acc', 7], ['accent', 10], ['pet', 5]], V1_LEN = 10;
+const CAPS = { skin: 12, hair: 40, hairColor: 28, beard: 20, eyes: 24, mark: 24, dye: 20, helm: 2, build: 8, height: 8, face: 14, feature: 6,
+  acc: 24, accent: 20, pet: 16, head: 6, jaw: 8, eyeShape: 12, brows: 10, nose: 10, streak: 30, rags: 14, ragStyle: 12, feet: 8 };
+const V2_MIN = 12, V2_MAX = 26;   // characters before the check character
 function encodeLook(race, cls, look) {
   const L = lookOf({ race, look });
-  let n = 0;
-  for (let i = LOOK_FIELDS.length - 1; i >= 0; i--) n = n * LOOK_FIELDS[i][1] + L[LOOK_FIELDS[i][0]];
-  n = (n * 2 + L.body) * CLASS_KEYS.length + CLASS_KEYS.indexOf(cls);
-  n = n * RACE_KEYS.length + RACE_KEYS.indexOf(race);
-  return (n.toString(36).padStart(CODE_LEN, '0') + checkOf(n)).toUpperCase();
+  let n = 0n;
+  for (let i = LOOK_FIELDS.length - 1; i >= 0; i--) n = n * BigInt(CAPS[LOOK_FIELDS[i][0]]) + BigInt(L[LOOK_FIELDS[i][0]]);
+  n = ((n * 2n + BigInt(L.body)) * 16n + BigInt(CLASS_KEYS.indexOf(cls))) * 16n + BigInt(RACE_KEYS.indexOf(race));
+  return (n.toString(36).padStart(V2_MIN, '0') + checkOf(Number(n % 31n))).toUpperCase();
 }
 function decodeLook(code) {
   const s = String(code || '').trim().toLowerCase();
-  if (s.length !== CODE_LEN + 1 || !/^[0-9a-z]+$/.test(s)) return null;
-  let n = parseInt(s.slice(0, CODE_LEN), 36);
-  if (checkOf(n) !== s[CODE_LEN]) return null;
-  const race = RACE_KEYS[n % RACE_KEYS.length]; n = Math.floor(n / RACE_KEYS.length);
-  const cls = CLASS_KEYS[n % CLASS_KEYS.length]; n = Math.floor(n / CLASS_KEYS.length);
-  const look = { body: n % 2 }; n = Math.floor(n / 2);
-  for (const [k, size] of LOOK_FIELDS) { look[k] = n % size; n = Math.floor(n / size); }
-  return n === 0 ? { race, cls, look } : null;
+  if (!/^[0-9a-z]+$/.test(s)) return null;
+  if (s.length === V1_LEN + 1) {   // a code from before the extra choices
+    let n = parseInt(s.slice(0, V1_LEN), 36);
+    if (checkOf(n) !== s[V1_LEN]) return null;
+    const race = RACE_KEYS[n % 9]; n = Math.floor(n / 9);
+    const cls = CLASS_KEYS[n % 9]; n = Math.floor(n / 9);
+    const look = { body: n % 2 }; n = Math.floor(n / 2);
+    for (const [k, size] of V1_FIELDS) { look[k] = n % size; n = Math.floor(n / size); }
+    return n === 0 ? { race, cls, look } : null;
+  }
+  if (s.length < V2_MIN + 1 || s.length > V2_MAX + 1) return null;
+  let n = 0n;
+  for (const ch of s.slice(0, -1)) n = n * 36n + BigInt(parseInt(ch, 36));
+  if (checkOf(Number(n % 31n)) !== s[s.length - 1]) return null;
+  const take = cap => { const v = Number(n % BigInt(cap)); n /= BigInt(cap); return v; };
+  const race = RACE_KEYS[take(16)], cls = CLASS_KEYS[take(16)];
+  if (!race || !cls) return null;
+  const look = { body: take(2) };
+  for (const [k, size] of LOOK_FIELDS) { const v = take(CAPS[k]); if (v >= size) return null; look[k] = v; }
+  return n === 0n ? { race, cls, look } : null;
 }
 
 // ───────────────────────── drawing ─────────────────────────
@@ -495,12 +535,44 @@ function drawPet(kind, x, t, seed, p, accent, shY) {
     ctx.fillStyle = '#fff'; circle(-1.4, -2.4, 2.3); circle(3, -2.4, 2.3);
     ctx.fillStyle = '#1b1b1b'; if (!blink) { circle(-0.9, -2.4, 1); circle(3.5, -2.4, 1); }
     ctx.fillStyle = '#e8a23a'; poly([0, -0.8, 2, -0.8, 1.2, 1.4]);
-  } else {                   // slime, in the accent colour
+  } else if (kind === 4) {   // slime, in the accent colour
     const sq = Math.sin(t * 4 + seed) * 0.9;
     ctx.save(); ctx.globalAlpha *= 0.88; ctx.fillStyle = accent;
     ctx.beginPath(); ctx.ellipse(0, 0, 8 + sq, 9 - sq, 0, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.restore();
     ctx.fillStyle = 'rgba(255,255,255,.55)'; oval(-3.5, -5.5, 1.8, 1.2);
     ctx.fillStyle = '#1b1b1b'; if (!blink) { circle(1, -3.6, 1.1); circle(5, -3.6, 1.1); }
+  } else if (kind === 5) {   // bat, flapping at shoulder height
+    const fl = Math.sin(t * 14 + seed) * 4;
+    ctx.translate(1, shY + 4 + Math.sin(t * 3 + seed) * 3 + hop);
+    ctx.fillStyle = '#3a3148'; poly([-3, -1, -14, -6 - fl, -11, 1, -7, -1 + fl * 0.3, -4, 3]); poly([3, -1, 14, -6 - fl, 11, 1, 7, -1 + fl * 0.3, 4, 3]);
+    ctx.fillStyle = '#4a4058'; oval(0, 0, 4.2, 5); poly([-3.6, -3.5, -3.2, -8.5, -0.8, -4.6]); poly([3.6, -3.5, 3.2, -8.5, 0.8, -4.6]);
+    ctx.fillStyle = accent; if (!blink) { circle(-1.5, -1.2, 1); circle(1.9, -1.2, 1); }
+    ctx.fillStyle = '#fff'; poly([-0.9, 1.6, -0.3, 3.4, 0.3, 1.6]); poly([0.5, 1.6, 1.1, 3.4, 1.7, 1.6]);
+  } else if (kind === 6) {   // rabbit
+    const tw = Math.sin(t * 6 + seed) * 0.12;
+    ctx.fillStyle = '#e9e4da'; oval(0, -4.6, 6.5, 4.8); circle(-6.2, -4.6, 2.3); ctx.fillRect(-4.5, -2.5, 2.4, 2.6); ctx.fillRect(2.6, -2.5, 2.4, 2.6);
+    circle(6, -10.5, 4.2);
+    for (const [ex, rot] of [[4.6, -0.18 + tw], [7.6, 0.12 + tw]]) { ctx.save(); ctx.translate(ex, -13.5); ctx.rotate(rot); ctx.fillStyle = '#e9e4da'; oval(0, -5, 1.7, 5.4); ctx.fillStyle = '#f0b8c0'; oval(0, -5, 0.7, 3.6); ctx.restore(); }
+    ctx.fillStyle = accent; ctx.fillRect(3, -7.2, 5.6, 1.5);
+    ctx.fillStyle = '#1b1b1b'; if (!blink) circle(7.4, -11, 0.9);
+    ctx.fillStyle = '#f08a9a'; circle(10, -10, 0.8);
+  } else if (kind === 7) {   // frog
+    const br = Math.sin(t * 3 + seed) * 0.6;
+    ctx.fillStyle = '#4f9a34'; oval(-5.5, -1.6, 3.2, 1.9); oval(5.5, -1.6, 3.2, 1.9);
+    ctx.fillStyle = '#5fae3a'; oval(0, -4.4, 7.2, 4.6 + br * 0.4); circle(-3, -8.6, 2.7); circle(3.6, -8.6, 2.7);
+    ctx.fillStyle = '#e9f0c8'; oval(0.5, -2.6, 4.6, 2.2 + br);
+    ctx.fillStyle = '#fff'; circle(-3, -9, 1.8); circle(3.6, -9, 1.8);
+    ctx.fillStyle = '#1b1b1b'; if (!blink) { circle(-2.6, -9, 0.9); circle(4, -9, 0.9); }
+    ctx.fillStyle = accent; circle(-4.5, -4.5, 0.9); circle(-2.2, -6, 0.7); circle(5, -5, 0.8);
+  } else if (kind === 8) {   // dragonling, in the accent colour
+    const fl = Math.sin(t * 9 + seed) * 3.5;
+    ctx.translate(0, shY + 8 + Math.sin(t * 2.2 + seed) * 2.5 + hop);
+    ctx.fillStyle = shade(accent, -0.3); poly([-2, -3, -11, -11 - fl, -9, -1, -5, -2 + fl * 0.3]); poly([2, -3, 9, -12 - fl, 8, -2]);
+    ctx.strokeStyle = accent; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(-4, 2); ctx.quadraticCurveTo(-11, 5, -12, -1); ctx.stroke();
+    ctx.fillStyle = accent; oval(0, 0, 5.6, 4.6); circle(6, -4.6, 3.8); poly([8, -4.4, 12.6, -3.4, 8.4, -1.6]);
+    ctx.fillStyle = shade(accent, 0.45); oval(0.6, 1.6, 3.4, 2.2);
+    ctx.fillStyle = '#efe6cf'; poly([4.2, -7.4, 4.8, -11.2, 6.4, -7.8]); poly([6.8, -7.8, 8, -11, 8.8, -7.2]);
+    ctx.fillStyle = '#1b1b1b'; if (!blink) circle(7.2, -5.2, 0.9);
   }
   ctx.restore();
 }
@@ -513,7 +585,7 @@ function drawHero(c, d, pose) {
   const R = RACES[d.race], K = CLASSES[d.cls], L = lookOf(d), fem = L.body === 1, gear = d.gear || {};
   const skin = R.skins[L.skin], hairCol = HAIR_COLORS[L.hairColor][1];
   const tall = HEIGHTS[L.height][1], rw = R.w * BUILDS[L.build][1], accent = ACCENTS[L.accent][1], fs = FEATURE_SIZES[L.feature][1];
-  const legH = 16 * R.h * tall, bodyH = 30 * R.h * tall, bw = 28 * rw * (fem ? 0.84 : 1), hr = R.head;
+  const legH = 16 * R.h * tall, bodyH = 30 * R.h * tall, bw = 28 * rw * (fem ? 0.84 : 1), hr = R.head * HEAD_SIZES[L.head][1];
   const shY = -(legH + bodyH), hy = shY - hr + 4, top = hy - hr, waistY = -legH - 5;
   // every slot is drawn from the item worn there: its tier (0 starter rags, 1 uncommon … 4 legendary), its shape and its colours
   const IH = itemLook(L.helm === 1 ? gear.head : null), IC = itemLook(gear.chest), IL = itemLook(gear.legs), IW = itemLook(gear.weapon), IT = itemLook(gear.trinket);
@@ -524,6 +596,7 @@ function drawHero(c, d, pose) {
   IW.t = t; IW.seed = seed;
   const armor = K.armor, robe = armor === 'cloth', plate = armor === 'plate';
   const base = DYES[L.dye][1] || K.color;
+  const rag = RAGS[L.rags][1], ragD = RAGS[L.rags][2];   // the cloth of the starter rags
   const tone = tier => tier === 1 ? mix(base, '#7d7468', 0.5) : base;          // uncommon cloth is dull, better is full colour
   const metalOf = tier => d.cls === 'paladin' && tier >= 3 ? (tier === 4 ? '#f7dc85' : '#e6c35a') : METAL[tier];
   // trims: the item's accent on uncommon and rare pieces, gold on epics, the element's light on legendaries
@@ -598,6 +671,11 @@ function drawHero(c, d, pose) {
   else if (L.hair === 11) { oval(-hr - 3, hy + 8, 4.6, 10); ctx.fillStyle = accent; circle(-hr - 1.5, hy - 1.5, 2.1); }
   else if (L.hair === 12) circle(-2, hy - 4, hr + 6);
   else if (L.hair === 13) { ctx.strokeStyle = hairCol; ctx.lineWidth = 3.4; for (let i = 0; i < 4; i++) line([-hr + 3 + i * 2.5, hy - 6, -hr - 4 + i * 3, hy + 15 + (i % 2) * 5]); }
+  else if (L.hair === 16) for (let i = 0; i < 4; i++) circle(-hr - 1.5 + (i % 2 ? 2 : -1), hy + 1 + i * 6, 4.6 - i * 0.3);
+  else if (L.hair === 17) { circle(-hr * 0.72, top + 1.5, 5.6); circle(hr * 0.6, top + 1.5, 5.2); }
+  else if (L.hair === 19) poly([-hr + 5, top - 3, -hr - 8, top + 1, -hr - 2, hy - 6, -hr - 12, hy - 2, -hr - 3, hy + 3, -hr - 11, hy + 9, -hr - 1, hy + 10, -hr + 5, hy + 6]);
+  else if (L.hair === 20) { ctx.beginPath(); ctx.moveTo(-1, top); ctx.quadraticCurveTo(-hr - 13, top - 13, -hr - 6, hy + 11); ctx.quadraticCurveTo(-hr, hy - 3, -hr + 5, top + 5); ctx.closePath(); ctx.fill(); ctx.fillStyle = accent; circle(-3.5, top + 0.5, 2.2); }
+  else if (L.hair === 22) { rr(-hr - 1.5, hy - 6, hr + 3, hr + 10, 5); ctx.fill(); }
   if (L.acc === 6) { ctx.save(); ctx.translate(-hr * 0.55, hy - hr * 0.55); ctx.rotate(-1.05); ctx.fillStyle = accent; oval(0, -10, 2.8, 9.5); ctx.strokeStyle = shade(accent, -0.35); ctx.lineWidth = 0.9; line([0, -1, 0, -19]); ctx.restore(); }
   if (hood) {
     gate('head'); ctx.fillStyle = hoodCol; circle(-1.5, hy - 1, hr + 3);
@@ -614,14 +692,19 @@ function drawHero(c, d, pose) {
   // ── legs ──
   const lw = (fem ? 7 : 8) * rw, legTop = -legH - 2, legX = [-lw - rw + sw * 0.5, rw - sw * 0.5];
   const lm = tone(tL), ltrim = trimOf(IL, lm), lcol = colOf('legs'), lacc = accOf(IL, lm);
-  const bareLeg = x => { ctx.fillStyle = skin; ctx.fillRect(x + 1, legTop, lw - 2, legH + 1); rr(x, -3.5, lw + 2.5, 3.5, 1.5); ctx.fill(); };
+  const bareLeg = x => {
+    ctx.fillStyle = skin; ctx.fillRect(x + 1, legTop, lw - 2, legH + 1); rr(x, -3.5, lw + 2.5, 3.5, 1.5); ctx.fill();
+    if (L.feet === 1) { ctx.fillStyle = '#4a321f'; ctx.fillRect(x, -1.1, lw + 2.5, 1.1); ctx.fillRect(x + lw * 0.45, -3.6, 1.3, 2.6); ctx.fillRect(x + 1, -5.2, lw - 2, 1.1); }   // sandals
+    else if (L.feet === 2) { ctx.fillStyle = '#4a321f'; ctx.fillRect(x, -legH * 0.4, lw, legH * 0.4); rr(x - 0.5, -4, lw + 3, 4, 1.5); ctx.fill(); ctx.fillStyle = '#6b4a2e'; ctx.fillRect(x, -legH * 0.4, lw, 1.4); }   // boots
+    else if (L.feet === 3) { ctx.fillStyle = '#d8cbb2'; rr(x, -3.5, lw + 2.5, 3.5, 1.5); ctx.fill(); for (let i = 0; i < 3; i++) ctx.fillRect(x + 0.6, -legH * 0.5 + i * 2.8, lw - 1.2, 1.5); }   // wraps
+  };
   gate('legs');
   if (robe) {
     // cloth wearers: the leg slot is the skirt of the robe
     if (tL === 0) legX.forEach(bareLeg);
     else if (tL === 1) for (const x of legX) { ctx.fillStyle = '#33271f'; rr(x - 0.5, -4, lw + 3, 4, 1.5); ctx.fill(); }
     const hem = tL === 0 ? -legH * 0.45 : tL === 1 ? -3 : 0, flare = [1, 3, 5, 6, 7][tL], hw = bw / 2 + flare;
-    ctx.fillStyle = tL === 0 ? SACK_D : tL === 1 ? shade(lm, -0.18) : lm;
+    ctx.fillStyle = tL === 0 ? ragD : tL === 1 ? shade(lm, -0.18) : lm;
     poly([-bw / 2, waistY, bw / 2, waistY, hw, hem, -hw, hem]);
     if (tL === 0) zig(-hw, hem - 0.3, hw * 2, 6, legH * 0.22);
     if (tL >= 2) {
@@ -645,7 +728,7 @@ function drawHero(c, d, pose) {
     for (const x of legX) {
       if (tL === 0) {
         bareLeg(x);
-        ctx.fillStyle = SACK_D; ctx.fillRect(x, legTop, lw, legH * 0.42); zig(x, legTop + legH * 0.42 - 0.3, lw, 3, legH * 0.18);
+        ctx.fillStyle = ragD; ctx.fillRect(x, legTop, lw, legH * 0.42); zig(x, legTop + legH * 0.42 - 0.3, lw, 3, legH * 0.18);
       } else if (tL === 1) {
         ctx.fillStyle = '#5a4b3e'; ctx.fillRect(x, legTop, lw, legH + 2);
         ctx.fillStyle = '#75624f'; ctx.fillRect(x + 1, legTop + legH * 0.5, lw * 0.55, legH * 0.22);
@@ -684,13 +767,17 @@ function drawHero(c, d, pose) {
   };
   const emblemY = shY + bodyH * 0.46;
   gate('chest');
-  ctx.fillStyle = tC === 0 ? SACK : cm; torso(); ctx.fill();
+  ctx.fillStyle = tC === 0 ? rag : cm; torso(); ctx.fill();
   ctx.save(); torso(); ctx.clip();
-  if (tC === 0) {
-    ctx.fillStyle = skin; poly([-4.5, shY, 4.5, shY, 0, shY + 6.5]);
-    ctx.fillStyle = mix(base, SACK, 0.5); ctx.fillRect(-bw * 0.36, shY + bodyH * 0.42, 7 * R.w, 6.5 * R.h);
-    ctx.strokeStyle = SACK_D; ctx.lineWidth = 0.9; ctx.setLineDash([1.6, 1.4]); ctx.strokeRect(-bw * 0.36, shY + bodyH * 0.42, 7 * R.w, 6.5 * R.h); ctx.setLineDash([]);
-    ctx.fillStyle = SACK_D; ctx.fillRect(bw * 0.12, shY + bodyH * 0.2, 4.5 * R.w, 4 * R.h);
+  if (tC === 0) {   // starter rags, in the style and cloth the hero chose
+    const RS = L.ragStyle, patch = (x, y, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(x, y, w, h); ctx.strokeStyle = ragD; ctx.lineWidth = 0.9; ctx.setLineDash([1.6, 1.4]); ctx.strokeRect(x, y, w, h); ctx.setLineDash([]); };
+    if (RS === 1) { ctx.fillStyle = skin; ctx.fillRect(-3.4, shY, 6.8, bodyH * 0.66); ctx.fillStyle = ragD; ctx.fillRect(-4.4, shY, 1.2, bodyH * 0.66); ctx.fillRect(3.2, shY, 1.2, bodyH * 0.66); }   // open vest
+    else if (RS === 5) { ctx.fillStyle = skin; poly([-1, shY, bw / 2, shY, bw / 2, shY + bodyH * 0.55]); ctx.strokeStyle = ragD; ctx.lineWidth = 1.4; line([-1, shY, bw / 2, shY + bodyH * 0.55]); }   // one shoulder bare
+    else { ctx.fillStyle = skin; poly([-4.5, shY, 4.5, shY, 0, shY + 6.5]); }
+    if (RS === 0 || RS === 4) { patch(-bw * 0.36, shY + bodyH * 0.42, 7 * R.w, 6.5 * R.h, mix(base, rag, 0.5)); ctx.fillStyle = ragD; ctx.fillRect(bw * 0.12, shY + bodyH * 0.2, 4.5 * R.w, 4 * R.h); }
+    if (RS === 4) { patch(bw * 0.05, shY + bodyH * 0.56, 6 * R.w, 5 * R.h, mix(accent, rag, 0.45)); patch(-bw * 0.4, shY + bodyH * 0.12, 5 * R.w, 4.5 * R.h, mix('#e9e6de', rag, 0.5)); }
+    if (RS === 2) { ctx.strokeStyle = shade(accent, -0.15); ctx.lineWidth = 3.6; line([-bw / 2, shY + 3, bw / 2, waistY - 1]); }   // a sash across the chest
+    if (RS === 3) { ctx.fillStyle = ragD; for (let i = 1; i <= 3; i++) ctx.fillRect(-bw / 2, shY + 2 + i * bodyH / 4.8, bw, 2.2); }   // stripes
     ctx.fillStyle = ROPE; ctx.fillRect(-bw / 2, waistY, bw, 2.4); circle(3, waistY + 1.2, 2); ctx.fillRect(2.2, waistY + 1, 1.6, 5.5 * R.h);
   } else {
     if (plate) {
@@ -727,7 +814,7 @@ function drawHero(c, d, pose) {
     if (tC === 3) { ctx.fillStyle = ctrim; if (sC === 1) { rays(0, emblemY, 2, 5.5, 8, 0.39, 1.1); circle(0, emblemY, 2.4); } else poly([0, emblemY - 4.5, 3.6, emblemY, 0, emblemY + 4.5, -3.6, emblemY]); }
   }
   ctx.restore();
-  if (tC === 0) { ctx.fillStyle = SACK; zig(-bw / 2 * 0.94, shY + bodyH + 1.4, bw * 0.94, 5, 4.5 * R.h); }
+  if (tC === 0) { ctx.fillStyle = rag; zig(-bw / 2 * 0.94, shY + bodyH + 1.4, bw * 0.94, 5, 4.5 * R.h); }
   if (tC === 4) {   // the emblem of a legendary chest burns with its element
     const k = 1 + Math.sin(t * 3 + seed) * 0.12;
     glowOn(ccol, 10 + Math.sin(t * 3 + seed) * 4); ctx.fillStyle = '#fff';
@@ -769,6 +856,9 @@ function drawHero(c, d, pose) {
   // ── head, hair and face ──
   gate('body');
   ctx.fillStyle = skin; circle(0, hy, hr);
+  if (L.jaw === 1) { rr(-hr * 0.74, hy + 1, hr * 1.56, hr - 0.5, 4); ctx.fill(); }
+  else if (L.jaw === 2) poly([-hr * 0.6, hy + hr * 0.66, hr * 0.78, hy + hr * 0.66, hr * 0.2, hy + hr + 4.5]);
+  else if (L.jaw === 3) { circle(-hr * 0.52, hy + hr * 0.5, hr * 0.46); circle(hr * 0.58, hy + hr * 0.5, hr * 0.46); }
   if (!crown && L.hair > 0) {
     ctx.fillStyle = hairCol;
     // the minotaur's eyes sit higher, so its hair stops higher too
@@ -779,7 +869,13 @@ function drawHero(c, d, pose) {
     else if (L.hair === 7) { capHair(); poly([-hr, hy - 3, -hr - 1, top - 3, -hr * 0.45, top + 1, -3, top - 9, hr * 0.3, top + 1, hr * 0.8, top - 6, hr, hy - 3]); }
     else if (L.hair === 12) { ctx.beginPath(); ctx.arc(0, hy - 3, hr + 3.5, Math.PI, 0); ctx.closePath(); ctx.fill(); }
     else if (L.hair === 14) { capHair(); circle(hr * 0.42, top + 2.5, 6.5); circle(hr * 0.02, top + 1, 5); }
+    else if (L.hair === 15) { capHair(); poly([-hr * 0.3, top + 0.5, hr + 2.5, hy - 6, hr + 0.5, hy - 1.5, hr * 0.25, top + 6.5]); }
+    else if (L.hair === 18) { capHair(); zig(-hr + 1.5, hy - 3.3, hr * 2 - 3, 5, 2.4); }
+    else if (L.hair === 21) { capHair(); rr(-hr * 0.82, top - 5.5, hr * 1.64, 8, 2); ctx.fill(); }
+    else if (L.hair === 22) { capHair(); poly([-hr - 1.5, hy - 4, -hr + 3, hy - 4, -hr + 2, hy + 10, -hr - 1.5, hy + 10]); poly([hr - 3, hy - 4, hr + 1.5, hy - 4, hr + 1.5, hy + 10, hr - 1.2, hy + 10]); }
+    else if (L.hair === 23) poly([-hr * 0.92, hy - 5, -hr * 0.5, top - 3, hr * 0.55, top - 3, hr * 0.95, hy - 4.5, hr * 0.7, hy - 4, hr * 0.38, top + 2.5, -hr * 0.4, top + 2.5, -hr * 0.68, hy - 4.5]);
     else capHair();
+    if (L.streak && ![3, 4, 5, 23].includes(L.hair)) { ctx.fillStyle = HAIR_COLORS[L.streak - 1][1]; poly([hr * 0.12, top + 0.6, hr * 0.6, top + 2.4, hr * 0.92, hy - 3.4, hr * 0.5, hy - 3.2]); }
   }
   if (L.beard > 0 && !fem) {
     ctx.fillStyle = hairCol;
@@ -788,6 +884,11 @@ function drawHero(c, d, pose) {
     else if (L.beard === 3) oval(4, hy + hr * 0.8, hr * 0.85, hr * 0.95);
     else if (L.beard === 4) { rr(2, hy + 5, 11, 3.2, 1.6); ctx.fill(); }
     else if (L.beard === 5) oval(8, hy + hr * 0.86, 3, 4.6);
+    else if (L.beard === 7) { oval(-hr * 0.52, hy + hr * 0.42, 3.3, 5.8); oval(hr * 0.82, hy + hr * 0.46, 2.4, 5); }
+    else if (L.beard === 8) { rr(1.5, hy + 5, 12, 2.8, 1.4); ctx.fill(); circle(1.2, hy + 4, 1.9); circle(13.8, hy + 4, 1.9); }
+    else if (L.beard === 9) { ctx.beginPath(); ctx.arc(1, hy + 1.5, hr - 0.3, 0.04 * Math.PI, 0.96 * Math.PI); ctx.closePath(); ctx.fill(); oval(4, hy + hr * 0.86, hr * 0.78, hr * 0.56); }
+    else if (L.beard === 10) oval(7.5, hy + hr * 0.84, 1.8, 2.7);
+    else if (L.beard === 11) { oval(5.5, hy + hr * 0.68, hr * 0.55, hr * 0.34); poly([1, hy + hr * 0.7, 5.6, hy + hr * 0.7, 2.6, hy + hr + 9]); poly([5.8, hy + hr * 0.7, 10.8, hy + hr * 0.7, 8.6, hy + hr + 9]); }
     else { oval(5, hy + hr * 0.72, hr * 0.55, hr * 0.4); for (let i = 0; i < 3; i++) circle(5.5, hy + hr * 0.72 + 6 + i * 4.2, 2.7 - i * 0.4); ctx.fillStyle = GOLD; circle(5.5, hy + hr * 0.72 + 18, 1.6); }
   }
   if (d.race === 'minotaur') { ctx.fillStyle = shade(skin, 0.3); oval(hr * 0.5, hy + 6, 9, 6.5); ctx.fillStyle = '#2a170d'; circle(hr * 0.5 + 4, hy + 5, 1.5); ctx.strokeStyle = '#e6c35a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(hr * 0.5 + 3, hy + 11, 3, 0, Math.PI); ctx.stroke(); }
@@ -796,9 +897,38 @@ function drawHero(c, d, pose) {
   if (L.mark === 5) { ctx.fillStyle = shade(skin, -0.32); for (const [fx, fy] of [[2.5, 4.2], [5, 5.6], [7.5, 4.4], [10, 5.6], [12, 4.2]]) circle(fx, ey + fy, 0.75); }
   if (L.mark === 6) { ctx.strokeStyle = accent; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(8, ey, 7.2, Math.PI * 0.62, Math.PI * 1.42); ctx.stroke(); line([1.5, ey + 6.5, 4.5, ey + 9]); }
   if (L.mark === 4) { ctx.fillStyle = 'rgba(240,100,125,.6)'; circle(7, ey + 5.5, 3); }
-  if (EYES[L.eyes][2]) glowOn(EYES[L.eyes][1], 8);
-  ctx.fillStyle = EYES[L.eyes][1];
-  circle(4, ey, er); if (L.mark !== 3) circle(10, ey, er); glowOff();
+  if (L.mark === 10) { ctx.strokeStyle = accent; ctx.lineWidth = 1.4; line([0.5, ey + 3.6, 5, ey + 4.6]); line([0.5, ey + 6.2, 5, ey + 6.6]); line([9.5, ey + 4.6, 13, ey + 3.6]); line([9.5, ey + 6.6, 13, ey + 6.2]); }
+  if (L.mark === 11) { ctx.fillStyle = accent; rays(3.2, ey + 6, 1, 3.4, 5, -0.3, 0.9); circle(3.2, ey + 6, 1.2); }
+  if (L.mark === 12) { ctx.save(); ctx.globalAlpha *= 0.85; ctx.fillStyle = accent; rr(-1.5, ey - 3.3, hr + 1, 6.6, 3); ctx.fill(); ctx.restore(); }
+  if (L.mark === 13) { ctx.fillStyle = accent; ctx.fillRect(6.2, hy + 9.5, 2.8, hr - 9.5); }
+  if (L.nose && d.race !== 'minotaur') {   // the minotaur has its snout
+    ctx.fillStyle = shade(skin, -0.2);
+    if (L.nose === 1) circle(8, ey + 4.2, 1.2);
+    else if (L.nose === 2) { circle(8.6, ey + 4.2, 2.3); ctx.fillStyle = shade(skin, 0.25); circle(8, ey + 3.6, 0.8); }
+    else if (L.nose === 3) poly([6.6, ey + 2, 12.4, ey + 5.2, 7.2, ey + 5.8]);
+    else oval(8, ey + 4.6, 3.3, 1.7);
+  }
+  const eyeCol = EYES[L.eyes][1], eyeXs = L.mark === 3 ? [4] : [4, 10];
+  for (const x of eyeXs) {
+    if (L.eyeShape === 1) { ctx.fillStyle = '#ffffff'; circle(x, ey, er + 1.5); }   // big: white around the iris
+    if (EYES[L.eyes][2]) glowOn(eyeCol, 8);
+    ctx.fillStyle = eyeCol;
+    if (L.eyeShape === 2) oval(x, ey, er * 1.3, er * 0.55);
+    else if (L.eyeShape === 5) oval(x, ey, er * 0.75, er * 1.35);
+    else circle(x, ey, er);
+    glowOff();
+    if (L.eyeShape === 1) { ctx.fillStyle = '#ffffff'; circle(x - 0.7, ey - 0.8, 0.7); }
+    else if (L.eyeShape === 3) { ctx.fillStyle = shade(skin, -0.12); ctx.fillRect(x - er - 0.6, ey - er - 0.6, er * 2 + 1.2, er + 0.5); }   // sleepy lids
+    else if (L.eyeShape === 4) { ctx.strokeStyle = '#1b1b1b'; ctx.lineWidth = 1; line([x + er * 0.5, ey - er * 0.8, x + er + 1.4, ey - er - 1.6]); line([x - er * 0.2, ey - er, x + 0.2, ey - er - 2.2]); }
+  }
+  if (L.brows && L.face !== 4 && L.face !== 5) {   // eyebrows; the Angry and Surprised faces bring their own
+    ctx.strokeStyle = shade(skin, -0.62); ctx.lineWidth = [0, 1, 2, 3, 1.5][L.brows];   // dark, so they show against skin and fringe alike
+    const by = ey - er - 1.3;
+    for (const x of eyeXs) {
+      if (L.brows === 4) { ctx.beginPath(); ctx.moveTo(x - 2.6, by + 0.9); ctx.quadraticCurveTo(x, by - 2.4, x + 2.6, by + 0.6); ctx.stroke(); }
+      else line([x - 2.5, by + (x < 7 ? 0.2 : -0.2), x + 2.5, by + (x < 7 ? -0.2 : 0.2)]);
+    }
+  }
   const lips = fem && d.race !== 'orc' && d.race !== 'troll' && d.race !== 'minotaur' && d.race !== 'undead';
   if (fem) {
     ctx.strokeStyle = '#1b1b1b'; ctx.lineWidth = 1; line([5.2, ey - 1.8, 7, ey - 3.6]); if (L.mark !== 3) line([11.2, ey - 1.8, 13, ey - 3.6]);
@@ -815,7 +945,10 @@ function drawHero(c, d, pose) {
     else if (L.face === 2) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(7.5, my - 1.2, 3.6, 0, Math.PI); ctx.closePath(); ctx.fill(); ctx.stroke(); }
     else if (L.face === 3) { ctx.beginPath(); ctx.arc(7.5, my + 3, 3.4, Math.PI * 1.2, Math.PI * 1.8); ctx.stroke(); }
     else if (L.face === 4) line([5, my + 0.6, 10.5, my + 0.6]);
-    else oval(7.5, my + 0.4, 1.7, 2.2);
+    else if (L.face === 5) oval(7.5, my + 0.4, 1.7, 2.2);
+    else if (L.face === 6) { ctx.beginPath(); ctx.moveTo(4.8, my - 0.2); ctx.quadraticCurveTo(8.5, my + 2.6, 11.2, my - 2); ctx.stroke(); }
+    else if (L.face === 7) { ctx.fillStyle = '#5a1f1f'; ctx.beginPath(); ctx.arc(7.5, my - 1.4, 3.8, 0, Math.PI); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#e8707a'; oval(7.5, my + 1.1, 2, 1.1); }
+    else { ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(8.2, my, 1.5, 0, TAU); ctx.stroke(); }
   }
   if (L.mark === 7) { ctx.fillStyle = '#efe9da'; ctx.save(); ctx.translate(8.5, ey + 4.2); ctx.rotate(-0.12); ctx.fillRect(-4.5, -1.4, 9, 2.8); ctx.restore(); }
   if (L.acc === 1) { ctx.strokeStyle = GOLD; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(-hr * 0.38, hy + 7, 2.5, 0, TAU); ctx.stroke(); }
@@ -824,14 +957,22 @@ function drawHero(c, d, pose) {
     ctx.strokeStyle = '#26262b'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(4, ey, 3.5, 0, TAU); ctx.moveTo(13.8, ey); ctx.arc(10.3, ey, 3.5, 0, TAU); ctx.moveTo(0.5, ey); ctx.lineTo(-hr + 2.5, ey - 1.5); ctx.stroke();
   }
   if (L.acc === 3 && !crown) { const fx = -hr * 0.5, fy = hy - hr * 0.72; ctx.fillStyle = accent; for (let i = 0; i < 5; i++) circle(fx + Math.cos(i * TAU / 5) * 3, fy + Math.sin(i * TAU / 5) * 3, 2.3); ctx.fillStyle = '#ffe14a'; circle(fx, fy, 1.7); }
+  if (L.acc === 7) { ctx.fillStyle = 'rgba(200,230,255,.25)'; circle(10.3, ey, 3.4); ctx.strokeStyle = GOLD; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(10.3, ey, 3.6, 0, TAU); ctx.stroke(); ctx.lineWidth = 0.8; line([13.2, ey + 2.2, hr - 1, hy + hr - 3]); }
+  if (L.acc === 8 && !crown) { ctx.fillStyle = accent; poly([-hr + 1, hy - hr * 0.66, -hr - 7, hy - hr * 0.3, -hr - 5, hy + 1.5, -hr + 1, hy - hr * 0.66 + 3.4]); ctx.fillRect(-hr + 0.6, hy - hr * 0.66, hr * 2 - 1.2, 3.4); }
+  if (L.acc === 9 && !crown) { const bx = -hr * 0.4, by = top + 2.5; ctx.fillStyle = accent; poly([bx, by, bx - 6.5, by - 4.5, bx - 6.5, by + 4.5]); poly([bx, by, bx + 6.5, by - 4.5, bx + 6.5, by + 4.5]); ctx.fillStyle = shade(accent, -0.3); circle(bx, by, 1.9); }
+  if (L.acc === 10 && !crown) { const gy2 = hy - hr * 0.52; ctx.fillStyle = '#3b2e25'; ctx.fillRect(-hr + 0.6, gy2 - 1, hr * 2 - 1.2, 2.2); for (const gx of [4, 10.6]) { ctx.fillStyle = 'rgba(120,200,255,.6)'; circle(gx, gy2, 3); ctx.strokeStyle = '#8a5a2b'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(gx, gy2, 3.2, 0, TAU); ctx.stroke(); } }
+  if (L.acc === 12) { if (!crown) { ctx.strokeStyle = '#3b2e25'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(0, hy - 1, hr + 1.2, Math.PI * 1.1, -Math.PI * 0.1); ctx.stroke(); } ctx.fillStyle = accent; circle(-hr * 0.78, hy + 2, 4.4); circle(hr * 0.92, hy + 2, 2.6); }
   if (L.mark === 1) { ctx.strokeStyle = shade(skin, -0.4); ctx.lineWidth = 1.6; line([7.5, ey - 6, 12, ey + 6]); }
   if (L.mark === 3) { ctx.strokeStyle = '#1b1b1b'; ctx.lineWidth = 1.6; line([-hr + 1, ey - 5, hr - 1, ey - 1]); ctx.fillStyle = '#1b1b1b'; circle(10, ey, 3.6); }
+  if (L.mark === 8) { ctx.fillStyle = shade(skin, -0.55); circle(11.6, ey + 5.6, 1); }
+  if (L.mark === 9) { ctx.strokeStyle = shade(skin, -0.42); ctx.lineWidth = 1.5; line([2.6, ey - 6, 5.2, ey + 6.5]); line([2.6, ey - 1.5, 5, ey - 2.3]); }
   if (d.race === 'undead') { ctx.strokeStyle = '#4a4f48'; ctx.lineWidth = 1.5; line([2, hy + 8, 11, hy + 8]); }
   ctx.fillStyle = '#fff';
   const tusk = (fem ? 0.7 : 1) * fs;
   if (d.race === 'orc') { poly([3, hy + 10, 5, hy + 10 - 6 * tusk, 7, hy + 10]); poly([9, hy + 10, 11, hy + 10 - 5 * tusk, 13, hy + 10]); }
   if (d.race === 'troll') { poly([2, hy + 10, 6, hy + 10 - 11 * tusk, 7, hy + 10]); poly([9, hy + 10, 14, hy + 10 - 10 * tusk, 13, hy + 10]); }
 
+  if (L.acc === 11) { ctx.fillStyle = accent; ctx.beginPath(); ctx.arc(0, hy, hr + 0.4, Math.PI * 0.07, Math.PI * 0.93); ctx.closePath(); ctx.fill(); ctx.fillStyle = shade(accent, -0.3); circle(-hr + 0.5, hy + 4.5, 2.1); }   // bandana over the lower face
   if (L.acc === 4) { ctx.fillStyle = shade(accent, -0.25); poly([-hr * 0.5, shY + 3, -hr * 0.5 - 5, shY + 16, -hr * 0.5 + 1.5, shY + 15, -hr * 0.15, shY + 4]); ctx.fillStyle = accent; rr(-hr * 0.7, shY + 0.5, hr * 1.4, 6, 3); ctx.fill(); }
   if (L.acc === 5) { ctx.strokeStyle = GOLD; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(-5.5, shY + 3); ctx.quadraticCurveTo(0, shY + 15, 5.5, shY + 3); ctx.stroke(); ctx.fillStyle = accent; circle(0, shY + 9.6, 2.2); ctx.fillStyle = '#fff'; circle(-0.6, shY + 9, 0.7); }
 
@@ -1035,6 +1176,6 @@ function drawItem(c, it, cls, w, h, t) {
 }
 
 window.ChatRaidArt = { RACES, RACE_KEYS, CLASSES, CLASS_KEYS, SLOTS, SLOT_NAMES, ICONS, RARITY, RARITY_KEYS, MAX_LEVEL, xpNeed, typeLabel, gearPower, STATS, rollStats, itemStats, mainStat, statLine, statsOf, heroHeight, shade,
-  starterName, BODIES, HAIR_STYLES, HAIR_COLORS, BEARDS, EYES, MARKS, DYES, BUILDS, HEIGHTS, FACES, FEATURE, FEATURE_SIZES, ACCESSORIES, ACCENTS, PETS,
+  starterName, BODIES, HAIR_STYLES, HAIR_COLORS, BEARDS, EYES, MARKS, DYES, BUILDS, HEIGHTS, FACES, FEATURE, FEATURE_SIZES, ACCESSORIES, ACCENTS, PETS, HEAD_SIZES, JAWS, EYE_SHAPES, BROWS, NOSES, RAGS, RAG_STYLES, FEET,
   LOOK_FIELDS, defaultLook, lookOf, relook, encodeLook, decodeLook, drawHero, drawItem, FX, TINTS, BASE_CRIT, CRIT_CAP, CRIT_MULT, WEAPON_NAMES, ARMOR_NAMES, TRINKETS };
 })();
