@@ -24,7 +24,7 @@ const RACES = {
   troll:    { name: 'Troll',    h: 1.18, w: 0.95, head: 14, hair: 3, fhair: 9,  hairColor: 7, skins: ['#4f9fb5', '#6fc0a0', '#3f7f9f', '#7a8fd0', '#5f9f5a'] },
   undead:   { name: 'Undead',   h: 0.98, w: 0.90, head: 14, hair: 1, fhair: 8,  hairColor: 6, eyes: 5, skins: ['#b9c4b0', '#d0d4c8', '#9aa8a0', '#a8b0c8', '#c4b8a0'] },
   goblin:   { name: 'Goblin',   h: 0.62, w: 0.95, head: 15, hair: 0, fhair: 6,  hairColor: 0, skins: ['#8fbf3f', '#b0d060', '#6f9f3a', '#c8c060', '#5f8f6a'] },
-  minotaur: { name: 'Minotaur', h: 1.20, w: 1.40, head: 16, hair: 0, fhair: 9,  hairColor: 1, skins: ['#8a5a3a', '#b08a62', '#5a3a26', '#d8d0c0', '#3a3030'] },
+  minotaur: { name: 'Tauren', h: 1.20, w: 1.40, head: 16, hair: 0, fhair: 9,  hairColor: 1, skins: ['#8a5a3a', '#b08a62', '#5a3a26', '#d8d0c0', '#3a3030'] },
 };
 // three more skin tones per race, added later (a saved look stores the position in the list)
 const MORE_SKINS = { human: ['#f7e3d4', '#b0764f', '#4a2d1b'], dwarf: ['#f3d9c4', '#b07a55', '#4f3320'], elf: ['#f7e6d6', '#b9e0c8', '#5a4636'],
@@ -47,19 +47,27 @@ const CLASSES = {
   druid:   { stat: 'int', name: 'Druid',   color: '#a3c644', armor: 'leather', range: 'ranged', hp: 1100, dmg: 110, heal: 0.35, weapons: ['staff', 'mace'],        ability: 'Wrath of Thorns', skill: 'Rebirth', skillText: 'Brings a fallen hero back to life. Nobody down: heals the three most hurt.' },
 };
 const CLASS_KEYS = Object.keys(CLASSES);
-const SLOTS = ['weapon', 'head', 'chest', 'legs', 'trinket'];
-const SLOT_NAMES = { weapon: 'Weapon', head: 'Head', chest: 'Chest', legs: 'Legs', trinket: 'Trinket' };
-const ICONS = { sword: '⚔️', axe: '🪓', mace: '🔨', dagger: '🗡️', staff: '🪄', bow: '🏹', head: '🪖', chest: '🥋', legs: '👖', trinket: '💍', weapon: '⚔️' };
+// Where gear is worn. An item's own slot (item.slot) is one of ITEM_SLOTS; a ring fits either ring slot.
+const SLOTS = ['weapon', 'head', 'shoulders', 'chest', 'back', 'gloves', 'belt', 'legs', 'ring1', 'ring2', 'trinket'];
+const ITEM_SLOTS = ['weapon', 'head', 'shoulders', 'chest', 'back', 'gloves', 'belt', 'legs', 'ring', 'trinket'];
+const SLOT_NAMES = { weapon: 'Weapon', head: 'Head', shoulders: 'Shoulders', chest: 'Chest', back: 'Back', gloves: 'Gloves', belt: 'Belt', legs: 'Legs', ring: 'Ring', ring1: 'Ring', ring2: 'Ring', trinket: 'Trinket' };
+const ICONS = { sword: '⚔️', axe: '🪓', mace: '🔨', dagger: '🗡️', staff: '🪄', bow: '🏹', head: '🪖', shoulders: '🛡️', chest: '🥋', back: '🧥', gloves: '🧤', belt: '🪢', legs: '👖',
+  ring: '💍', ring1: '💍', ring2: '💍', trinket: '🔮', weapon: '⚔️' };
+const slotsFor = it => (it.slot === 'ring' ? ['ring1', 'ring2'] : [it.slot]);
+// Small pieces carry less than the big ones: an item's power is scaled by its slot.
+const SLOT_WEIGHT = { weapon: 1, head: 1, chest: 1, legs: 1, trinket: 1, shoulders: 0.75, back: 0.65, gloves: 0.65, belt: 0.6, ring: 0.5 };
 // tier decides how a worn piece is drawn: 0 is the starter rags every hero begins in
 const RARITY = {
   uncommon:  { name: 'Uncommon',  color: '#3fcf5a', power: [5, 9],   tier: 1 },
   rare:      { name: 'Rare',      color: '#3d9bff', power: [10, 16], tier: 2 },
   epic:      { name: 'Epic',      color: '#b55cff', power: [18, 26], tier: 3 },
   legendary: { name: 'Legendary', color: '#ff9a2e', power: [32, 40], tier: 4 },
+  // Mythic items only drop from the Mythic boss. They are drawn like legendaries (tier 4) and always teach a skill.
+  mythic:    { name: 'Mythic',    color: '#ff3b5c', power: [46, 54], tier: 4, beam: 5 },
 };
 const RARITY_KEYS = Object.keys(RARITY);
 const cap = s => s[0].toUpperCase() + s.slice(1);
-const typeLabel = it => it.slot === 'weapon' ? cap(it.type) : it.slot === 'trinket' ? 'Trinket' : `${cap(it.type)} ${cap(it.slot)}`;
+const typeLabel = it => it.slot === 'weapon' ? cap(it.type) : it.slot === 'trinket' ? 'Trinket' : it.slot === 'ring' ? 'Ring' : it.slot === 'back' ? 'Cloak' : `${cap(it.type)} ${cap(it.slot)}`;
 const MAX_LEVEL = 60;
 const xpNeed = lvl => 100 + 25 * (lvl - 1);
 const gearPower = d => SLOTS.reduce((p, s) => p + (d.gear[s] ? d.gear[s].power : 0), 0);
@@ -69,22 +77,24 @@ const gearPower = d => SLOTS.reduce((p, s) => p + (d.gear[s] ? d.gear[s].power :
 const STATS = { sta: 'Stamina', str: 'Strength', agi: 'Agility', int: 'Intellect' };
 const STAT_SHORT = { sta: 'Sta', str: 'Str', agi: 'Agi', int: 'Int' };
 const BASE_CRIT = 10, CRIT_CAP = 60, CRIT_MULT = 2.5;   // every hero starts at 10% crit; gear can raise it to 60%
+const HASTE_CAP = 50;   // Haste: each point makes skills recharge 1% faster, and some skills grow with it
 // share = the part of an item's power spent on Stamina; one power buys 3 Stamina or 2.4 of a main stat
-const rollStats = (power, stat, share, crit) => Object.assign({ sta: Math.round(power * share * 3), [stat]: Math.round(power * (1 - share) * 2.4) }, crit ? { crit } : null);
+const rollStats = (power, stat, share, crit, haste) => Object.assign({ sta: Math.round(power * share * 3), [stat]: Math.round(power * (1 - share) * 2.4) }, crit ? { crit } : null, haste ? { haste } : null);
 // Items won before stats existed only have a power: they count as an even split in the wearer's main stat.
 const itemStats = (it, cls) => it.stats || rollStats(it.power || 0, CLASSES[cls].stat, it.slot === 'weapon' ? 0.25 : 0.5);
 const mainStat = (it, cls) => Object.keys(itemStats(it, cls)).find(k => k !== 'sta' && STATS[k]);
 function statLine(it, cls, short) {
   const g = itemStats(it, cls), out = Object.keys(STATS).filter(k => g[k]).map(k => `+${g[k]} ${(short ? STAT_SHORT : STATS)[k]}`);
   if (g.crit) out.push(`+${g.crit}% Crit`);
+  if (g.haste) out.push(`+${g.haste}% Haste`);
   return out.join(short ? ' ' : ' · ');
 }
 function statsOf(d) {
   const K = CLASSES[d.cls], L = 1 + 0.06 * (d.level - 1);
-  let sta = Math.round(K.hp / 10 * L), main = Math.round(K.dmg * L), crit = BASE_CRIT;
-  for (const s of SLOTS) if (d.gear[s]) { const g = itemStats(d.gear[s], d.cls); sta += g.sta || 0; main += g[K.stat] || 0; crit += g.crit > 0 ? g.crit : 0; }
-  crit = Math.min(CRIT_CAP, crit);
-  return { sta, main, stat: K.stat, hp: sta * 10, dmg: main, critPct: crit, crit: crit / 100 };
+  let sta = Math.round(K.hp / 10 * L), main = Math.round(K.dmg * L), crit = BASE_CRIT, haste = 0;
+  for (const s of SLOTS) if (d.gear[s]) { const g = itemStats(d.gear[s], d.cls); sta += g.sta || 0; main += g[K.stat] || 0; crit += g.crit > 0 ? g.crit : 0; haste += g.haste > 0 ? g.haste : 0; }
+  crit = Math.min(CRIT_CAP, crit); haste = Math.min(HASTE_CAP, haste);
+  return { sta, main, stat: K.stat, hp: sta * 10, dmg: main, critPct: crit, crit: crit / 100, hastePct: haste, haste: haste / 100 };
 }
 const heroHeight = d => { const L = lookOf(d); return 46 * RACES[d.race].h * HEIGHTS[L.height][1] + RACES[d.race].head * 2 * HEAD_SIZES[L.head][1]; };
 // What a hero has in a slot before winning anything ('' = nothing at all).
@@ -110,22 +120,147 @@ const WEAPON_NAMES = {
 const ARMOR_NAMES = {
   plate: {
     head:  [['Greathelm', 'Horned Helm', 'Crested Helm'], ['Warhelm', 'Dreadhorn Helm', 'Winged Helm'], ['Warcrown', 'Demonhorn Helm', 'Valkyrie Helm']],
+    shoulders: [['Pauldrons', 'Spiked Pauldrons', 'Fur Pauldrons'], ['War Pauldrons', 'Dreadspike Pauldrons', 'Warlord Mantle'], ['Titan Pauldrons', 'Demonspike Pauldrons', 'Mantle of Kings']],
+    gloves: [['Gauntlets', 'Studded Gauntlets', 'Banded Gauntlets'], ['War Gauntlets', 'Crusher Gauntlets', 'Oath Gauntlets'], ['Titan Grips', 'Worldbreaker Fists', 'Hands of Kings']],
+    belt:  [['Girdle', 'Studded Girdle', 'Pouched Girdle'], ['War Girdle', 'Champion Girdle', 'Siege Belt'], ['Titan Girdle', 'Girdle of Might', 'Kingsguard Belt']],
     chest: [['Breastplate', 'Battle Tabard', 'Mantled Cuirass'], ['Warplate', 'Crusader Tabard', 'Warlord Mantle'], ['Dragonplate', 'Oathkeeper Tabard', 'Winged Warplate']],
     legs:  [['Legplates', 'Tassets', 'Greaves'], ['Warlegs', 'War Tassets', 'Spiked Greaves'], ['Titan Legplates', 'Kingsguard Tassets', 'Titanstride Greaves']] },
   mail: {
     head:  [['Coif', 'Pointed Helm', 'Wolf Pelt'], ['War Coif', 'Plumed Helm', 'Dire Wolf Headdress'], ['Skycaller Coif', 'Spire Helm', 'Alpha Headdress']],
+    shoulders: [['Spaulders', 'Fanged Spaulders', 'Pelt Spaulders'], ['Scale Spaulders', 'Tusked Spaulders', 'Beastlord Mantle'], ['Dragonscale Spaulders', 'Wyrmfang Spaulders', 'Mantle of the Pack']],
+    gloves: [['Chain Gloves', 'Studded Grips', 'Banded Grips'], ['Scale Gloves', 'Stormgrips', 'Beast Grips'], ['Dragonscale Grips', 'Skyfury Grips', 'Grips of the Wilds']],
+    belt:  [['Chain Belt', 'Studded Belt', 'Pouched Belt'], ['Scale Belt', 'Totem Belt', 'Quiver Belt'], ['Dragonscale Belt', 'Stormbinder Belt', 'Belt of the Wilds']],
     chest: [['Hauberk', 'Mail Tabard', 'Fur-Trimmed Mail'], ['Scale Hauberk', 'Champion Tabard', 'Beastlord Mantle'], ['Dragonscale Hauberk', 'Farstrider Tabard', 'Winged Hauberk']],
     legs:  [['Chain Leggings', 'Chain Kilt', 'Chain Greaves'], ['Scale Leggings', 'War Kilt', 'Scale Greaves'], ['Dragonscale Leggings', 'Kilt of the Wilds', 'Windrunner Greaves']] },
   leather: {
     head:  [['Headguard', 'Tricorn', 'Bandana'], ['Stalker Headguard', 'Plumed Tricorn', 'Assassin Bandana'], ['Mask of the Wilds', 'Corsair Tricorn', 'Windtail Bandana']],
+    shoulders: [['Shoulderpads', 'Barbed Pads', 'Fur Shoulders'], ['Stalker Pads', 'Bladed Pads', 'Beastmantle'], ['Shadowskin Pads', 'Pads of Blades', 'Mantle of the Wilds']],
+    gloves: [['Leather Gloves', 'Studded Gloves', 'Wrapped Gloves'], ['Stalker Gloves', 'Cutthroat Gloves', 'Clawed Gloves'], ['Shadowskin Gloves', 'Gloves of Blades', 'Wildclaw Gloves']],
+    belt:  [['Leather Belt', 'Studded Belt', 'Pouched Belt'], ['Stalker Belt', 'Duelist Belt', 'Smuggler Belt'], ['Shadowstep Belt', 'Belt of Blades', 'Belt of the Hunt']],
     chest: [['Jerkin', 'Leather Tabard', 'Fur Vest'], ['Nightjerkin', 'Duelist Tabard', 'Beastmantle'], ['Shadowskin Jerkin', 'Tabard of Blades', 'Winged Jerkin']],
     legs:  [['Breeches', 'Leather Kilt', 'Riding Boots'], ['Stalker Breeches', 'Duelist Kilt', 'Strider Boots'], ['Shadowstep Breeches', 'Kilt of Blades', 'Swiftwind Boots']] },
   cloth: {
     head:  [['Cowl', 'Circlet', 'Deep Hood'], ['Mystic Cowl', 'Tiara', 'Runed Hood'], ['Cowl of Ages', 'Floating Crown', 'Hood of Whispers']],
+    shoulders: [['Shoulder Wraps', 'Pointed Mantle', 'Feathered Mantle'], ['Mystic Mantle', 'Runed Spires', 'Archmantle'], ['Mantle of Ages', 'Spires of Stars', 'Mantle of Whispers']],
+    gloves: [['Cloth Gloves', 'Runed Gloves', 'Wrapped Gloves'], ['Mystic Gloves', 'Spellgrips', 'Seer Wraps'], ['Gloves of Ages', 'Grips of Stars', 'Hands of Whispers']],
+    belt:  [['Sash', 'Corded Sash', 'Pouched Sash'], ['Mystic Sash', 'Runed Cord', 'Reagent Belt'], ['Sash of Ages', 'Cord of Stars', 'Belt of Whispers']],
     chest: [['Robe', 'Stole Robe', 'Mantled Robe'], ['Mystic Robe', 'Runed Stole', 'Archmantle'], ['Robe of Ages', 'Stole of Stars', 'Winged Vestment']],
     legs:  [['Trousers', 'Split Skirt', 'Layered Skirt'], ['Mystic Trousers', 'Runed Skirt', 'Tiered Robes'], ['Trousers of Ages', 'Skirt of Stars', 'Cascade Robes']] },
 };
-const TRINKETS = [['Signet', 'Amulet', 'Fang', 'Coin'], ['Star Charm', 'Watching Eye', 'Crescent'], ['Ringed Orb', 'Sunstone', 'Soulstones']];
+const TRINKETS = [['Idol', 'Amulet', 'Fang', 'Coin'], ['Star Charm', 'Watching Eye', 'Crescent'], ['Ringed Orb', 'Sunstone', 'Soulstones']];
+const RINGS = [['Band', 'Signet', 'Loop'], ['Seal', 'Gemmed Ring', 'Coil'], ['Kingsring', 'Eye Ring', 'Eternal Band']];
+const CLOAKS = [['Cloak', 'Tattered Cape', 'Short Cape'], ['Drape', 'Battle Cape', 'Shroud'], ['Great Cloak', 'Cape of Tails', 'Mantle Cloak']];
+
+// ───────────────────────── skills ─────────────────────────
+// Every class has seven skills and uses two at a time (a hero's d.skills holds their ids). The first two are known
+// from the start. The next three unlock at a level. The sixth is taught by winning a Legendary or Mythic item marked
+// as a skill item (item.skill), and the seventh by winning a Mythic item; both are then known for good (d.learned).
+// cd = seconds between uses. stat = what the skill grows with: 'main' is the class's damage stat, then 'sta'
+// (Stamina), 'crit' and 'haste'. kind is what it mostly does, which is also how it behaves in a duel.
+// What each one does in a fight is in game.js (CAST), under the same id.
+const SKILL_UNLOCKS = [1, 1, 5, 12, 20, 'legendary', 'mythic'];
+const SK = (id, name, cd, stat, kind, text) => ({ id, name, cd, stat, kind, text });
+const SKILLS = {
+  warrior: [
+    SK('wall', 'Shield Wall', 14, 'sta', 'def', 'Takes 60% less damage and holds the boss on you for 6 seconds, then slams it for 12% of your health.'),
+    SK('mortal', 'Mortal Strike', 9, 'main', 'dmg', 'One heavy blow for 3.2 times your damage.'),
+    SK('clap', 'Thunder Clap', 12, 'main', 'dmg', 'Hits the boss and weakens it: its swings do 25% less for 6 seconds.'),
+    SK('rally', 'Rallying Cry', 22, 'sta', 'def', 'Shields every hero for 12% of your health for 8 seconds.'),
+    SK('execute', 'Execute', 10, 'crit', 'dmg', 'A finishing blow that grows with your Crit, and hits twice as hard once the boss is below 30% health.'),
+    SK('bladestorm', 'Bladestorm', 18, 'haste', 'dmg', 'Eight fast hits in two seconds. Haste adds more.'),
+    SK('avatar', 'Avatar of War', 30, 'main', 'buff', 'For 10 seconds you deal double damage and take 50% less.'),
+  ],
+  paladin: [
+    SK('hands', 'Lay on Hands', 16, 'sta', 'heal', 'Heals the most hurt hero for 45% of your health and makes them immune for 4 seconds.'),
+    SK('crusader', 'Crusader Strike', 8, 'main', 'dmg', 'Hits for 2.8 times your damage and heals you a little.'),
+    SK('consecrate', 'Consecration', 12, 'main', 'dmg', 'Holy ground burns the boss for 8 seconds.'),
+    SK('aura', 'Devotion Aura', 22, 'haste', 'def', 'The whole raid takes 35% less damage for 6 seconds. Haste makes it last longer.'),
+    SK('hammer', 'Hammer of Justice', 24, 'main', 'dmg', 'Stuns the boss for 4 seconds: it takes 50% more damage from everyone.'),
+    SK('wrath', 'Avenging Wrath', 26, 'crit', 'buff', 'For 10 seconds you deal 70% more damage and crit 30% more often.'),
+    SK('kings', 'Guardian of Kings', 40, 'sta', 'heal', 'Every hero is immune for 3 seconds and healed for 20% of your health.'),
+  ],
+  hunter: [
+    SK('rapid', 'Rapid Fire', 11, 'haste', 'dmg', 'Looses six arrows in one second. Haste adds more.'),
+    SK('aimed', 'Aimed Shot', 9, 'crit', 'dmg', 'A careful shot for 2.6 times your damage with 30% more crit chance.'),
+    SK('sting', 'Serpent Sting', 10, 'main', 'dmg', 'Poisons the boss for 10 seconds.'),
+    SK('mark', "Hunter's Mark", 20, 'haste', 'buff', 'The boss takes 12% more damage from everyone for 8 seconds. Haste makes it last longer.'),
+    SK('killshot', 'Kill Shot', 10, 'main', 'dmg', '2.4 times your damage, doubled once the boss is below 30% health.'),
+    SK('volley', 'Arrow Storm', 18, 'haste', 'dmg', 'Twelve arrows rain on the boss. Haste adds more.'),
+    SK('wyrm', 'Wyrm Arrow', 28, 'main', 'dmg', 'One arrow for 9 times your damage that stuns the boss for 3 seconds.'),
+  ],
+  rogue: [
+    SK('ambush', 'Ambush', 12, 'main', 'dmg', 'One huge stab for 4.5 times your damage, then you dodge every swing for 5 seconds.'),
+    SK('sinister', 'Sinister Strike', 6, 'main', 'dmg', 'A quick strike for 2.2 times your damage.'),
+    SK('poison', 'Deadly Poison', 12, 'main', 'dmg', 'Poisons the boss for 10 seconds.'),
+    SK('smoke', 'Smoke Bomb', 22, 'haste', 'def', 'Every melee hero dodges the boss\'s swings for 5 seconds. Haste makes it last longer.'),
+    SK('coldblood', 'Cold Blood', 14, 'crit', 'dmg', 'A strike that always crits. Your Crit adds to its damage.'),
+    SK('dance', 'Shadow Dance', 22, 'haste', 'buff', 'For 8 seconds you attack three times as fast. Haste makes it last longer.'),
+    SK('deathmark', 'Marked for Death', 30, 'main', 'dmg', 'Hits for 5 times your damage, and the boss takes 25% more damage from everyone for 6 seconds.'),
+  ],
+  priest: [
+    SK('prayer', 'Prayer of Healing', 12, 'main', 'heal', 'Heals the five most hurt heroes and cures their poison.'),
+    SK('smite', 'Smite', 8, 'main', 'dmg', 'Holy fire for 2.8 times your damage.'),
+    SK('pws', 'Power Word: Shield', 10, 'main', 'def', 'Shields the most hurt hero against damage for 8 seconds.'),
+    SK('purify', 'Purify', 14, 'main', 'heal', 'Frees every hero from webs, roots, poison and charms, and heals them a little.'),
+    SK('spirit', 'Guardian Spirit', 26, 'main', 'heal', 'The most hurt hero cannot die for 6 seconds and gets a big heal.'),
+    SK('hymn', 'Divine Hymn', 24, 'haste', 'heal', 'Heals the whole raid every second for 5 seconds. Haste adds more.'),
+    SK('massres', 'Mass Resurrection', 45, 'main', 'heal', 'Raises every fallen hero at 40% health. Nobody down: a huge heal for everyone.'),
+  ],
+  shaman: [
+    SK('lust', 'Bloodlust', 30, 'haste', 'buff', 'The whole raid attacks 50% faster for 7 seconds. Haste makes it last longer.'),
+    SK('bolt', 'Lightning Bolt', 8, 'main', 'dmg', 'A bolt for 3 times your damage.'),
+    SK('chainheal', 'Chain Heal', 11, 'main', 'heal', 'Heals the three most hurt heroes.'),
+    SK('totem', 'Searing Totem', 16, 'haste', 'dmg', 'A totem burns the boss for 10 seconds. Haste makes it shoot faster.'),
+    SK('chainbolt', 'Chain Lightning', 12, 'crit', 'dmg', 'Three arcs in a row, each with 20% more crit chance.'),
+    SK('stormcaller', 'Stormcaller', 24, 'main', 'buff', 'For 8 seconds you deal double damage.'),
+    SK('link', 'Spirit Link', 32, 'sta', 'heal', 'Shares health across the raid: everyone is set to the raid\'s average, then healed for 15% of your health.'),
+  ],
+  mage: [
+    SK('pyro', 'Pyroblast', 12, 'main', 'dmg', 'One enormous fireball for 5 times your damage.'),
+    SK('frost', 'Frostbolt', 8, 'main', 'dmg', 'Hits for 2.4 times your damage and chills the boss: its swings do 25% less for 5 seconds.'),
+    SK('missiles', 'Arcane Missiles', 10, 'haste', 'dmg', 'Five missiles in a row. Haste adds more.'),
+    SK('barrier', 'Ice Barrier', 14, 'main', 'def', 'Shields you against damage for 10 seconds.'),
+    SK('combust', 'Combustion', 20, 'crit', 'buff', '50% more crit chance for 10 seconds.'),
+    SK('meteor', 'Meteor', 22, 'main', 'dmg', 'Two seconds later a meteor lands for 11 times your damage.'),
+    SK('warp', 'Time Warp', 40, 'haste', 'buff', 'Every other hero\'s skills are ready at once, and the raid attacks 50% faster for 5 seconds.'),
+  ],
+  warlock: [
+    SK('doom', 'Curse of Doom', 12, 'main', 'dmg', 'Burns the boss for 8 seconds and feeds you health.'),
+    SK('sbolt', 'Shadow Bolt', 8, 'main', 'dmg', 'A bolt for 3 times your damage.'),
+    SK('drain', 'Drain Life', 10, 'main', 'heal', 'Hits for 2.6 times your damage and heals you for as much.'),
+    SK('tap', 'Life Tap', 15, 'sta', 'dmg', 'Spends 12% of your health to hit for 60% of your maximum health.'),
+    SK('imp', 'Summon Imp', 18, 'haste', 'dmg', 'An imp throws firebolts for 12 seconds. Haste makes it throw faster.'),
+    SK('chaos', 'Chaos Bolt', 16, 'crit', 'dmg', 'A bolt that always crits. Your Crit adds to its damage.'),
+    SK('cataclysm', 'Cataclysm', 30, 'main', 'dmg', 'The boss burns for 10 seconds and takes 15% more damage from everyone.'),
+  ],
+  druid: [
+    SK('rebirth', 'Rebirth', 30, 'main', 'heal', 'Brings a fallen hero back to life. Nobody down: heals the three most hurt.'),
+    SK('moonfire', 'Moonfire', 8, 'main', 'dmg', 'Hits for 1.8 times your damage and burns for 6 seconds.'),
+    SK('rejuv', 'Rejuvenation', 9, 'main', 'heal', 'Heals the three most hurt heroes over 6 seconds.'),
+    SK('bark', 'Ironbark', 16, 'sta', 'def', 'The most hurt hero takes 50% less damage for 8 seconds and is shielded for 20% of your health.'),
+    SK('starfall', 'Starfall', 16, 'haste', 'dmg', 'Eight stars fall on the boss. Haste adds more.'),
+    SK('tranq', 'Tranquility', 26, 'main', 'heal', 'Heals the whole raid every second for 4 seconds.'),
+    SK('treants', 'Force of Nature', 30, 'main', 'dmg', 'Three treants fight for 12 seconds: they hit the boss and heal the most hurt hero.'),
+  ],
+};
+for (const k in SKILLS) { CLASSES[k].skill = SKILLS[k][0].name; CLASSES[k].skillText = SKILLS[k][0].text; }
+const skillStat = (S, cls) => (S.stat === 'main' ? STATS[CLASSES[cls].stat] : S.stat === 'sta' ? 'Stamina' : S.stat === 'crit' ? 'Crit' : 'Haste');
+// A hero's seven skills with n (1–7), open (can it be used now) and need (what unlocks it).
+function skillList(d) {
+  const worn = SLOTS.map(s => d.gear && d.gear[s]).filter(it => it && it.skill);
+  const L = d.learned || {}, leg = !!L.legendary || worn.length > 0, myth = !!L.mythic || worn.some(it => it.rarity === 'mythic');   // learned for good when the item was won
+  return SKILLS[d.cls].map((S, i) => {
+    const u = SKILL_UNLOCKS[i], open = typeof u === 'number' ? (d.level || 1) >= u : u === 'mythic' ? myth : leg;
+    return Object.assign({ n: i + 1, open, need: typeof u === 'number' ? (u > 1 ? 'Level ' + u : '') : u === 'mythic' ? 'Win a Mythic item' : 'Win a Legendary skill item' }, S);
+  });
+}
+// The two skills in use. A pick that is not unlocked any more (the item was replaced) falls back to the first open ones.
+function activeSkills(d) {
+  const list = skillList(d), out = [];
+  for (const id of Array.isArray(d.skills) ? d.skills : []) { const S = list.find(x => x.id === id && x.open); if (S && !out.includes(S) && out.length < 2) out.push(S); }
+  for (const S of list) if (out.length < 2 && S.open && !out.includes(S)) out.push(S);
+  return out;
+}
 
 // ───────────────────────── looks ─────────────────────────
 const BODIES = ['Male', 'Female'];
@@ -589,8 +724,10 @@ function drawHero(c, d, pose) {
   const shY = -(legH + bodyH), hy = shY - hr + 4, top = hy - hr, waistY = -legH - 5;
   // every slot is drawn from the item worn there: its tier (0 starter rags, 1 uncommon … 4 legendary), its shape and its colours
   const IH = itemLook(L.helm === 1 ? gear.head : null), IC = itemLook(gear.chest), IL = itemLook(gear.legs), IW = itemLook(gear.weapon), IT = itemLook(gear.trinket);
-  const looks = { head: IH, chest: IC, legs: IL, weapon: IW, trinket: IT }, colOf = s => looks[s].col;
-  const tH = IH.tier, tC = IC.tier, tL = IL.tier, tW = IW.tier, tT = IT.tier;
+  const IS = itemLook(gear.shoulders), IB = itemLook(gear.back), IG = itemLook(gear.gloves), IE = itemLook(gear.belt);   // rings are worn but never drawn
+  const looks = { head: IH, chest: IC, legs: IL, weapon: IW, trinket: IT, shoulders: IS, back: IB, gloves: IG, belt: IE }, colOf = s => looks[s].col;
+  const tH = IH.tier, tC = IC.tier, tL = IL.tier, tW = IW.tier, tT = IT.tier, tS = IS.tier, tB = IB.tier, tG = IG.tier, tE = IE.tier;
+  const sS = tS ? IS.style % 3 : 0, sB = tB ? IB.style % 3 : 0, sE = tE ? IE.style % 3 : 0;
   // armour comes in three lines per slot: 0 is the plain one, 1 and 2 change the silhouette
   const sH = tH ? IH.style % 3 : 0, sC = tC ? IC.style % 3 : 0, sL = tL ? IL.style % 3 : 0;
   IW.t = t; IW.seed = seed;
@@ -638,14 +775,19 @@ function drawHero(c, d, pose) {
       poly([rx, ry, rx + ex * 0.55 + nx, ry + ey * 0.55 + ny, rx + ex, ry + ey, rx + ex * 0.55 - nx, ry + ey * 0.55 - ny]);
     }
     glowOff(); ctx.restore();
-  } else if (tC >= 3) {
-    const blow = sway * 0.8 + (p.moving ? 3 : 0), capeCol = sC === 1 && IC.acc ? shade(IC.acc, -0.25) : shade(cm, -0.5);
-    const bot = sC === 2 ? shY + bodyH * 0.7 : tC === 4 ? -3 : -legH * 0.95, back = (sC === 2 ? 4 : tC === 4 ? 12 : 7) + blow;
+  } else if (tC >= 3 && sC === 2) { ctx.fillStyle = cdark; poly([-bw / 2 + 2, shY + 5, -hr - 5, hy - 3, -hr * 0.1, shY + 2]); ctx.strokeStyle = ctrim; ctx.lineWidth = 1.3; line([-bw / 2 + 2, shY + 5, -hr - 5, hy - 3]); }   // a high collar
+  gate('back');
+  if (tB) {   // the back slot: a cloak that gets longer with every tier. Line 1 is cut into tails, line 2 is a short mantle cape.
+    const bm = tone(tB), blow = sway * 0.8 + (p.moving ? 3 : 0), bcol = colOf('back');
+    const capeCol = IB.acc ? shade(tB === 1 ? mix(IB.acc, '#7d7468', 0.45) : IB.acc, -0.22) : shade(bm, -0.5);
+    const bot = sB === 2 ? shY + bodyH * [0, 0.55, 0.7, 0.85, 1][tB] : [0, shY + bodyH * 0.8, -legH * 0.95, -legH * 0.4, -3][tB], back = (sB === 2 ? 3 : [0, 4, 7, 9, 12][tB]) + blow;
     ctx.fillStyle = capeCol;
-    if (sC === 1) poly([-bw / 2 + 3, shY + 2, bw / 2 - 5, shY + 2, bw / 2 - 8, bot, bw / 2 - 13, bot - 11, -bw * 0.12 - back * 0.4, bot + 1, -bw * 0.3 - back * 0.5, bot - 11, -bw / 2 - back, bot]);   // a cloak cut into tails
+    if (sB === 1) poly([-bw / 2 + 3, shY + 2, bw / 2 - 5, shY + 2, bw / 2 - 8, bot, bw / 2 - 13, bot - 9, -bw * 0.12 - back * 0.4, bot + 1, -bw * 0.3 - back * 0.5, bot - 9, -bw / 2 - back, bot]);
     else poly([-bw / 2 + 3, shY + 2, bw / 2 - 5, shY + 2, bw / 2 - 8, bot, -bw / 2 - back, bot]);
-    if (tC === 4) { glowOn(ccol, 6 + Math.sin(t * 3 + seed) * 3); ctx.fillStyle = ccol; poly([-bw / 2 - back, bot, bw / 2 - 8, bot, bw / 2 - 8, bot - 2.5, -bw / 2 - back + 1, bot - 2.5]); glowOff(); }
-    if (sC === 2) { ctx.fillStyle = cdark; poly([-bw / 2 + 2, shY + 5, -hr - 5, hy - 3, -hr * 0.1, shY + 2]); ctx.strokeStyle = ctrim; ctx.lineWidth = 1.3; line([-bw / 2 + 2, shY + 5, -hr - 5, hy - 3]); }   // a high collar
+    if (tB === 1) { ctx.fillStyle = shade(capeCol, -0.3); zig(-bw / 2 - back, bot - 0.3, bw / 2 - 8 + bw / 2 + back, 5, 3.5); }   // a frayed hem
+    if (tB >= 3 && sB !== 1) { ctx.fillStyle = tB === 4 ? bcol : GOLD; if (tB === 4) glowOn(bcol, 6 + Math.sin(t * 3 + seed) * 3); poly([-bw / 2 - back, bot, bw / 2 - 8, bot, bw / 2 - 8, bot - 2.5, -bw / 2 - back + 1, bot - 2.5]); glowOff(); }
+    if (tB >= 2) { ctx.fillStyle = tB >= 3 ? GOLD : METAL[2]; circle(-bw / 2 + 4, shY + 3.5, 2.2); if (tB === 4) jewel(bcol, 4, -bw / 2 + 4, shY + 3.5, 1.6); }   // the clasp
+    if (tB === 4 && !p.dead) sparkle(IB.fx, -bw / 2 - back * 0.5, bot + 2, bw * 0.8, bodyH + legH, 5, t, seed + 17);
   }
   gate('weapon');
   if (d.cls === 'warrior' && tW >= 1) {   // shield on the back grows with the weapon
@@ -808,10 +950,19 @@ function drawHero(c, d, pose) {
     } else if (sC === 2) {   // banded armour
       ctx.fillStyle = IC.acc && tC >= 2 ? shade(IC.acc, -0.1) : cdark; for (let i = 1; i <= 3; i++) ctx.fillRect(-bw / 2, shY + 1 + i * bodyH / 4.6, bw, 1.8);
     }
-    // belt, with a buckle from rare upward
-    ctx.fillStyle = robe && tC === 1 ? ROPE : '#3b2e25'; ctx.fillRect(-bw / 2, waistY, bw, tC === 1 ? 3 : 3.8);
-    if (tC >= 2) { ctx.fillStyle = tC >= 3 ? GOLD : METAL[2]; ctx.fillRect(-3.6, waistY - 1, 7.2, 5.8); ctx.fillStyle = ccol; ctx.fillRect(-2, waistY + 0.4, 4, 3); }
+    if (!tE) { ctx.fillStyle = robe ? ROPE : '#3b2e25'; ctx.fillRect(-bw / 2, waistY, bw, 2.2); }   // no belt won yet: a plain cord
     if (tC === 3) { ctx.fillStyle = ctrim; if (sC === 1) { rays(0, emblemY, 2, 5.5, 8, 0.39, 1.1); circle(0, emblemY, 2.4); } else poly([0, emblemY - 4.5, 3.6, emblemY, 0, emblemY + 4.5, -3.6, emblemY]); }
+  }
+  if (tE) {   // the belt slot: wider with every tier, a buckle from rare upward. Line 1 is studded, line 2 carries a pouch.
+    gate('belt');
+    const em = tone(tE), ecol = colOf('belt'), eh = [0, 3, 3.8, 4.6, 5.2][tE], ey = waistY - (eh - 3) / 2;
+    ctx.fillStyle = tE === 1 ? '#5a4632' : robe ? shade(em, -0.3) : plate ? shade(metalOf(tE), -0.3) : '#3b2e25'; ctx.fillRect(-bw / 2, ey, bw, eh);
+    if (tE >= 3) { ctx.fillStyle = trimOf(IE, em); ctx.fillRect(-bw / 2, ey, bw, 0.9); ctx.fillRect(-bw / 2, ey + eh - 0.9, bw, 0.9); }
+    if (sE === 1) { ctx.fillStyle = tE >= 3 ? GOLD : METAL[2]; for (let i = -2; i <= 2; i++) if (i) circle(i * bw * 0.19, ey + eh / 2, 0.95); }
+    if (sE === 2) { ctx.fillStyle = LEATHER; rr(-bw * 0.42, ey + eh - 0.5, 5.5, 5, 1.2); ctx.fill(); ctx.fillStyle = tE >= 3 ? GOLD : '#2a1f16'; ctx.fillRect(-bw * 0.42 + 2, ey + eh + 0.6, 1.5, 1.5); }
+    if (tE >= 2) { ctx.fillStyle = tE >= 3 ? GOLD : METAL[2]; ctx.fillRect(-3.6, ey - 1, 7.2, eh + 2); ctx.fillStyle = ecol; ctx.fillRect(-2, ey + 0.5, 4, eh - 1); }
+    if (tE === 4) jewel(ecol, 4, 0, ey + eh / 2, 2);
+    gate('chest');
   }
   ctx.restore();
   if (tC === 0) { ctx.fillStyle = rag; zig(-bw / 2 * 0.94, shY + bodyH + 1.4, bw * 0.94, 5, 4.5 * R.h); }
@@ -821,37 +972,40 @@ function drawHero(c, d, pose) {
     if (sC === 1) { rays(0, emblemY, 2.2, 6.5 * k, 8, t * 0.6, 1.2); circle(0, emblemY, 2.6); } else poly([0, emblemY - 5 * k, 4 * k, emblemY, 0, emblemY + 5 * k, -4 * k, emblemY]);
     glowOff();
   }
-  // shoulders
-  for (const sx of [-1, 1]) {
-    const x = sx * bw / 2, y = shY + 5;
-    if (plate) {
-      if (tC === 1) { ctx.fillStyle = cmetal; circle(x, y, 4.5); }
-      else if (tC >= 2) {
-        const r = [0, 0, 7, 8.5, 10][tC];
-        if (tC === 4) { ctx.fillStyle = shade(cmetal, -0.15); poly([x - 5, y - 6, x + sx * 3, y - 18, x + 5, y - 6]); }
-        ctx.fillStyle = cmetal; circle(x, y, r);
-        if (tC >= 3) { ctx.strokeStyle = ctrim; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(x, y, r - 0.8, Math.PI, 0); ctx.stroke(); }
-      }
-    } else if (!robe && tC >= 2) {
-      const mail = armor === 'mail', r = (mail ? [0, 0, 5.5, 7, 8] : [0, 0, 4.5, 6, 7])[tC];
-      if (tC === 4) { ctx.fillStyle = mail ? cdark : LEATHER; poly([x - 4, y - 4, x + sx * 5, y - 14, x + 4, y - 4]); }
-      ctx.fillStyle = mail ? cdark : LEATHER; circle(x, y, r);
-      if (tC >= 3) { ctx.fillStyle = ctrim; circle(x, y - 1, 1.8); }
-    } else if (robe && tC >= 3) {
-      ctx.fillStyle = cdark; poly([x - sx * 3, shY - 1, x + sx * (tC === 4 ? 9 : 6), shY + (tC === 4 ? -6 : 0), x - sx * 1, shY + 9]);
-      ctx.strokeStyle = ctrim; ctx.lineWidth = 1.3; line([x - sx * 3, shY - 1, x + sx * (tC === 4 ? 9 : 6), shY + (tC === 4 ? -6 : 0)]);
-    }
-    if (tC >= 2 && sC === 1 && !robe) {   // tabard line: spiked shoulders
-      ctx.fillStyle = plate ? shade(cmetal, -0.12) : armor === 'mail' ? cdark : LEATHER;
-      poly([x - 4, y - 3, x + sx * (2 + tC), y - 8 - tC * 2, x + 4, y - 3]); if (tC >= 3) poly([x - sx * 5 - 3, y - 4, x - sx * 4, y - 8 - tC, x - sx * 5 + 3, y - 4]);
-    }
-    if (tC >= 2 && sC === 2) {            // banded line: a fur mantle over the shoulders
-      ctx.fillStyle = ['#d8cbb2', '#8a7a68', '#efeae0', '#4a4a52'][(IC.n + 4) % 4];
-      for (let i = 0; i < 3; i++) circle(x - sx * i * 3.6, shY + 2 - (i === 1 ? 1.2 : 0), 3.6 + (tC >= 3 ? 0.9 : 0));
-    }
-    if (tC === 4) jewel(ccol, 4, x + (robe ? sx * 5 : 0), robe ? shY - 2 : y, 2.1);
-  }
   if (tC === 4 && !p.dead) sparkle(IC.fx, 0, shY + bodyH, bw + 18, bodyH + 16, 7, t, seed + 5);
+  // the shoulder slot: nothing until a piece is won, then it grows with the tier. Line 1 is spiked, line 2 a fur or feather mantle.
+  gate('shoulders');
+  if (tS) {
+    const sm = tone(tS), sdark = shade(sm, -0.38), strim = trimOf(IS, sm), smetal = metalOf(tS), scol = colOf('shoulders'), mail = armor === 'mail';
+    for (const sx of [-1, 1]) {
+      const x = sx * bw / 2, y = shY + 5;
+      if (plate) {
+        const r = [0, 4.5, 7, 8.5, 10][tS];
+        if (tS === 4) { ctx.fillStyle = shade(smetal, -0.15); poly([x - 5, y - 6, x + sx * 3, y - 18, x + 5, y - 6]); }
+        ctx.fillStyle = smetal; circle(x, y, r);
+        if (tS >= 3) { ctx.strokeStyle = strim; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(x, y, r - 0.8, Math.PI, 0); ctx.stroke(); }
+      } else if (!robe) {
+        const r = (mail ? [0, 4.2, 5.5, 7, 8] : [0, 3.6, 4.5, 6, 7])[tS], col = mail ? sdark : tS === 1 ? '#6b4a2e' : LEATHER;
+        if (tS === 4) { ctx.fillStyle = col; poly([x - 4, y - 4, x + sx * 5, y - 14, x + 4, y - 4]); }
+        ctx.fillStyle = col; circle(x, y, r);
+        if (tS >= 3) { ctx.fillStyle = strim; circle(x, y - 1, 1.8); }
+      } else {
+        const out = [0, 3, 5, 6, 9][tS], up = [0, 1, 0, 0, -6][tS];
+        ctx.fillStyle = tS === 1 ? shade(sm, -0.2) : sdark; poly([x - sx * 3, shY - 1, x + sx * out, shY + up, x - sx * 1, shY + 9]);
+        if (tS >= 2) { ctx.strokeStyle = strim; ctx.lineWidth = 1.3; line([x - sx * 3, shY - 1, x + sx * out, shY + up]); }
+      }
+      if (sS === 1 && !robe) {   // spiked
+        ctx.fillStyle = plate ? shade(smetal, -0.12) : mail ? sdark : LEATHER;
+        poly([x - 4, y - 3, x + sx * (2 + tS), y - 7 - tS * 2, x + 4, y - 3]); if (tS >= 3) poly([x - sx * 5 - 3, y - 4, x - sx * 4, y - 8 - tS, x - sx * 5 + 3, y - 4]);
+      } else if (sS === 1) { ctx.fillStyle = strim; poly([x - 2, shY - 1, x + sx * 2, shY - 6 - tS * 1.5, x + 2, shY - 1]); }   // cloth: a small spire
+      if (sS === 2) {            // a mantle of fur, or of feathers on cloth
+        ctx.fillStyle = robe ? mix(IS.acc || sm, '#ffffff', 0.35) : ['#d8cbb2', '#8a7a68', '#efeae0', '#4a4a52'][(IS.n + 4) % 4];
+        for (let i = 0; i < 3; i++) circle(x - sx * i * 3.6, shY + 2 - (i === 1 ? 1.2 : 0), 3 + tS * 0.4);
+      }
+      if (tS === 4) jewel(scol, 4, x + (robe ? sx * 5 : 0), robe ? shY - 2 : y, 2.1);
+    }
+    if (tS === 4 && !p.dead) sparkle(IS.fx, 0, shY + 10, bw + 24, 22, 4, t, seed + 9);
+  }
 
   // ── head, hair and face ──
   gate('body');
@@ -1129,8 +1283,15 @@ function drawHero(c, d, pose) {
   ctx.lineWidth = fem ? 5 : 6;
   line([bw / 2 - 4, shY + 8, hx, handY]);
   if (armor === 'leather' && tC >= 2) { gate('chest'); ctx.strokeStyle = LEATHER; line([hx - 1.6, handY - 5, hx - 0.6, handY - 2]); }
-  gate(plate && tC >= 3 ? 'chest' : 'body');
-  ctx.fillStyle = plate && tC >= 3 ? cmetal : skin; circle(hx, handY, 3.5);
+  if (tG) {   // the glove slot: a cuff up the forearm and a covered hand
+    gate('gloves');
+    const gm = tone(tG), gcol = colOf('gloves'), col = plate ? metalOf(tG) : armor === 'mail' ? shade(gm, -0.38) : robe ? (tG === 1 ? shade(gm, -0.2) : gm) : tG === 1 ? '#6b4a2e' : LEATHER;
+    const ax = bw / 2 - 4, ay = shY + 8, f = tG >= 3 ? 0.42 : 0.58, cx0 = ax + (hx - ax) * f, cy0 = ay + (handY - ay) * f;
+    ctx.strokeStyle = col; ctx.lineWidth = (fem ? 5 : 6) + (tG >= 2 ? 1.4 : 0.4); line([cx0, cy0, hx, handY]);
+    ctx.fillStyle = col; circle(hx, handY, tG >= 3 ? 4.2 : 3.8);
+    if (tG >= 2) { ctx.strokeStyle = trimOf(IG, gm); ctx.lineWidth = 1.4; ctx.lineCap = 'butt'; line([cx0 - 3, cy0 + 1.2, cx0 + 3, cy0 - 1.2]); ctx.lineCap = 'round'; }
+    if (tG === 4) jewel(gcol, 4, hx, handY, 1.9);
+  } else { gate('body'); ctx.fillStyle = skin; circle(hx, handY, 3.5); }
   gate('weapon');
   const wtype = gear.weapon ? gear.weapon.type : K.weapons[0];
   ctx.save(); ctx.translate(hx, handY); ctx.rotate(wtype === 'bow' ? 0 : wtype === 'staff' ? 0.08 + lunge * 0.5 : 0.35 + lunge * 1.1);
@@ -1146,6 +1307,25 @@ function drawHero(c, d, pose) {
   ctx.restore();
 }
 
+// Rings are never drawn on a hero, only on their own: a band, with a stone from rare upward.
+function drawRing(o, t, seed) {
+  const tier = o.tier, col = o.col, sh = o.style % 3, band = tier >= 3 ? GOLD : METAL[Math.max(1, tier)];
+  ctx.save();
+  if (tier === 4) glowOn(col, 8 + Math.sin(t * 4 + seed) * 3);
+  ctx.strokeStyle = band; ctx.lineWidth = sh === 0 ? 2.6 : 2;
+  ctx.beginPath(); ctx.ellipse(0, 2, 7, 8, 0, 0, TAU); ctx.stroke();
+  if (sh === 2) { ctx.lineWidth = 1; ctx.strokeStyle = shade(band, -0.3); ctx.beginPath(); ctx.ellipse(0, 2, 7, 8, 0, 0.4, 2.7); ctx.stroke(); }   // a coiled band
+  glowOff();
+  if (sh === 1 || tier >= 2) {
+    ctx.fillStyle = band; rr(-3.6, -9.2, 7.2, 5, 1.5); ctx.fill();
+    if (tier === 4) glowOn(col, 10);
+    ctx.fillStyle = tier >= 2 ? col : shade(band, -0.3);
+    if (sh === 1) poly([0, -11.5, 3.2, -7, 0, -3.6, -3.2, -7]); else circle(0, -7, 2.6);
+    glowOff(); ctx.fillStyle = '#ffffff'; circle(-0.9, -8, 0.8);
+  }
+  ctx.restore();
+}
+
 // One item on its own, fitted into a box w wide and h tall whose top left corner is the origin: the loot window
 // and the gallery. cls is a class that can use it, because armour is shaped by the class that wears it.
 const fits = new Map(); let probe = null;
@@ -1155,6 +1335,7 @@ function drawItem(c, it, cls, w, h, t) {
     ctx = cc;
     if (it.slot === 'weapon') { cc.save(); cc.rotate(it.type === 'bow' ? 0.2 : 0.6); I.t = tt; I.seed = 1; drawWeapon(it.type, I.tier, K, I); cc.restore(); }
     else if (it.slot === 'trinket') drawTrinket(0, 0, I, tt, 1);
+    else if (it.slot === 'ring') drawRing(I, tt, 1);
     else drawHero(cc, { race: 'human', cls, gear: { [it.slot]: it }, look: defaultLook('human', 0) }, { t: tt, seed: 1, only: it.slot });
   };
   const key = [it.slot, it.type, it.rarity, it.style, it.fx, cls].join('|');
@@ -1175,7 +1356,8 @@ function drawItem(c, it, cls, w, h, t) {
   c.save(); c.translate(w / 2, h / 2); c.scale(k, k); c.translate(-f.cx, -f.cy); paint(c, t); c.restore();
 }
 
-window.ChatRaidArt = { RACES, RACE_KEYS, CLASSES, CLASS_KEYS, SLOTS, SLOT_NAMES, ICONS, RARITY, RARITY_KEYS, MAX_LEVEL, xpNeed, typeLabel, gearPower, STATS, rollStats, itemStats, mainStat, statLine, statsOf, heroHeight, shade,
+window.ChatRaidArt = { ITEM_SLOTS, slotsFor, SLOT_WEIGHT, HASTE_CAP, RINGS, CLOAKS, SKILLS, SKILL_UNLOCKS, skillStat, skillList, activeSkills,
+  RACES, RACE_KEYS, CLASSES, CLASS_KEYS, SLOTS, SLOT_NAMES, ICONS, RARITY, RARITY_KEYS, MAX_LEVEL, xpNeed, typeLabel, gearPower, STATS, rollStats, itemStats, mainStat, statLine, statsOf, heroHeight, shade,
   starterName, BODIES, HAIR_STYLES, HAIR_COLORS, BEARDS, EYES, MARKS, DYES, BUILDS, HEIGHTS, FACES, FEATURE, FEATURE_SIZES, ACCESSORIES, ACCENTS, PETS, HEAD_SIZES, JAWS, EYE_SHAPES, BROWS, NOSES, RAGS, RAG_STYLES, FEET,
   LOOK_FIELDS, defaultLook, lookOf, relook, encodeLook, decodeLook, drawHero, drawItem, FX, TINTS, BASE_CRIT, CRIT_CAP, CRIT_MULT, WEAPON_NAMES, ARMOR_NAMES, TRINKETS };
 })();

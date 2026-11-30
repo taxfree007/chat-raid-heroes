@@ -17,7 +17,7 @@
   </header>
 
   <button id="mine" type="button" class="wide hidden">Show my hero</button>
-  <button id="design" type="button" class="wide">Design your hero</button>
+  <button id="design" type="button" class="wide">Design a new hero</button>
   <div id="note" class="note hidden"></div>
 
   <section id="builder" class="card hidden">
@@ -45,8 +45,19 @@
 
   <section id="hero" class="card hidden">
     <button id="back" class="linkbtn" type="button">← All heroes</button>
+    <h3 id="hcount" class="grp"></h3>
+    <div id="hlist" class="heroes"></div>
     <div id="hname" class="hname"></div>
     <div id="hsub" class="hsub"></div>
+    <div id="hstate" class="hstate hidden"></div>
+    <div id="pick" class="pick hidden">
+      <label class="cmdlabel" for="pcmd">To play this hero, paste this in stream chat</label>
+      <div class="cmd">
+        <input id="pcmd" readonly spellcheck="false">
+        <button id="pcopy" type="button">Copy</button>
+      </div>
+      <p id="phelp" class="dim"></p>
+    </div>
     <div class="doll">
       <div class="col" id="colL"></div>
       <canvas id="portrait" width="300" height="380" aria-hidden="true"></canvas>
@@ -54,6 +65,16 @@
     </div>
     <div class="xp"><i id="xpbar"></i><span id="xptext"></span></div>
     <div class="stats" id="stats"></div>
+    <h3 class="grp">Skills</h3>
+    <div id="skills" class="skills"></div>
+    <p id="skhint" class="dim"></p>
+    <div id="skpick" class="pick hidden">
+      <div class="cmd">
+        <input id="skcmd" readonly spellcheck="false" aria-label="Chat command that sets these skills">
+        <button id="skcopy" type="button">Copy</button>
+      </div>
+    </div>
+    <h3 class="grp">Gear</h3>
     <ul class="items" id="items"></ul>
     <button id="custom" type="button" class="wide">Change this hero's look</button>
   </section>

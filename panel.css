@@ -51,6 +51,33 @@ button:hover { background: #6f5628; }
 .tiles.two .tile canvas { width: 120px; height: 136px; }
 .tile b { display: block; font-size: 12.5px; }
 .tile small { display: block; font-size: 11px; color: #a8997a; white-space: pre-line; }
+.steps button:disabled { opacity: .5; cursor: default; }
+/* the Look step: one group of options at a time */
+.tabs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; margin: 2px 0 4px; border-bottom: 2px solid #b8923f; }
+.tabs button { padding: 6px 0 5px; font: 700 11px Georgia, serif; letter-spacing: .4px; text-transform: uppercase;
+  background: #2a2118; border-color: #6d5a2f; border-bottom: none; border-radius: 6px 6px 0 0; color: #d8c9a8; }
+.tabs button:hover { background: #3a2d1a; }
+.tabs button.on { background: #6f5628; border-color: #f0cf7a; color: #fff; }
+.tabs + .opt { border-top: none; }
+.ext .tabs { grid-template-columns: repeat(3, 1fr); border-bottom: none; }
+.ext .tabs button { border-bottom: 1px solid #6d5a2f; border-radius: 5px; }
+.ext .tabs button.on { border-color: #f0cf7a; }
+
+/* a viewer's heroes: the open one is outlined, the one in play carries the Selected tag */
+.heroes { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; margin: 4px 0 10px; }
+.htile { position: relative; color: inherit; padding-top: 12px; }
+.htile canvas { width: 64px; height: 62px; }
+.htile b { font-size: 12px; }
+.htile small { font-size: 10.5px; }
+.htile .num { position: absolute; top: 2px; right: 6px; font: 700 12px Georgia, serif; color: #a8997a; }
+.htile .tag { position: absolute; top: 3px; left: 3px; padding: 0 6px; border-radius: 8px; background: #2f7d3a; color: #fff;
+  font-size: 10px; font-weight: 700; line-height: 15px; }
+.htile.add { border-style: dashed; display: flex; flex-direction: column; justify-content: center; min-height: 100px; padding-top: 4px; }
+.htile.add .plus { font-size: 30px; line-height: 1; color: #f0cf7a; }
+.hstate { margin-top: 4px; text-align: center; font-size: 12.5px; color: #7dff8a; }
+.hstate.rest { color: #d8c9a8; }
+.pick { margin-top: 8px; padding: 8px 10px; border: 1px solid #b8923f; border-radius: 8px; background: rgba(0,0,0,.35); }
+.pick .cmdlabel { margin-top: 0; }
 .grp { margin: 10px 0 3px; font: 700 12px Georgia, serif; color: #f0cf7a; letter-spacing: 1.5px; text-transform: uppercase; }
 .grp:first-child { margin-top: 0; }
 .opt { display: grid; grid-template-columns: 84px 1fr; gap: 6px; align-items: center; padding: 5px 0; border-top: 1px solid rgba(184,146,63,.2); }
@@ -74,14 +101,14 @@ button:hover { background: #6f5628; }
 /* character sheet */
 .hname { font: 700 24px Georgia, serif; text-align: center; text-shadow: 0 2px 0 #000; overflow-wrap: anywhere; line-height: 1.15; }
 .hsub { text-align: center; color: #d8c9a8; margin-top: 2px; }
-.doll { display: grid; grid-template-columns: 62px 1fr 62px; gap: 6px; align-items: center; margin-top: 10px; }
-.col { display: flex; flex-direction: column; gap: 8px; }
+.doll { display: grid; grid-template-columns: 50px 1fr 50px; gap: 6px; align-items: center; margin-top: 10px; }
+.col { display: flex; flex-direction: column; gap: 5px; }
 #portrait { width: 150px; height: 190px; justify-self: center; max-width: 100%;
   background: radial-gradient(ellipse at 50% 75%, rgba(255,255,255,.10), rgba(0,0,0,0) 65%); }
-.slot { position: relative; width: 62px; height: 62px; border: 2px solid #5b4a2c; border-radius: 8px; background: #0d0a08;
+.slot { position: relative; width: 50px; height: 50px; border: 2px solid #5b4a2c; border-radius: 8px; background: #0d0a08;
   box-shadow: inset 0 0 12px rgba(255,255,255,.08); text-align: center; }
-.slot .ic { font-size: 26px; line-height: 40px; }
-.slot .lb { position: absolute; left: 0; right: 0; bottom: 2px; font-size: 10px; letter-spacing: .5px; text-transform: uppercase; color: #a8997a; }
+.slot .ic { font-size: 21px; line-height: 33px; }
+.slot .lb { position: absolute; left: 0; right: 0; bottom: 2px; font-size: 8.5px; letter-spacing: 0; text-transform: uppercase; color: #a8997a; }
 .slot .pw { position: absolute; right: 3px; top: 1px; font-size: 11px; font-weight: 700; color: #fff; text-shadow: 0 1px 2px #000; }
 .slot.empty .ic { opacity: .22; filter: grayscale(1); }
 
@@ -101,6 +128,22 @@ button:hover { background: #6f5628; }
 .items .mt { color: #d8c9a8; font-size: 12px; }
 .items .st { color: #7dff8a; font-size: 12.5px; }
 .items .none { color: #7d715c; font-style: italic; }
+
+/* skills: the two in use are outlined and carry their chat key */
+.skills { display: flex; flex-direction: column; gap: 5px; margin-top: 4px; }
+.sk { display: grid; grid-template-columns: 16px 1fr auto; gap: 7px; align-items: start; width: 100%; text-align: left; padding: 6px 8px;
+  background: #1b1510; border: 2px solid #5b4a2c; border-radius: 8px; color: inherit; }
+.sk:hover { background: #2a2118; }
+.sk.on { border-color: #f0cf7a; background: #3a2d1a; box-shadow: inset 0 0 12px rgba(240,207,122,.2); }
+.sk.locked { opacity: .6; cursor: default; }
+.sk.locked:hover { background: #1b1510; }
+.sk .n { color: #a8997a; font: 700 13px Georgia, serif; padding-top: 1px; }
+.sk b { display: block; font-size: 13.5px; }
+.sk small { display: block; color: #a8997a; font-size: 11.5px; }
+.sk .tx { display: block; color: #d8c9a8; font-size: 12px; line-height: 1.35; margin-top: 2px; }
+.sk .key { font: 700 12px Consolas, monospace; color: #14100c; background: #f0cf7a; border-radius: 4px; padding: 1px 6px; }
+.sk .lock { max-width: 96px; font-size: 11px; line-height: 1.25; color: #ffb08a; text-align: right; }
+#skpick .cmd { margin-top: 0; }
 
 /* roster */
 #roster h2 { margin: 0 0 6px; font: 700 15px Georgia, serif; color: #f0cf7a; letter-spacing: .5px; }

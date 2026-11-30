@@ -12,7 +12,12 @@ const ME_KEY = 'chatRaidPanel.me';
 const realTwitch = /(^|\.)ext-twitch\.tv$/.test(location.hostname);
 const inTwitch = realTwitch || new URLSearchParams(location.search).has('ext');
 
-let chars = {}, current = '', screen = 'roster';
+const forceLocal = new URLSearchParams(location.search).has('preview');   // ?preview: heroes saved in this browser, or samples
+
+// current: the viewer whose heroes are open; curSlot: which of their heroes is shown; shown: that hero's record
+let chars = {}, current = '', curSlot = -1, shown = null, screen = 'roster', maxHeroes = 5;
+// the two skills ticked on the open hero's sheet (ids), and which hero they belong to
+let skPick = [], skKey = '';
 // Inside Twitch: the viewer's own login and display name once they have shared their identity with the panel.
 let tw = null, me = '', meName = '', twId = '', loaded = false, offered = false;
 
@@ -21,7 +26,11 @@ const SAMPLE = {
     weapon: { name: "Gorvax's Kingsblade", slot: 'weapon', type: 'sword', rarity: 'legendary', power: 44, icon: '⚔️', style: 0, tint: 0, fx: 'fire', stats: { sta: 33, str: 67, crit: 8 } },
     head: { name: 'Emberforged Dreadhorn Helm', slot: 'head', type: 'plate', rarity: 'epic', power: 29, icon: '🪖', style: 1, tint: 0 },
     chest: { name: 'Battle Tabard of the Empty Throne', slot: 'chest', type: 'plate', rarity: 'rare', power: 21, icon: '🥋', style: 1, tint: 0 },
-    trinket: { name: 'Widowfang Star Charm', slot: 'trinket', type: 'trinket', rarity: 'epic', power: 27, icon: '💍', style: 0, tint: 3, stats: { sta: 34, str: 28, crit: 5 } } } },
+    trinket: { name: 'Widowfang Star Charm', slot: 'trinket', type: 'trinket', rarity: 'epic', power: 27, icon: '💍', style: 0, tint: 3, stats: { sta: 34, str: 28, crit: 5 } } },
+    alts: [null,
+      { race: 'troll', cls: 'shaman', level: 6, xp: 40, kills: 9, look: { hair: 5, hairColor: 9, acc: 2 }, gear: {
+        weapon: { name: 'Stormcaller Totem Staff', slot: 'weapon', type: 'staff', rarity: 'rare', power: 16, icon: '🪄', style: 1, tint: 2 } } },
+      { race: 'gnome', cls: 'mage', level: 2, xp: 10, kills: 1, look: { body: 1, hair: 9, hairColor: 8 }, gear: {} }] },
   mirela: { name: 'Mirela', race: 'elf', cls: 'mage', level: 9, xp: 60, kills: 17, look: { body: 1, skin: 1, hair: 6, hairColor: 5, dye: 5 }, gear: {
     weapon: { name: 'Frostbound Moonstaff', slot: 'weapon', type: 'staff', rarity: 'epic', power: 26, icon: '🪄', style: 0, tint: 1 },
     chest: { name: 'Silkwoven Mantled Robe', slot: 'chest', type: 'cloth', rarity: 'uncommon', power: 11, icon: '🥋', style: 2, tint: 6 },
@@ -46,15 +55,30 @@ function setChars(obj) {
   chars = {};
   for (const k of Object.keys(obj || {})) if (valid(obj[k])) chars[k.toLowerCase()] = obj[k];
 }
+// A viewer's record is the hero they play; their other heroes wait in its "alts" list at their own number, and
+// "slot" is the number of the one in play (see game.js).
+const slotOf = c => (Number.isInteger(c.slot) && c.slot >= 0 ? c.slot : 0);
+const validAlt = c => !!(c && A.RACES[c.race] && A.CLASSES[c.cls] && c.gear && typeof c.gear === 'object');
+function heroesOf(login) {   // [{ n, d, on }] in number order; on marks the hero in play
+  const c = chars[login]; if (!c) return [];
+  const on = slotOf(c), alts = Array.isArray(c.alts) ? c.alts : [], out = [];
+  for (let n = 0; n < Math.max(alts.length, on + 1); n++) {
+    if (n === on) out.push({ n, d: c, on: true });
+    else if (validAlt(alts[n])) out.push({ n, d: Object.assign({ level: 1, xp: 0 }, alts[n], { name: c.name }), on: false });
+  }
+  return out;
+}
 function note(text) { $('note').textContent = text || ''; $('note').classList.toggle('hidden', !text); }
 
 async function load() {
   const url = dataUrl();
   try {
-    if (url) {
+    if (url && !forceLocal) {
       const r = await fetch(url, { cache: 'no-cache' });
       if (!r.ok) throw new Error('HTTP ' + r.status);
-      setChars((await r.json()).chars);
+      const j = await r.json();
+      setChars(j.chars);
+      if (j.maxHeroes >= 1) maxHeroes = Math.min(9, Math.floor(j.maxHeroes));
       note('');
     } else if (realTwitch) {   // a panel with no repo set has nothing to show; samples would look like real heroes
       setChars({});
@@ -131,7 +155,7 @@ function slotBox(d, slot) {
   const it = d.gear[slot], box = el('div', 'slot' + (it ? '' : ' empty'));
   const rar = it && A.RARITY[it.rarity], starter = A.starterName(d, slot);
   box.appendChild(el('div', 'ic', it ? (it.icon || A.ICONS[slot]) : A.ICONS[slot]));
-  box.appendChild(el('div', 'lb', A.SLOT_NAMES[slot]));
+  box.appendChild(el('div', 'lb', slot === 'shoulders' ? 'Shoulder' : A.SLOT_NAMES[slot]));
   if (it) {
     box.appendChild(el('div', 'pw', '+' + it.power));
     if (rar) { box.style.borderColor = rar.color; box.style.boxShadow = `inset 0 0 14px ${rar.color}55`; }
@@ -139,33 +163,65 @@ function slotBox(d, slot) {
   } else box.title = A.SLOT_NAMES[slot] + ': ' + (starter ? starter + ' (starter)' : 'empty');
   return box;
 }
-function showHero(login) {
-  const d = chars[login]; if (!d) return showRoster();
-  current = login;
+function showHero(login, slot, focus) {
+  const list = heroesOf(login); if (!list.length) return showRoster();
+  const h = list.find(x => x.n === slot) || list.find(x => x.on), d = h.d, inPlay = list.find(x => x.on);
+  current = login; curSlot = h.n; shown = d;
   const K = A.CLASSES[d.cls], st = A.statsOf(d);
+
+  // every hero this viewer has; the one in play is marked Selected, and only one can be
+  $('hcount').textContent = `${d.name}'s heroes · ${list.length} of ${Math.max(maxHeroes, list.length)}`;
+  const strip = $('hlist'); strip.textContent = '';
+  for (const x of list) {
+    const C = A.CLASSES[x.d.cls], b = el('button', 'tile htile' + (x.n === h.n ? ' on' : '')); b.type = 'button';
+    b.setAttribute('aria-pressed', x.n === h.n ? 'true' : 'false');
+    b.setAttribute('aria-label', `Hero ${x.n + 1}: ${titleOf(x.d)}${x.on ? ', selected' : ''}`);
+    b.appendChild(heroTile(x.d));
+    const nm = el('b', '', C.name); nm.style.color = C.color; b.appendChild(nm);
+    b.appendChild(el('small', '', `Lv ${x.d.level} ${A.RACES[x.d.race].name}`));
+    b.appendChild(el('span', 'num', String(x.n + 1)));
+    if (x.on && list.length > 1) b.appendChild(el('span', 'tag', 'Selected'));
+    b.addEventListener('click', () => showHero(login, x.n, true));
+    strip.appendChild(b);
+    if (focus && x.n === h.n) setTimeout(() => b.focus(), 0);
+  }
+  if (list.length < maxHeroes) {
+    const b = el('button', 'tile htile add'); b.type = 'button';
+    b.appendChild(el('span', 'plus', '+')); b.appendChild(el('b', '', 'New hero'));
+    b.appendChild(el('small', '', `${maxHeroes - list.length} free`));
+    b.addEventListener('click', () => openBuilder(login, -1));
+    strip.appendChild(b);
+  }
+  $('hstate').textContent = h.on ? 'Selected: this is the hero you play on stream.' : 'Not selected: this hero is resting.';
+  $('hstate').classList.toggle('rest', !h.on);
+  $('hstate').classList.toggle('hidden', list.length < 2);
+  $('pick').classList.toggle('hidden', h.on);
+  if (!h.on) {
+    $('pcmd').value = '!hero ' + (h.n + 1);
+    $('pcopy').textContent = 'Copy';
+    $('phelp').textContent = `Paste it in chat as ${d.name}. Only one hero is in play at a time: your ${A.RACES[inPlay.d.race].name} ${A.CLASSES[inPlay.d.cls].name} steps out and keeps its level and gear. This page catches up a few minutes later.`;
+  }
+
   $('hname').textContent = d.name; $('hname').style.color = K.color;
-  $('hsub').textContent = titleOf(d);
+  $('hsub').textContent = (list.length > 1 ? `Hero ${h.n + 1} · ` : '') + titleOf(d);
   $('colL').textContent = ''; $('colR').textContent = '';
-  for (const s of ['head', 'chest', 'legs']) $('colL').appendChild(slotBox(d, s));
-  for (const s of ['weapon', 'trinket']) $('colR').appendChild(slotBox(d, s));
+  for (const s of ['head', 'shoulders', 'back', 'chest', 'gloves']) $('colL').appendChild(slotBox(d, s));
+  for (const s of ['weapon', 'belt', 'legs', 'ring1', 'ring2', 'trinket']) $('colR').appendChild(slotBox(d, s));
 
   const max = d.level >= A.MAX_LEVEL, need = A.xpNeed(d.level);
   $('xpbar').style.width = max ? '100%' : Math.min(100, 100 * (d.xp || 0) / need) + '%';
   $('xptext').textContent = max ? 'Max level' : `${d.xp || 0} / ${need} XP to level ${d.level + 1}`;
 
   const stats = $('stats'); stats.textContent = '';
-  for (const [k, v] of [['Health', fmt(st.hp)], ['Damage', fmt(st.dmg)], ['Stamina', fmt(st.sta)], [A.STATS[st.stat], fmt(st.main)], ['Crit chance', st.critPct + '%'], ['Gear power', fmt(A.gearPower(d))], ['Boss kills', fmt(d.kills || 0)], ['Duels won', fmt(d.duels || 0)]]) {
+  for (const [k, v] of [['Health', fmt(st.hp)], ['Damage', fmt(st.dmg)], ['Stamina', fmt(st.sta)], [A.STATS[st.stat], fmt(st.main)], ['Crit chance', st.critPct + '%'], ['Haste', st.hastePct + '%'], ['Gear power', fmt(A.gearPower(d))], ['Boss kills', fmt(d.kills || 0)], ['Duels won', fmt(d.duels || 0)]]) {
     const row = el('div'); row.appendChild(el('span', '', k)); row.appendChild(el('b', '', v)); stats.appendChild(row);
   }
-  const list = $('items'); list.textContent = '';
-  {   // the class skill, used with !skill when the meter under the health bar is full
-    const C = A.CLASSES[d.cls], li = el('li'), body = el('div'), nm = el('div', 'nm', C.skill);
-    nm.style.color = C.color; li.appendChild(el('div', 'sl', 'Skill')); body.appendChild(nm);
-    body.appendChild(el('div', 'mt', C.skillText + ' Type !skill in a fight when your meter is full.'));
-    li.appendChild(body); list.appendChild(li);
-  }
-  for (const s of ['head', 'chest', 'legs', 'weapon', 'trinket']) {
+  const items = $('items'); items.textContent = '';
+  drawSkills(login, h, list.length);
+  const bare = [];   // empty slots are named in one line at the end
+  for (const s of A.SLOTS) {
     const it = d.gear[s], li = el('li'), starter = A.starterName(d, s);
+    if (!it && !starter) { bare.push(A.SLOT_NAMES[s]); continue; }
     li.appendChild(el('div', 'sl', A.SLOT_NAMES[s]));
     const body = el('div');
     if (it) {
@@ -177,11 +233,44 @@ function showHero(login) {
     } else if (starter) {
       body.appendChild(el('div', 'nm starter', starter));
       body.appendChild(el('div', 'mt', 'Starter · win a roll to upgrade'));
-    } else body.appendChild(el('div', 'none', 'Empty — win a roll to fill it'));
-    li.appendChild(body); list.appendChild(li);
+    }
+    if (it && it.skill) body.appendChild(el('div', 'mt', 'Skill item: winning it taught this hero a skill.'));
+    li.appendChild(body); items.appendChild(li);
   }
+  if (bare.length) { const li = el('li'), body = el('div'); li.appendChild(el('div', 'sl', 'Empty')); body.appendChild(el('div', 'none', bare.join(', ') + ' — win a roll to fill them')); li.appendChild(body); items.appendChild(li); }
   show('hero');
   paintAll(performance.now());
+}
+// The hero's seven class skills. Two are in use; tapping others changes the pick, and the command under the list
+// sets it in chat, because only chat proves who is asking.
+function drawSkills(login, h, count) {
+  const d = h.d, key = login + ':' + h.n, all = A.skillList(d), act = A.activeSkills(d).map(S => S.id), K = A.CLASSES[d.cls];
+  if (skKey !== key) { skKey = key; skPick = act.slice(); }
+  skPick = skPick.filter(id => all.some(S => S.id === id && S.open));
+  const box = $('skills'); box.textContent = '';
+  for (const S of all) {
+    const at = skPick.indexOf(S.id), b = el('button', 'sk' + (at >= 0 ? ' on' : '') + (S.open ? '' : ' locked')); b.type = 'button';
+    b.setAttribute('aria-pressed', at >= 0 ? 'true' : 'false'); if (!S.open) b.setAttribute('aria-disabled', 'true');
+    b.appendChild(el('span', 'n', String(S.n)));
+    const mid = el('span'), nm = el('b', '', S.name); nm.style.color = K.color; mid.appendChild(nm);
+    mid.appendChild(el('small', '', `Ready every ${S.cd} s · grows with ${A.skillStat(S, d.cls)}`));
+    mid.appendChild(el('span', 'tx', S.text));
+    b.appendChild(mid);
+    b.appendChild(at >= 0 ? el('span', 'key', '!' + (at + 1)) : S.open ? el('span') : el('span', 'lock', '🔒 ' + S.need));
+    b.addEventListener('click', () => {
+      if (!S.open) return;
+      if (at >= 0) skPick.splice(at, 1); else if (skPick.length < 2) skPick.push(S.id); else skPick[1] = S.id;   // a third pick replaces the second
+      drawSkills(login, h, count);
+      const again = [...$('skills').children][S.n - 1]; if (again) again.focus();
+    });
+    box.appendChild(b);
+  }
+  const same = skPick.length === 2 && skPick[0] === act[0] && skPick[1] === act[1], nums = skPick.map(id => all.find(S => S.id === id).n);
+  $('skhint').textContent = skPick.length < 2 ? 'Tap one more skill: a hero uses two at a time.'
+    : same ? 'These two are in use. In a fight type !1 or !2 when a skill\'s bar is full. Tap a skill to change the pick.'
+    : `Paste this in stream chat as ${d.name} to use these two. It cannot be changed in the middle of a fight.`;
+  $('skpick').classList.toggle('hidden', same || skPick.length < 2);
+  if (!same && skPick.length === 2) { $('skcmd').value = '!skills ' + nums.join(' ') + (h.on || count < 2 ? '' : ' hero' + (h.n + 1)); $('skcopy').textContent = 'Copy'; }
 }
 function showRoster() {
   current = '';
@@ -193,7 +282,8 @@ function showRoster() {
     const K = A.CLASSES[h.d.cls], row = el('button', 'row'); row.type = 'button';
     row.appendChild(el('span', 'rk', String(i + 1)));
     const nm = el('span', 'rn', h.d.name); nm.style.color = K.color;
-    nm.appendChild(el('span', 'rs', titleOf(h.d)));
+    const count = heroesOf(h.k).length;
+    nm.appendChild(el('span', 'rs', titleOf(h.d) + (count > 1 ? ` · ${count} heroes` : '')));
     row.appendChild(nm);
     const pw = el('span', 'rp', String(h.p)); pw.appendChild(el('small', '', 'power')); row.appendChild(pw);
     row.addEventListener('click', () => showHero(h.k));
@@ -202,7 +292,7 @@ function showRoster() {
   show('roster');
 }
 function render() {
-  if (current && chars[current]) return showHero(current);
+  if (current && chars[current]) return showHero(current, curSlot);
   const hit = remembered();
   if (hit) { $('who').value = chars[hit].name; showHero(hit); }
   else if (me && !offered) { offered = true; goMine(); }   // a viewer Twitch knows, with no hero: straight to the designer, once
@@ -210,32 +300,41 @@ function render() {
 }
 
 // ───────────────────────── hero designer ─────────────────────────
-// Four steps: race, body, class, then the look. B.base is the existing hero being restyled ('' when designing a new one).
+// Four steps: race, body, class, then the look. B.base is the viewer the design is for ('' when unknown) and B.slot
+// the number of their hero being restyled, or -1 for a new hero. Race and class are chosen once: a hero that exists
+// keeps them, and only its body and look can still change.
 const STEPS = ['Race', 'Body', 'Class', 'Look'];
-const B = { race: 'human', cls: 'warrior', look: A.defaultLook('human', 0), base: '', gear: 'none', style: 0, step: 0 };
+const TABS = ['Body', 'Hair', 'Face', 'Extras', 'Clothes', 'Gear'];   // the Look step, one group at a time
+const B = { race: 'human', cls: 'warrior', look: A.defaultLook('human', 0), base: '', slot: -1, gear: 'none', style: 0, step: 0, tab: 0 };
+function baseHero() {
+  if (!B.base || B.slot < 0) return null;
+  const h = heroesOf(B.base).find(x => x.n === B.slot);
+  return h ? h.d : null;
+}
 // A full set of one rarity, to preview what a class grows into.
 // style picks which of an item kind's shapes is shown (every kind has several), and with it an accent and an element.
 function gearSet(rarity, cls, style) {
   const g = {}, n = style || 0, fx = Object.keys(A.FX);
   if (A.RARITY[rarity]) for (const s of A.SLOTS) {
-    g[s] = { slot: s, rarity, power: 0, type: s === 'weapon' ? A.CLASSES[cls].weapons[0] : s, style: n };
+    g[s] = { slot: s.replace(/\d$/, ''), rarity, power: 0, type: s === 'weapon' ? A.CLASSES[cls].weapons[0] : s, style: n };
     if (style !== undefined) { g[s].tint = (n * 3 + 1) % A.TINTS.length; g[s].fx = fx[(n * 2) % fx.length]; }
   }
   return g;
 }
 function previewGear() {
-  const mine = B.base && chars[B.base];
+  const mine = baseHero();
   if (B.gear === 'mine' && mine) return mine.cls === B.cls ? mine.gear : {};
   return gearSet(B.gear, B.cls, B.style);
 }
 const previewHero = () => ({ name: '', race: B.race, cls: B.cls, level: 1, gear: previewGear(), look: B.look });
-function openBuilder(login) {
-  const d = login && chars[login];
-  B.base = d ? login : '';
+function openBuilder(login, slot) {
+  B.base = login && chars[login] ? login : '';
+  B.slot = B.base && slot >= 0 ? slot : -1;
+  const d = baseHero(); if (!d) B.slot = -1;
   B.race = d ? d.race : 'human'; B.cls = d ? d.cls : 'warrior';
   B.look = d ? A.lookOf(d) : A.defaultLook(B.race, 0);
   B.gear = d ? 'mine' : 'none';
-  B.step = d ? 3 : 0;
+  B.step = d ? 3 : 0; B.tab = 0;
   note('');
   show('builder'); drawBuilder();
 }
@@ -254,13 +353,15 @@ function heroTile(d, big) {
 function drawBuilder(focusKey) {
   const box = $('bopts'); box.textContent = '';
   const K = A.CLASSES[B.cls], R = A.RACES[B.race], L = B.look, step = B.step;
-  const base = B.base && chars[B.base];
+  const base = baseHero();
   const btn = (key, text, title, fn) => { const b = el('button', '', text); b.type = 'button'; b.dataset.k = key; if (title) { b.title = title; b.setAttribute('aria-label', title); } b.addEventListener('click', () => { fn(); drawBuilder(key); }); return b; };
 
   // step bar: any step can be opened at any time
   const bar = $('bsteps'); bar.textContent = '';
   STEPS.forEach((name, i) => {
-    const b = btn('step' + i, `${i + 1} ${name}`, '', () => { B.step = i; });
+    const locked = !!base && (i === 0 || i === 2);
+    const b = btn('step' + i, locked ? name + ' 🔒' : `${i + 1} ${name}`, locked ? name + ' cannot be changed once a hero exists' : '', () => { B.step = i; });
+    b.disabled = locked;
     if (i === step) { b.classList.add('on'); b.setAttribute('aria-current', 'step'); } else if (i < step) b.classList.add('done');
     bar.appendChild(b);
   });
@@ -306,7 +407,7 @@ function drawBuilder(focusKey) {
   } else if (step === 1) {
     const grid = el('div', 'tiles two');
     A.BODIES.forEach((name, i) => grid.appendChild(tile('body' + i, i === L.body, heroTile({ race: B.race, cls: B.cls, gear: {}, look: lookFor(B.race, i) }, true), name, '', '',
-      () => { B.look = lookFor(B.race, i); B.step = 2; })));
+      () => { B.look = lookFor(B.race, i); B.step = base ? 3 : 2; })));
     box.appendChild(grid);
   } else if (step === 2) {
     const grid = el('div', 'tiles');
@@ -318,21 +419,28 @@ function drawBuilder(focusKey) {
     box.appendChild(grid);
     tip = 'Melee classes fight next to the boss and take its swings; ranged classes stand back. Loot fits a class when it has the class\'s stat and armour type. Every hero starts in rags: the tiles show each class in rare gear.';
   } else {
-    const group = text => box.appendChild(el('h3', 'grp', text));
+    const tabs = el('div', 'tabs'); tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-label', 'Look');
+    TABS.forEach((name, i) => {
+      const b = btn('tab' + i, name, '', () => { B.tab = i; });
+      b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', i === B.tab ? 'true' : 'false');
+      if (i === B.tab) b.classList.add('on');
+      tabs.appendChild(b);
+    });
+    box.appendChild(tabs);
     const names = list => list.map(e => e[0]);
     const NONE = 'linear-gradient(135deg, #14100c 44%, #c8322a 44%, #c8322a 56%, #14100c 56%)';   // the "no colour" swatch
-    group('Body');
+    if (B.tab === 0) {
     swatches('Skin', R.skins.map((c, i) => ['Skin tone ' + (i + 1), c]), ...field('skin'));
     stepper('Build', names(A.BUILDS), ...field('build'));
     stepper('Height', names(A.HEIGHTS), ...field('height'));
     stepper('Head size', names(A.HEAD_SIZES), ...field('head'));
     if (A.FEATURE[B.race]) stepper(A.FEATURE[B.race], names(A.FEATURE_SIZES), ...field('feature'));
-    group('Hair');
+    } else if (B.tab === 1) {
     stepper('Hair', A.HAIR_STYLES, ...field('hair'));
     swatches('Hair colour', A.HAIR_COLORS, ...field('hairColor'));
     swatches('Streak', [['No streak', NONE]].concat(A.HAIR_COLORS), ...field('streak'));
     if (L.body === 0) stepper('Beard', A.BEARDS, ...field('beard'));
-    group('Face');
+    } else if (B.tab === 2) {
     stepper('Jaw', A.JAWS, ...field('jaw'));
     swatches('Eyes', A.EYES, ...field('eyes'));
     stepper('Eye shape', A.EYE_SHAPES, ...field('eyeShape'));
@@ -340,37 +448,40 @@ function drawBuilder(focusKey) {
     if (B.race !== 'minotaur') stepper('Nose', A.NOSES, ...field('nose'));
     stepper('Mouth', A.FACES, ...field('face'));
     stepper('Mark', A.MARKS, ...field('mark'));
-    group('Extras');
+    } else if (B.tab === 3) {
     stepper('Accessory', A.ACCESSORIES, ...field('acc'));
     stepper('Pet', A.PETS, ...field('pet'));
     swatches('Accent', A.ACCENTS, ...field('accent'));
-    group('Starter clothes');
+    tip = 'Accent is the colour of face paint, tattoos, scarves, bows, headbands, pet collars, the slime and the dragonling.';
+    } else if (B.tab === 4) {
     stepper('Outfit', A.RAG_STYLES, ...field('ragStyle'));
     swatches('Cloth', A.RAGS.map(r => [r[0], r[1]]), ...field('rags'));
     stepper('Feet', A.FEET, ...field('feet'));
-    group('Gear');
+    tip = 'Starter clothes and feet show until you win a chest or leg piece.';
+    } else {
     swatches('Gear colour', A.DYES.map(([n, c]) => [n, c || K.color]), ...field('dye'));
     segmented('Headgear', [[1, 'Show'], [0, 'Hide']], ...field('helm'));
     const gearOpts = [['none', 'Starter']].concat(A.RARITY_KEYS.map(k => [k, A.RARITY[k].name]));
     if (base) gearOpts.unshift(['mine', 'Mine']);
     segmented('Preview gear', gearOpts, () => B.gear, v => { B.gear = v; });
     if (A.RARITY[B.gear]) segmented('Preview style', [[0, 'Style 1'], [1, 'Style 2'], [2, 'Style 3']], () => B.style, v => { B.style = v; });
-    tip = 'Accent is the colour of face paint, tattoos, scarves, bows, headbands, pet collars, the slime and the dragonling. Starter clothes and feet show until you win a chest or leg piece. Preview gear only shows what loot can look like: every item kind has several shapes, and which one you get is up to the boss.';
+    tip = 'Preview gear only shows what loot can look like: every item kind has several shapes, and which one you get is up to the boss.';
+    }
   }
   $('btip').textContent = tip; $('btip').classList.toggle('hidden', !tip);
   $('bnext').classList.toggle('hidden', step === 3);
-  $('bnext').textContent = step < 3 ? `Next: ${STEPS[step + 1]} →` : '';
+  $('bnext').textContent = step < 3 ? `Next: ${STEPS[base ? 3 : step + 1]} →` : '';
   $('bfinal').classList.toggle('hidden', step !== 3);
 
   // the chat command that applies this design
   const code = A.encodeLook(B.race, B.cls, L);
-  const changedBuild = base && (base.race !== B.race || base.cls !== B.cls);
-  $('bcmd').value = (changedBuild ? '!reroll ' : '!look ') + code;
-  $('bhelp').textContent = !base
-    ? 'New here? This creates your hero in starter rags. Already have one? It only changes how the hero looks: race, class, level and gear stay as they are.'
-    : changedBuild
-      ? `You changed race or class. !reroll starts ${base.name} over as a new hero, so level and gear are lost. Pick ${A.RACES[base.race].name} ${A.CLASSES[base.cls].name} again to change the look only.`
-      : `Paste it in chat as ${base.name}. Level and gear are kept. Each piece of gear you win changes that part of the hero.`;
+  const have = B.base ? heroesOf(B.base).length : 0;
+  $('bcmd').value = base ? `!look ${have > 1 ? B.slot + 1 + ' ' : ''}${code}` : '!newhero ' + code;
+  $('bhelp').textContent = base
+    ? `Paste it in chat as ${base.name}. Level and gear are kept, and each piece of gear you win changes that part of the hero. Race and class are set for good: for a different one, make a new hero.`
+    : have >= maxHeroes
+      ? `${chars[B.base].name} already has ${have} heroes, the most allowed, so this command will not work yet. Delete one first in chat with !delhero and its number.`
+      : `This creates a new hero in starter rags and selects it. Race and class cannot be changed afterwards. Heroes you already have keep their level and gear, and you can keep up to ${maxHeroes}: pick the one you play on this page or with !hero and its number.`;
   $('bcopy').textContent = 'Copy';
   const all = [...$('builder').querySelectorAll('button')];
   const f = focusKey && (all.find(b => b.dataset.k === focusKey && !b.closest('.hidden')) || box.querySelector('.tile.on') || all.find(b => b.dataset.k === 'step' + step));
@@ -385,12 +496,12 @@ function randomise() {
   for (const [k, keep] of [['mark', 0.5], ['acc', 0.5], ['pet', 0.4], ['build', 0.5], ['height', 0.5], ['feature', 0.5], ['head', 0.4], ['streak', 0.3], ['jaw', 0.6], ['nose', 0.7], ['brows', 0.7]]) if (Math.random() > keep) B.look[k] = 0;
   drawBuilder();
 }
-async function copyCommand() {
-  const input = $('bcmd');
+async function copyCommand(inputId, buttonId) {
+  const input = $(inputId);
   let ok = false;
   try { await navigator.clipboard.writeText(input.value); ok = true; } catch (e) { /* blocked, e.g. inside an embedded panel */ }
   if (!ok) { input.focus(); input.select(); try { ok = document.execCommand('copy'); } catch (e) { ok = false; } }
-  $('bcopy').textContent = ok ? 'Copied' : 'Press Ctrl+C';
+  $(buttonId).textContent = ok ? 'Copied' : 'Press Ctrl+C';
 }
 
 // ───────────────────────── animated portraits ─────────────────────────
@@ -406,7 +517,7 @@ function paintHero(cv, d, ts) {
   A.drawHero(ctx, d, { t: ts / 1000 });
 }
 function paintAll(ts) {
-  if (screen === 'hero') paintHero($('portrait'), chars[current], ts);
+  if (screen === 'hero') paintHero($('portrait'), shown, ts);
   else if (screen === 'builder') paintHero($('bportrait'), previewHero(), ts);
 }
 function paint(ts) { paintAll(ts); requestAnimationFrame(paint); }
@@ -421,21 +532,24 @@ $('find').addEventListener('submit', e => {
   else note(text.trim() ? `No hero named "${text.trim()}" yet. Design one here or type !join <race> <male/female> <class> in chat, then give it a few minutes to show up.` : 'Type your Twitch name to find your hero.');
 });
 $('back').addEventListener('click', showRoster);
-$('design').addEventListener('click', () => openBuilder(screen === 'hero' ? current : remembered()));
-$('custom').addEventListener('click', () => openBuilder(current));
+$('design').addEventListener('click', () => openBuilder(screen === 'hero' ? current : remembered(), -1));   // always a new hero
+$('custom').addEventListener('click', () => openBuilder(current, curSlot));
 $('bback').addEventListener('click', () => {
-  if (B.base && chars[B.base]) showHero(B.base);
+  if (baseHero()) showHero(B.base, B.slot);
   else if (B.step > 0) { B.step--; drawBuilder('step' + B.step); }
+  else if (B.base && chars[B.base]) showHero(B.base);
   else showRoster();
 });
-$('bnext').addEventListener('click', () => { if (B.step < 3) { B.step++; drawBuilder('step' + B.step); } });
+$('bnext').addEventListener('click', () => { if (B.step < 3) { B.step = baseHero() ? 3 : B.step + 1; drawBuilder('step' + B.step); } });
 $('brandom').addEventListener('click', randomise);
-$('breset').addEventListener('click', () => { const d = B.base && chars[B.base]; if (d) { B.race = d.race; B.cls = d.cls; B.look = A.lookOf(d); } else B.look = A.defaultLook(B.race, B.look.body); drawBuilder(); });
-$('bcopy').addEventListener('click', copyCommand);
-$('bcmd').addEventListener('focus', e => e.target.select());
+$('breset').addEventListener('click', () => { const d = baseHero(); if (d) { B.race = d.race; B.cls = d.cls; B.look = A.lookOf(d); } else B.look = A.defaultLook(B.race, B.look.body); drawBuilder(); });
+$('bcopy').addEventListener('click', () => copyCommand('bcmd', 'bcopy'));
+$('pcopy').addEventListener('click', () => copyCommand('pcmd', 'pcopy'));
+$('skcopy').addEventListener('click', () => copyCommand('skcmd', 'skcopy'));
+for (const id of ['bcmd', 'pcmd', 'skcmd']) $(id).addEventListener('focus', e => e.target.select());
 if (inTwitch) document.body.classList.add('ext');
 if (realTwitch && window.Twitch && window.Twitch.ext) hookTwitch(window.Twitch.ext);
 load();
 setInterval(load, 120000);
-window.chatRaidPanel = { B, openBuilder, drawBuilder, hookTwitch };
+window.chatRaidPanel = { B, openBuilder, drawBuilder, hookTwitch, showHero, heroesOf };
 })();
