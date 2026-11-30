@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chat Raid — Heroes</title>
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 id="title">Chat Raid</h1>
+    <form id="find">
+      <input id="who" placeholder="Your Twitch name" autocomplete="off" spellcheck="false" aria-label="Twitch name">
+      <button type="submit">Find</button>
+    </form>
+  </header>
+
+  <button id="mine" type="button" class="wide hidden">Show my hero</button>
+  <button id="design" type="button" class="wide">Design your hero</button>
+  <div id="note" class="note hidden"></div>
+
+  <section id="builder" class="card hidden">
+    <button id="bback" class="linkbtn" type="button">← Back</button>
+    <h2 id="btitle">Design your hero</h2>
+    <div id="bsteps" class="steps"></div>
+    <canvas id="bportrait" width="300" height="380" aria-hidden="true"></canvas>
+    <div id="bwho" class="bwho"></div>
+    <div id="bopts"></div>
+    <p id="btip" class="dim"></p>
+    <button id="bnext" type="button" class="wide">Next</button>
+    <div id="bfinal">
+      <div class="pair">
+        <button id="brandom" type="button">Randomise</button>
+        <button id="breset" type="button">Reset</button>
+      </div>
+      <label class="cmdlabel" for="bcmd">Paste this in stream chat</label>
+      <div class="cmd">
+        <input id="bcmd" readonly spellcheck="false">
+        <button id="bcopy" type="button">Copy</button>
+      </div>
+      <p id="bhelp" class="dim"></p>
+    </div>
+  </section>
+
+  <section id="hero" class="card hidden">
+    <button id="back" class="linkbtn" type="button">← All heroes</button>
+    <div id="hname" class="hname"></div>
+    <div id="hsub" class="hsub"></div>
+    <div class="doll">
+      <div class="col" id="colL"></div>
+      <canvas id="portrait" width="300" height="380" aria-hidden="true"></canvas>
+      <div class="col" id="colR"></div>
+    </div>
+    <div class="xp"><i id="xpbar"></i><span id="xptext"></span></div>
+    <div class="stats" id="stats"></div>
+    <ul class="items" id="items"></ul>
+    <button id="custom" type="button" class="wide">Change this hero's look</button>
+  </section>
+
+  <section id="roster" class="card"></section>
+</div>
+
+<!-- Twitch's helper has to be the first script of a panel extension; outside Twitch it does nothing -->
+<script src="https://extension-files.twitch.tv/helper/v1/twitch-ext.min.js"></script>
+<script src="config.js"></script>
+<script src="heroart.js"></script>
+<script src="panel.js"></script>
+</body>
+</html>
