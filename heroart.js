@@ -1356,7 +1356,238 @@ function drawItem(c, it, cls, w, h, t) {
   c.save(); c.translate(w / 2, h / 2); c.scale(k, k); c.translate(-f.cx, -f.cy); paint(c, t); c.restore();
 }
 
-window.ChatRaidArt = { ITEM_SLOTS, slotsFor, SLOT_WEIGHT, HASTE_CAP, RINGS, CLOAKS, SKILLS, SKILL_UNLOCKS, skillStat, skillList, activeSkills,
+// ───────────────────────── skill icons ─────────────────────────
+// One picture per skill, under the skill's id. Each is drawn in a 64 × 64 box with the origin in the middle;
+// drawSkillIcon(c, id, size) paints it size wide with its top left corner at the origin of c.
+const drawSkillIcon = (() => {
+  let g, K = 1;
+  const PI = Math.PI, TAU = PI * 2;
+  const path = (p, close) => { g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); if (close) g.closePath(); };
+  const fill = (p, col) => { path(p, true); g.fillStyle = col; g.fill(); };
+  const line = (p, col, w, close) => { path(p, close); g.strokeStyle = col; g.lineWidth = w; g.lineCap = g.lineJoin = 'round'; g.stroke(); };
+  const dot = (x, y, r, col) => { g.beginPath(); g.arc(x, y, r, 0, TAU); g.fillStyle = col; g.fill(); };
+  const ring = (x, y, r, col, w, a0 = 0, a1 = TAU) => { g.beginPath(); g.arc(x, y, r, a0, a1); g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; g.stroke(); };
+  const oval = (x, y, rx, ry, col, rot = 0) => { g.beginPath(); g.ellipse(x, y, rx, ry, rot, 0, TAU); g.fillStyle = col; g.fill(); };
+  const ovalLine = (x, y, rx, ry, col, w, rot = 0) => { g.beginPath(); g.ellipse(x, y, rx, ry, rot, 0, TAU); g.strokeStyle = col; g.lineWidth = w; g.stroke(); };
+  const box = (x, y, w, h, r, col) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); if (col) { g.fillStyle = col; g.fill(); } };
+  const glow = (col, b) => { g.shadowColor = col || 'transparent'; g.shadowBlur = (b || 0) * K; };   // a shadow is not scaled with the drawing
+  const at = (x, y, rot, sc, fn) => { g.save(); g.translate(x, y); if (rot) g.rotate(rot); if (sc && sc !== 1) g.scale(sc, sc); fn(); g.restore(); };
+  const flip = fn => { g.save(); g.scale(-1, 1); fn(); g.restore(); };
+  const bez = (p, col, w) => { g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 6) g.bezierCurveTo(p[i], p[i + 1], p[i + 2], p[i + 3], p[i + 4], p[i + 5]); g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; g.stroke(); };
+  const rays = (n, r0, r1, col, w, rot = 0) => { for (let i = 0; i < n; i++) { const a = rot + i * TAU / n; line([Math.cos(a) * r0, Math.sin(a) * r0, Math.cos(a) * r1, Math.sin(a) * r1], col, w); } };
+
+  // ── shapes, all around the origin; the pointed ones point up ──
+  const sword = (blade = '#e3e8ef', dark = '#9aa3b2', hilt = '#d4a83f') => {
+    fill([0, -25, 3.6, -19, 3.6, 9, -3.6, 9, -3.6, -19], blade); fill([0, -25, 3.6, -19, 3.6, 9, 0, 9], dark);
+    box(-9, 9, 18, 3.6, 1.5, hilt); box(-2, 12.6, 4, 9, 1, '#5a3d22'); dot(0, 23, 2.8, hilt);
+  };
+  const dagger = (blade = '#e3e8ef', dark = '#9aa3b2', hilt = '#b8923f') => {
+    fill([0, -19, 4, -8, 3, 6, -3, 6, -4, -8], blade); fill([0, -19, 4, -8, 3, 6, 0, 6], dark);
+    box(-6.5, 6, 13, 3, 1.2, hilt); box(-1.8, 9, 3.6, 8, 1, '#4a3520'); dot(0, 18, 2.2, hilt);
+  };
+  const arrow = (L = 44, shaft = '#d9c38f', head = '#eef2f7', fl = '#c0392b') => {
+    const a = -L / 2, b = L / 2;
+    line([0, a + 5, 0, b - 2], shaft, 2.2);
+    fill([0, a - 3, 4.8, a + 7, 0, a + 4.5, -4.8, a + 7], head);
+    fill([0, b - 11, 4.6, b - 6, 4.6, b + 1, 0, b - 4], fl); fill([0, b - 11, -4.6, b - 6, -4.6, b + 1, 0, b - 4], fl);
+  };
+  const axe = () => {
+    box(-1.9, -22, 3.8, 47, 1.5, '#7a5530');
+    g.beginPath(); g.moveTo(1, -19); g.lineTo(17, -27); g.quadraticCurveTo(27, -12, 19, 4); g.lineTo(1, -5); g.closePath(); g.fillStyle = '#b9c1cd'; g.fill();
+    g.beginPath(); g.moveTo(17, -27); g.quadraticCurveTo(27, -12, 19, 4); g.strokeStyle = '#f4f7fb'; g.lineWidth = 2.4; g.lineCap = 'round'; g.stroke();
+    box(-3, -20, 6, 16, 1.5, '#5a606c');
+  };
+  const hammer = (head, band, haft) => { box(-2.2, -8, 4.4, 34, 1.5, haft); box(-13, -24, 26, 16, 3, head); box(-13, -18, 26, 4, 0, band); box(-3.5, -26, 7, 20, 1.5, band); dot(0, 26, 3, band); };
+  const zap = col => fill([7, -27, -11, 3, -2, 3, -8, 27, 13, -6, 4, -6, 12, -27], col);
+  const flameP = s => {
+    g.beginPath(); g.moveTo(0, -s); g.bezierCurveTo(s * 0.15, -s * 0.5, s * 0.8, -s * 0.15, s * 0.62, s * 0.45);
+    g.bezierCurveTo(s * 0.5, s * 1.02, -s * 0.5, s * 1.02, -s * 0.62, s * 0.45); g.bezierCurveTo(-s * 0.78, s * 0.05, -s * 0.42, -s * 0.1, -s * 0.4, -s * 0.5);
+    g.bezierCurveTo(-s * 0.22, -s * 0.3, -s * 0.12, -s * 0.6, 0, -s);
+  };
+  const flame = (s, cols = ['#e2531b', '#f6a11a', '#ffe98a']) => cols.forEach((c, i) => { const k = [1, 0.62, 0.32][i]; g.save(); g.translate(0, s * (1 - k) * 0.72); flameP(s * k); g.fillStyle = c; g.fill(); g.restore(); });
+  const drop = (s, col, hi) => {
+    g.beginPath(); g.moveTo(0, -s); g.bezierCurveTo(s * 0.12, -s * 0.5, s * 0.7, -s * 0.1, s * 0.7, s * 0.32); g.arc(0, s * 0.32, s * 0.7, 0, PI); g.bezierCurveTo(-s * 0.7, -s * 0.1, -s * 0.12, -s * 0.5, 0, -s);
+    g.fillStyle = col; g.fill(); if (hi) oval(-s * 0.3, s * 0.3, s * 0.11, s * 0.25, hi, 0.4);
+  };
+  const heart = (s, col, hi) => {
+    g.beginPath(); g.moveTo(0, s * 0.9); g.bezierCurveTo(-s * 1.35, s * 0.05, -s * 0.95, -s, 0, -s * 0.38); g.bezierCurveTo(s * 0.95, -s, s * 1.35, s * 0.05, 0, s * 0.9);
+    g.fillStyle = col; g.fill(); if (hi) oval(-s * 0.45, -s * 0.3, s * 0.2, s * 0.12, hi, -0.6);
+  };
+  const shieldP = s => { g.beginPath(); g.moveTo(-s * 0.82, -s * 0.9); g.lineTo(s * 0.82, -s * 0.9); g.lineTo(s * 0.82, -s * 0.05); g.bezierCurveTo(s * 0.82, s * 0.55, s * 0.35, s * 0.85, 0, s); g.bezierCurveTo(-s * 0.35, s * 0.85, -s * 0.82, s * 0.55, -s * 0.82, -s * 0.05); g.closePath(); };
+  const shield = (s, col, rim, inner) => { shieldP(s); g.fillStyle = rim; g.fill(); glow(); at(0, 0, 0, 0.8, () => { shieldP(s); g.fillStyle = col; g.fill(); }); if (inner) inner(); };
+  const star = (n, R, r, col, rot = -PI / 2) => { g.beginPath(); for (let i = 0; i < n * 2; i++) { const a = rot + i * PI / n, q = i % 2 ? r : R; g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * q, Math.sin(a) * q); } g.closePath(); g.fillStyle = col; g.fill(); };
+  const spark = (x, y, r, col = '#ffffff') => at(x, y, 0, 1, () => star(4, r, r * 0.26, col));
+  const skull = (s, col = '#ece6d6', eye = '#1b1218') => {
+    oval(0, -s * 0.18, s * 0.82, s * 0.74, col); box(-s * 0.46, s * 0.22, s * 0.92, s * 0.6, s * 0.14, col);
+    oval(-s * 0.34, -s * 0.1, s * 0.22, s * 0.26, eye, 0.2); oval(s * 0.34, -s * 0.1, s * 0.22, s * 0.26, eye, -0.2);
+    fill([0, s * 0.14, s * 0.11, s * 0.36, -s * 0.11, s * 0.36], eye);
+    for (const x of [-0.22, 0, 0.22]) line([s * x, s * 0.54, s * x, s * 0.8], eye, s * 0.07);
+  };
+  const moon = (s, col, bite = 0.42) => { g.save(); g.beginPath(); g.rect(-40, -40, 80, 80); g.arc(s * bite, -s * bite * 0.5, s * 0.86, 0, TAU); g.clip('evenodd'); dot(0, 0, s, col); g.restore(); };
+  const leaf = (s, col, vein, w = 0.6) => { g.beginPath(); g.moveTo(0, -s); g.quadraticCurveTo(s * w * 1.6, -s * 0.1, 0, s); g.quadraticCurveTo(-s * w * 1.6, -s * 0.1, 0, -s); g.fillStyle = col; g.fill(); if (vein) line([0, -s * 0.7, 0, s], vein, Math.max(1, s * 0.09)); };
+  const plus = (s, w, col) => { box(-w / 2, -s, w, s * 2, w * 0.2, col); box(-s, -w / 2, s * 2, w, w * 0.2, col); };
+  const wing = (col, dark) => {   // the right wing, its root at the origin
+    fill([1, 8, 4, -12, 14, -22, 29, -25, 25, -15, 28, -10, 22, -4, 24, 1, 16, 5, 17, 10, 8, 11], col);
+    if (dark) { line([5, 6, 12, -10, 24, -20], dark, 1.4); line([9, 8, 16, -3, 23, -8], dark, 1.2); }
+  };
+  const wings = (col, dark, gap = 2) => { at(gap, 0, 0, 1, () => wing(col, dark)); flip(() => at(gap, 0, 0, 1, () => wing(col, dark))); };
+  const snow = (r, col, w) => { for (let i = 0; i < 6; i++) at(0, 0, i * PI / 3, 1, () => { line([0, 0, 0, -r], col, w); line([0, -r * 0.58, -r * 0.26, -r * 0.86], col, w); line([0, -r * 0.58, r * 0.26, -r * 0.86], col, w); }); };
+  const comet = (cols, r) => {   // the head at the origin, the tail trailing below
+    g.beginPath(); g.moveTo(-r, 0); g.quadraticCurveTo(-r * 0.6, r * 2.2, 0, r * 3.7); g.quadraticCurveTo(r * 0.6, r * 2.2, r, 0); g.closePath(); g.fillStyle = cols[0]; g.fill();
+    dot(0, 0, r, cols[1]); dot(0, -r * 0.08, r * 0.58, cols[2]);
+  };
+  const paw = (s, col) => { oval(0, s * 0.32, s * 0.56, s * 0.46, col); for (const [x, y] of [[-0.62, -0.2], [-0.23, -0.62], [0.23, -0.62], [0.62, -0.2]]) oval(s * x, s * y, s * 0.2, s * 0.25, col); };
+  const cross4 = (r0, r1, col, w) => rays(4, r0, r1, col, w, 0);
+  const cloud = col => { dot(-12, 0, 9, col); dot(0, -6, 12, col); dot(12, 0, 9.5, col); box(-20, 0, 40, 9, 4.5, col); };
+  const hand = col => { box(-9, -1, 18, 19, 6, col); box(-9, -14, 4.2, 18, 2.1, col); box(-4.4, -19, 4.2, 22, 2.1, col); box(0.2, -18, 4.2, 22, 2.1, col); box(4.8, -13, 4.2, 18, 2.1, col); at(-10, 6, -0.7, 1, () => box(-2.2, -9, 4.4, 12, 2.2, col)); };
+  const hex = r => { g.beginPath(); for (let i = 0; i < 6; i++) { const a = -PI / 2 + i * PI / 3; g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); };
+
+  // id → [light, dark, picture]: the two colours of the background, then the drawing on it
+  const ICON = {
+    // warrior
+    wall: ['#4f6686', '#121a28', () => { glow('#9cc4ff', 8); shield(23, '#8794a8', '#e3e9f2', () => { box(-2.6, -17, 5.2, 31, 1, '#e8edf5'); box(-15, -9, 30, 5.2, 1, '#e8edf5'); dot(0, -6.4, 4.2, '#d4a83f'); }); }],
+    mortal: ['#8a2a22', '#1c0808', () => { glow('#ff5a4a', 8); bez([-25, -2, -10, -24, 14, -22, 25, 2], '#ff5546', 4); bez([-22, 10, -6, -8, 12, -10, 24, 12], 'rgba(255,90,70,.5)', 2.2); glow('#000', 4); at(-1, 1, 0.78, 1.08, () => sword()); glow(); at(19, 18, 0, 1, () => drop(5, '#e0241c', '#ff9a8a')); dot(8, 24, 2, '#e0241c'); }],
+    clap: ['#40509a', '#0c1030', () => { [14, 21, 28].forEach((r, i) => ring(0, 20, r, ['#fff6c0', '#bcd4ff', 'rgba(160,190,255,.6)'][i], 3 - i * 0.6, PI * 1.1, PI * 1.9)); oval(0, 22, 23, 4, 'rgba(255,240,170,.5)'); glow('#ffe36a', 10); at(0, -6, 0.12, 0.86, () => zap('#ffe36a')); glow(); spark(-20, 14, 4, '#fff6c0'); spark(21, 12, 3.5, '#fff6c0'); }],
+    rally: ['#9a6422', '#24140a', () => { line([-15, -26, -15, 28], '#a8834a', 3); dot(-15, -26, 3.2, '#f0cf7a'); glow('#ffb84a', 8); fill([-13, -22, 23, -22, 15, -9, 23, 4, -13, 4], '#c8322a'); glow(); fill([-13, -22, 23, -22, 20.5, -18, -13, -18], '#f0cf7a'); fill([-13, 0, 20.5, 0, 23, 4, -13, 4], '#f0cf7a'); at(3, -9, 0, 1, () => star(5, 6.5, 2.7, '#f0cf7a')); for (const y of [14, 21]) ring(-15, 18, y, 'rgba(255,225,150,.55)', 2, -0.5, 0.35); }],
+    execute: ['#641616', '#0e0304', () => { glow('#ff2a1a', 10); at(-3, 2, -0.6, 1.05, () => axe()); glow(); at(15, 17, 0, 1, () => drop(5.5, '#d81e1e', '#ff9a8a')); dot(23, 8, 2.2, '#d81e1e'); dot(6, 25, 1.8, '#d81e1e'); }],
+    bladestorm: ['#5a6a86', '#10141c', () => { for (let i = 0; i < 3; i++) ring(0, 0, 26, 'rgba(225,238,255,.75)', 2.6, i * TAU / 3 + 0.45, i * TAU / 3 + 1.7); glow('#d6e6ff', 6); for (let i = 0; i < 3; i++) at(0, 0, i * TAU / 3, 1, () => at(0, -15, 0, 0.6, () => sword())); glow(); dot(0, 0, 3.6, '#f0cf7a'); }],
+    avatar: ['#c0701a', '#2a0f06', () => {
+      glow('#ffb03a', 10);
+      for (const s of [1, -1]) { g.beginPath(); g.moveTo(11 * s, -9); g.quadraticCurveTo(29 * s, -9, 24 * s, -28); g.quadraticCurveTo(21 * s, -16, 9 * s, -17); g.closePath(); g.fillStyle = '#f2e6c8'; g.fill(); }
+      glow();
+      g.beginPath(); g.moveTo(-15, 17); g.lineTo(-15, -6); g.quadraticCurveTo(-15, -23, 0, -23); g.quadraticCurveTo(15, -23, 15, -6); g.lineTo(15, 17); g.lineTo(6, 25); g.lineTo(6, 8); g.lineTo(-6, 8); g.lineTo(-6, 25); g.closePath(); g.fillStyle = '#8f99ab'; g.fill();
+      box(-11, -5, 22, 7, 2, '#1a0e08'); glow('#ffd23a', 6); oval(-6, -1.5, 3.2, 1.9, '#ffe36a'); oval(6, -1.5, 3.2, 1.9, '#ffe36a'); glow(); box(-1.6, -23, 3.2, 31, 1, '#d5dbe6');
+    }],
+    // paladin
+    hands: ['#c9973a', '#3a2408', () => { rays(12, 21, 30, 'rgba(255,244,180,.6)', 2); glow('#fff3b0', 12); at(0, 1, 0, 1.02, () => hand('#fff6d6')); glow(); at(0, 10, 0, 1, () => plus(5.5, 3.2, '#e0a02a')); }],
+    crusader: ['#93303e', '#1e0a12', () => { at(0, -5, 0, 1, () => { glow('#ffd76a', 8); ring(0, 0, 16, '#f0cf7a', 3); glow(); rays(8, 20, 26, '#f0cf7a', 2.2, PI / 8); }); glow('#000', 4); at(0, 2, 0, 1.08, () => sword('#ffffff', '#cfd6e2')); glow(); }],
+    consecrate: ['#8a6a1a', '#1c1204', () => { glow('#ffd76a', 10); ovalLine(0, 17, 25, 8, '#ffe36a', 3); oval(0, 17, 20, 5.5, 'rgba(255,220,110,.35)'); for (const [x, y, s] of [[-15, 7, 9], [14, 6, 10], [0, -5, 17]]) at(x, y, 0, 1, () => flame(s, ['#e0a020', '#ffd84a', '#fffbe0'])); glow(); }],
+    aura: ['#2f5a9a', '#0a1430', () => { ring(0, 0, 21, 'rgba(255,230,140,.85)', 2.2); ring(0, 0, 27, 'rgba(255,230,140,.45)', 2); glow('#ffe36a', 8); shield(15, '#e0a82e', '#fff3c0', () => at(0, -2, 0, 1, () => plus(6, 3, '#fff8dc'))); }],
+    hammer: ['#5f43a4', '#140a2c', () => { glow('#ffe36a', 10); at(1, 1, 0.62, 1, () => hammer('#f0cf7a', '#fff6d0', '#a8834a')); glow(); spark(-18, -15, 6); spark(19, 17, 4); }],
+    wrath: ['#d0601a', '#3a0c06', () => { glow('#ffcf4a', 10); at(0, 7, 0, 1, () => wings('#ffe9a0', '#d49a2a')); glow('#7a2a00', 4); at(0, 0, 0, 0.85, () => sword('#ffffff', '#f0dca0', '#f0cf7a')); glow(); }],
+    kings: ['#2c43a0', '#0a0e30', () => { rays(10, 22, 30, 'rgba(255,225,130,.5)', 2, 0.3); glow('#ffe36a', 10); at(0, 1, 0, 1, () => { fill([-18, 12, -21, -10, -11, 1, 0, -16, 11, 1, 21, -10, 18, 12], '#f0cf7a'); box(-18, 9, 36, 6, 1.5, '#c9952a'); dot(-21, -10, 2.6, '#f0cf7a'); dot(21, -10, 2.6, '#f0cf7a'); dot(0, -16, 2.8, '#f0cf7a'); glow(); dot(0, 12, 2.4, '#e0443a'); dot(-10, 12, 2, '#6ab8ff'); dot(10, 12, 2, '#6ab8ff'); }); }],
+    // hunter
+    rapid: ['#3f7f3a', '#0c1c0c', () => at(-1, 1, 0.85, 1, () => { for (const [x, y] of [[-11, 6], [0, -4], [11, 6]]) { line([x, y + 16, x, y + 30], 'rgba(255,255,255,.4)', 1.6); at(x, y, 0, 0.8, () => arrow(44, '#e8d9b0', '#f4f7fb', '#f0cf7a')); } })],
+    aimed: ['#1f6060', '#061818', () => { ring(0, 0, 21, '#e8edf2', 2.6); ring(0, 0, 12, '#e8edf2', 2); cross4(21, 28, '#e8edf2', 2.4); dot(0, 0, 5, '#e0443a'); glow('#000', 4); at(11, -11, -2.356, 1, () => arrow(30, '#e8d9b0', '#ffffff', '#f0cf7a')); glow(); }],
+    sting: ['#2f6f2a', '#0a1a10', () => {
+      const S = [-6, 25, 22, 24, 22, 6, 0, 3, -22, 0, -22, -19, -2, -20];
+      glow('#8dff5a', 6); bez(S, '#4fa834', 8); glow(); bez(S, '#8fdc5e', 2.4);
+      oval(4, -20, 9, 6, '#4fa834', 0.05); dot(7, -22, 1.7, '#ffe36a'); dot(7.4, -22, 0.8, '#1a1a0a'); line([12, -19, 19, -18, 23, -22], '#e0443a', 1.5); line([19, -18, 23, -15], '#e0443a', 1.5);
+      at(16, -5, 0, 1, () => drop(4, '#c4ff5a'));
+    }],
+    mark: ['#7f2c1a', '#1a0806', () => { glow('#ff4a2a', 10); ring(0, 3, 17, '#ff5a3a', 3); at(0, 3, 0, 1, () => cross4(17, 24, '#ff5a3a', 3)); glow(); at(0, 3, 0, 1, () => paw(11, '#ffd9a8')); }],
+    killshot: ['#3f1010', '#0a0204', () => { glow('#ff2a1a', 8); at(13, 13, 0, 1, () => star(9, 15, 5.5, '#c81e1e', 0.3)); glow('#000', 3); at(-3, -3, 2.356, 1, () => arrow(44, '#d5dbe4', '#ffffff', '#e0443a')); glow(); dot(25, 2, 2.2, '#e0241c'); dot(3, 26, 2, '#e0241c'); }],
+    volley: ['#43546f', '#0c1018', () => { for (const [x, y, s] of [[-15, -13, 0.5], [3, -17, 0.56], [19, -5, 0.5], [-5, 3, 0.62], [12, 13, 0.56], [-18, 17, 0.5]]) at(x, y, PI + 0.35, s, () => { line([0, 22, 0, 42], 'rgba(255,255,255,.35)', 2.4); arrow(40, '#e8d9b0', '#f4f7fb', '#7fd0ff'); }); }],
+    wyrm: ['#a8401a', '#200a14', () => at(-2, 2, 0.78, 1, () => { glow('#ffb03a', 12); at(0, -3, 0, 0.62, () => wings('#ff8a2a', '#7a1e0a', 1)); arrow(52, '#ffd76a', '#fff6c0', '#e2531b'); glow(); dot(0, -22, 1.6, '#ffffff'); })],
+    // rogue
+    ambush: ['#3f2d62', '#08060e', () => {
+      g.beginPath(); g.moveTo(0, -27); g.bezierCurveTo(21, -25, 23, -4, 20, 7); g.lineTo(-20, 7); g.bezierCurveTo(-23, -4, -21, -25, 0, -27); g.fillStyle = '#211a2e'; g.fill();
+      oval(0, -6, 13, 11, '#07050a'); glow('#ffe14a', 6); oval(-5.5, -6, 3.2, 1.7, '#ffe14a', 0.25); oval(5.5, -6, 3.2, 1.7, '#ffe14a', -0.25); glow('#c9b0ff', 5);
+      at(0, 16, PI, 0.74, () => dagger()); glow();
+    }],
+    sinister: ['#5f4e1a', '#141006', () => { glow('#ffe14a', 8); bez([-23, 15, -10, -6, 6, -18, 25, -20], '#ffe14a', 3.6); bez([-17, 24, -4, 6, 10, -6, 27, -9], 'rgba(255,225,74,.5)', 2); glow('#000', 4); at(-1, 1, -0.8, 1.25, () => dagger()); glow(); }],
+    poison: ['#2c5f1f', '#06140a', () => {
+      box(-5, -25, 10, 5, 1.5, '#a8834a');
+      g.beginPath(); g.moveTo(-4, -20); g.lineTo(-4, -9); g.bezierCurveTo(-21, -3, -21, 25, 0, 25); g.bezierCurveTo(21, 25, 21, -3, 4, -9); g.lineTo(4, -20); g.closePath(); g.fillStyle = 'rgba(210,235,225,.3)'; g.fill(); g.strokeStyle = '#d6efe6'; g.lineWidth = 2; g.stroke();
+      glow('#7dff3a', 8); g.beginPath(); g.moveTo(-14.5, 5); g.bezierCurveTo(-17, 19, -8, 23, 0, 23); g.bezierCurveTo(8, 23, 17, 19, 14.5, 5); g.closePath(); g.fillStyle = '#62d424'; g.fill(); glow();
+      at(0, 13, 0, 1, () => skull(6.5, '#eaffd6', '#1f4a10')); dot(-2, -1, 2, '#b6ff7a'); dot(3, -7, 1.4, '#b6ff7a');
+    }],
+    smoke: ['#5f5f70', '#121218', () => {
+      for (const [x, y, r] of [[-15, -8, 10], [-2, -17, 12], [14, -11, 10], [20, 2, 8], [-21, 4, 7]]) dot(x, y, r, 'rgba(200,200,216,.8)');
+      for (const [x, y, r] of [[-12, -11, 6], [2, -20, 7], [15, -14, 5]]) dot(x, y, r, 'rgba(240,240,250,.7)');
+      dot(0, 13, 13, '#1c1c24'); ring(0, 13, 9.5, 'rgba(255,255,255,.5)', 2, PI * 1.1, PI * 1.5); box(-3, -4, 6, 5, 1, '#3a3a46');
+      bez([0, -4, 2, -10, 8, -8, 9, -14], '#d9b87a', 1.8); glow('#ffb03a', 6); spark(9, -15, 5.5, '#ffe36a'); glow();
+    }],
+    coldblood: ['#234278', '#060a1c', () => { glow('#7fd8ff', 10); drop(25, '#3aa0e8'); glow(); at(0, 8, 0, 1, () => snow(11, '#ffffff', 1.7)); spark(18, -16, 4.5); spark(-19, -8, 3.5); }],
+    dance: ['#5f2c92', '#100620', () => { g.globalAlpha = 0.35; at(-9, 1, 0.6, 1.2, () => dagger('#c9a0ff', '#c9a0ff', '#c9a0ff')); at(9, 1, -0.6, 1.2, () => dagger('#c9a0ff', '#c9a0ff', '#c9a0ff')); g.globalAlpha = 1; glow('#c08aff', 8); at(-1, 1, 0.6, 1.2, () => dagger()); at(1, 1, -0.6, 1.2, () => dagger()); glow(); }],
+    deathmark: ['#801616', '#140204', () => { glow('#ff2a1a', 8); ring(0, 0, 23, '#ff4030', 2.6); cross4(19, 30, '#ff4030', 2.6); glow('#000', 4); at(0, 1, 0, 1, () => skull(15)); glow(); }],
+    // priest
+    prayer: ['#c9aa55', '#3a2a10', () => { rays(12, 19, 29, 'rgba(255,250,210,.45)', 2, PI / 12); glow('#fff6b0', 12); plus(15, 8, '#fffbe6'); glow(); for (const [x, y] of [[-20, -18], [20, -18], [-20, 18], [20, 18]]) at(x, y, 0, 1, () => plus(4.6, 2.6, '#ffe36a')); }],
+    smite: ['#a8501a', '#200a04', () => { const b = g.createLinearGradient(0, -32, 0, 14); b.addColorStop(0, 'rgba(255,240,170,.15)'); b.addColorStop(1, '#fff3b0'); glow('#ffd76a', 10); fill([-5, -32, 5, -32, 8, 14, -8, 14], b); at(0, 14, 0, 1, () => { star(8, 17, 6, '#ffb03a', 0.2); glow(); star(8, 10, 4, '#fff6d0', 0.6); }); }],
+    pws: ['#5f90d0', '#0e1c3a', () => { const b = g.createRadialGradient(-7, -9, 2, 0, 0, 24); b.addColorStop(0, 'rgba(255,255,255,.8)'); b.addColorStop(0.5, 'rgba(170,215,255,.3)'); b.addColorStop(1, 'rgba(120,180,255,.55)'); glow('#bfe3ff', 10); dot(0, 0, 23, b); glow(); ring(0, 0, 23, '#e6f4ff', 2); dot(0, -6, 5, '#fff6d6'); box(-6.5, 0, 13, 14, 5, '#fff6d6'); ring(0, 0, 18, 'rgba(255,255,255,.85)', 2.6, PI * 1.1, PI * 1.42); }],
+    purify: ['#35a3a3', '#061c20', () => { ring(0, 0, 21, 'rgba(200,255,250,.5)', 2); glow('#d6fffb', 12); star(4, 27, 5.5, '#ffffff'); star(4, 14, 4, '#d6fffb', -PI / 4); glow(); spark(18, -18, 5); spark(-19, 17, 4.5); spark(-17, -17, 3); }],
+    spirit: ['#6aa8d8', '#102a4a', () => { glow('#ffffff', 10); at(0, 8, 0, 0.92, () => wings('#ffffff', '#b8d4ee', 4)); dot(0, 6, 7, '#fff6d0'); glow('#ffe36a', 6); ovalLine(0, -9, 8.5, 3.2, '#ffe36a', 2.4); glow(); }],
+    hymn: ['#b85a9a', '#240a20', () => { const c = '#fff3c0'; glow('#ffe9a0', 10); oval(-10, 14, 6.4, 4.8, c, -0.4); oval(10, 10, 6.4, 4.8, c, -0.4); line([-4.6, 13, -4.6, -15], c, 2.8); line([15.4, 9, 15.4, -19], c, 2.8); fill([-6, -17.5, 16.8, -21.5, 16.8, -14, -6, -10], c); glow(); spark(-19, -15, 5); spark(23, 22, 3.5); spark(-21, 2, 3); }],
+    massres: ['#c9a040', '#3a2606', () => { rays(14, 21, 31, 'rgba(255,255,255,.5)', 2); glow('#ffffff', 12); ring(0, -12, 7.5, '#fffbe6', 5.2); box(-2.8, -5, 5.6, 31, 1.5, '#fffbe6'); box(-12.5, -1, 25, 5.6, 1.5, '#fffbe6'); glow(); }],
+    // shaman
+    lust: ['#8f1c12', '#1a0404', () => {
+      glow('#ff3a1a', 12); at(0, -1, 0, 1, () => flame(28, ['#b8180e', '#e2371b', '#e2371b'])); glow('#ffe36a', 5);
+      fill([-13, 0, -3, 5, -4, 10, -12, 7], '#ffe36a'); fill([13, 0, 3, 5, 4, 10, 12, 7], '#ffe36a'); glow();
+      g.beginPath(); g.moveTo(-9, 15); g.quadraticCurveTo(0, 12, 9, 15); g.quadraticCurveTo(0, 26, -9, 15); g.fillStyle = '#2a0604'; g.fill();
+      fill([-7, 14.6, -5, 20, -3, 14.2], '#fff6e0'); fill([7, 14.6, 5, 20, 3, 14.2], '#fff6e0');
+    }],
+    bolt: ['#2c4ea4', '#060c24', () => { glow('#9fd0ff', 12); at(0, 0, 0.1, 1.06, () => zap('#eaf6ff')); glow(); }],
+    chainheal: ['#2c7f4d', '#06180e', () => { glow('#8dffb0', 8); for (const [x, y] of [[-14, 12], [0, 0], [14, -12]]) ovalLine(x, y, 10, 6.5, '#ffe9a0', 3.4, -0.71); glow(); at(-17, -16, 0, 1, () => plus(5.5, 3.2, '#8dffb0')); spark(19, 17, 4, '#d6ffe0'); }],
+    totem: ['#8f4d1a', '#1c0c04', () => {
+      fill([-9, 6, -20, 1, -9, 13], '#6a4526'); fill([9, 6, 20, 1, 9, 13], '#6a4526');
+      box(-9, -3, 18, 30, 3, '#9a6634'); box(-11, 3, 22, 3.6, 1, '#5a3418'); box(-11, 17, 22, 3.6, 1, '#5a3418');
+      glow('#ffb03a', 6); dot(-4, 11, 2.2, '#ffd23a'); dot(4, 11, 2.2, '#ffd23a'); glow(); line([-3, 24, 3, 24], '#3a2010', 1.6);
+      glow('#ff8a2a', 10); at(0, -15, 0, 1, () => flame(12)); glow();
+    }],
+    chainbolt: ['#5f3ca8', '#0e0626', () => { const c = '#f0e6ff'; glow('#c9a8ff', 10); line([-25, -23, -11, -12, -15, -4, 0, 2], c, 3.4); line([0, 2, 11, -11, 6, -16, 22, -24], c, 2.6); line([0, 2, 14, 6, 10, 12, 24, 18], c, 2.6); line([0, 2, -4, 14, 2, 17, -8, 27], c, 2.6); dot(22, -24, 3.4, '#ffffff'); dot(24, 18, 3.4, '#ffffff'); dot(-8, 26, 3.4, '#ffffff'); glow(); }],
+    stormcaller: ['#3f4c60', '#0a0c12', () => { at(0, -11, 0, 1.05, () => cloud('#7d899d')); at(-3, -14, 0, 0.6, () => cloud('#aab4c4')); glow('#ffe36a', 10); at(-9, 14, 0.1, 0.5, () => zap('#ffe36a')); at(10, 16, -0.1, 0.42, () => zap('#ffe36a')); glow(); }],
+    link: ['#1f7f7f', '#041a1c', () => { ring(-16, 10, 12.5, 'rgba(190,255,240,.5)', 1.6); ring(16, -10, 12.5, 'rgba(190,255,240,.5)', 1.6); glow('#7dffe0', 10); bez([-16, 10, -6, -16, 6, 16, 16, -10], '#bffff0', 3.2); dot(-16, 10, 8, '#5fe8cc'); dot(16, -10, 8, '#5fe8cc'); glow(); dot(-16, 10, 4, '#ffffff'); dot(16, -10, 4, '#ffffff'); }],
+    // mage
+    pyro: ['#a82c12', '#200604', () => { glow('#ff7a1a', 12); at(9, 9, 2.356, 1, () => comet(['#e2431b', '#ff9a1a', '#fff3a0'], 13)); glow(); }],
+    frost: ['#215fa8', '#041228', () => { at(7, 7, 2.356, 1, () => { glow('#9fe0ff', 10); fill([-5, 4, 0, 44, 5, 4], 'rgba(160,220,255,.55)'); fill([0, -17, 8.5, 0, 0, 13, -8.5, 0], '#a8dcff'); glow(); fill([0, -17, 8.5, 0, 0, 13], '#eefaff'); }); at(-17, 15, 0, 1, () => snow(5.5, '#ffffff', 1.2)); at(19, -17, 0, 1, () => snow(4.5, '#ffffff', 1.1)); }],
+    missiles: ['#7f2cc8', '#14042c', () => { glow('#ff8aff', 8); for (const [p, x, y] of [[[-27, -6, -10, -27, 6, -23, 18, -16], 18, -16], [[-27, 7, -8, -8, 8, 7, 22, 2], 22, 2], [[-25, 21, -8, 8, 6, 27, 17, 19], 17, 19]]) { bez(p, 'rgba(232,150,255,.85)', 3); dot(x, y, 4.6, '#ffe0ff'); } glow(); }],
+    barrier: ['#3ab0d8', '#082a40', () => { glow('#d6f6ff', 10); hex(25); g.fillStyle = 'rgba(190,235,255,.4)'; g.fill(); g.strokeStyle = '#eaf9ff'; g.lineWidth = 2.6; g.stroke(); glow(); hex(18); g.strokeStyle = 'rgba(234,249,255,.45)'; g.lineWidth = 1.2; g.stroke(); snow(14, '#ffffff', 2); }],
+    combust: ['#c84c1a', '#200804', () => { glow('#ffb03a', 12); star(10, 28, 12, '#e2431b', 0.2); star(10, 20, 9, '#ff9a1a', 0.5); glow(); star(8, 12, 5, '#fff3a0'); for (const [x, y] of [[-24, -20], [25, -16], [22, 24], [-25, 20]]) dot(x, y, 1.8, '#ffd76a'); }],
+    meteor: ['#4f2c70', '#0a0612', () => { at(-8, 9, -2.356, 1, () => { glow('#ff7a1a', 12); comet(['#e2431b', '#ff9a1a', '#ffd76a'], 12.5); glow(); fill([-9, -3, -4, -10, 6, -9, 10, -1, 6, 8, -5, 9], '#5f4e44'); dot(-2, -3, 2.2, '#3a2e28'); dot(4, 3, 1.6, '#3a2e28'); }); spark(-20, -18, 3); spark(20, 20, 2.6); }],
+    warp: ['#3c5ec8', '#0a0e30', () => {
+      for (const a of [0, PI]) { ring(0, 0, 26, 'rgba(170,225,255,.85)', 2.6, a + 0.5, a + 2.5); at(Math.cos(a + 2.5) * 26, Math.sin(a + 2.5) * 26, a + 2.5 + PI, 1, () => fill([-5, -2, 5, -2, 0, 6], '#bfe6ff')); }
+      glow('#ffe9a0', 8); box(-13, -21, 26, 4, 1.5, '#f0cf7a'); box(-13, 17, 26, 4, 1.5, '#f0cf7a'); glow();
+      const G = [-10, -17, 10, -17, 1.5, 0, 10, 17, -10, 17, -1.5, 0]; fill(G, 'rgba(220,240,255,.4)'); line(G, '#e6f4ff', 1.6, true);
+      fill([-6, -10, 6, -10, 0, -1], '#ffe36a'); fill([-8, 17, 8, 17, 0, 9], '#ffe36a'); line([0, 0, 0, 10], '#ffe36a', 1.2);
+    }],
+    // warlock
+    doom: ['#4f2180', '#0c0418', () => { glow('#b05aff', 10); at(0, -2, 0, 1, () => flame(29, ['#6a2ab0', '#9247dc', '#9247dc'])); glow(); at(0, 7, 0, 1, () => skull(13, '#e9e0f4', '#1a0a2a')); glow('#7dff3a', 5); dot(-4.4, 5.6, 1.9, '#9dff5a'); dot(4.4, 5.6, 1.9, '#9dff5a'); glow(); }],
+    sbolt: ['#3f2170', '#06020e', () => at(8, 7, 2.1, 1, () => { glow('#b05aff', 12); comet(['rgba(150,80,230,.85)', '#8a48e0', '#160826'], 12.5); glow(); ring(0, 0, 12.5, '#dab0ff', 1.6); dot(-2.5, -3, 2, 'rgba(218,176,255,.7)'); })],
+    drain: ['#1f5f2c', '#04140a', () => { glow('#7dff5a', 8); bez([4, -4, 20, -22, -4, -31, -22, -19], '#8dff6a', 3.2); bez([8, 0, 29, -8, 27, -24, 15, -27], 'rgba(141,255,106,.6)', 2); dot(-22, -19, 3.2, '#d6ffc0'); glow('#ff3a3a', 8); at(3, 9, 0, 1, () => heart(15, '#d8282a', '#ff9a9a')); glow(); }],
+    tap: ['#701634', '#12040a', () => { glow('#ff3a4a', 8); drop(25, '#c81e2a', '#ff9aa0'); glow('#c08aff', 8); at(1, 7, 0, 0.5, () => zap('#ecd6ff')); glow(); }],
+    imp: ['#3f701f', '#0a1404', () => {
+      fill([-12, -2, -28, -13, -14, 8], '#c8421e'); fill([12, -2, 28, -13, 14, 8], '#c8421e'); fill([-10, -11, -14, -27, -3, -14], '#f2e6c8'); fill([10, -11, 14, -27, 3, -14], '#f2e6c8');
+      glow('#ff8a2a', 6); oval(0, 3, 15.5, 16.5, '#e0531e'); glow();
+      fill([-10.5, -4, -2, 0, -3, 4.5, -10, 2.5], '#ffe14a'); fill([10.5, -4, 2, 0, 3, 4.5, 10, 2.5], '#ffe14a'); dot(-5, 1, 1.3, '#1a0a04'); dot(5, 1, 1.3, '#1a0a04');
+      g.beginPath(); g.moveTo(-9, 9); g.quadraticCurveTo(0, 20, 9, 9); g.quadraticCurveTo(0, 12.5, -9, 9); g.fillStyle = '#2a0a04'; g.fill();
+      fill([-6.5, 10.2, -4.6, 14.5, -2.8, 11], '#ffffff'); fill([6.5, 10.2, 4.6, 14.5, 2.8, 11], '#ffffff');
+    }],
+    chaos: ['#215014', '#020a02', () => { glow('#7dff3a', 12); star(7, 26, 10, '#35981c', 0.3); star(7, 17, 7, '#9dff4a', 0.75); glow(); g.beginPath(); for (let i = 0; i <= 40; i++) { const a = i * 0.32, r = 1 + i * 0.3; g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } g.strokeStyle = '#0c2a06'; g.lineWidth = 2.4; g.lineCap = 'round'; g.stroke(); }],
+    cataclysm: ['#80200e', '#100204', () => {
+      fill([-32, 11, -12, 5, 0, 9, 14, 4, 32, 10, 32, 32, -32, 32], '#2c1b17');
+      glow('#ff6a1a', 10); line([-2, 31, -6, 21, 2, 15, -3, 7], '#ffb03a', 3); line([2, 15, 14, 21, 20, 31], '#ff8a2a', 2.2); line([-6, 21, -18, 25, -24, 32], '#ff8a2a', 2.2);
+      at(-2, -9, 0, 1, () => flame(17)); glow();
+      fill([-21, -12, -15, -17, -12, -9, -18, -6], '#5a4036'); fill([14, -18, 21, -21, 23, -13, 16, -11], '#5a4036'); dot(23, -2, 2.4, '#ffb03a'); dot(-23, 1, 2, '#ffb03a');
+    }],
+    // druid
+    rebirth: ['#5f7f2c', '#101a06', () => { at(0, -4, 0, 1, () => rays(9, 17, 27, 'rgba(255,245,170,.4)', 2, -PI / 2)); oval(0, 25, 21, 7, '#6a4526'); glow('#b6ff6a', 10); bez([0, 23, 0, 9, -2, 3, 0, -6], '#6fcf3a', 3.6); at(-8, -8, -0.9, 1, () => leaf(10, '#8de04a', '#3f8a1e')); at(8.5, -12, 0.8, 1, () => leaf(12, '#8de04a', '#3f8a1e')); glow(); }],
+    moonfire: ['#2c2c92', '#04041c', () => { glow('#bcd0ff', 12); at(3, -9, -0.5, 1, () => moon(15, '#eef2ff')); glow('#7fa8ff', 10); at(-5, 16, 0, 1, () => flame(11, ['#3f6ae0', '#8ab4ff', '#f0f6ff'])); glow(); spark(20, 13, 4); spark(-20, -15, 3.5); }],
+    rejuv: ['#2c8f3c', '#06180a', () => { ring(0, 0, 25, 'rgba(190,255,170,.6)', 2.2, 0.7, 3.5); glow('#b6ff8a', 10); at(0, 0, 0.7, 1, () => { leaf(23, '#5fd04a', '#2a7a22', 0.55); glow(); for (const y of [-8, 2, 11]) { line([0, y, 7, y - 6], '#2a7a22', 1.3); line([0, y, -7, y - 6], '#2a7a22', 1.3); } }); spark(18, -17, 5, '#f6ffd0'); spark(-18, 15, 4, '#f6ffd0'); }],
+    bark: ['#70502c', '#140c06', () => { glow('#b6ff6a', 7); shield(23, '#8a5c34', '#4f3119', () => { line([-8, -14, -6, -2, -9, 10], '#4f3119', 2); line([2, -15, 4, -4, 1, 8, 3, 15], '#4f3119', 2); line([10, -13, 9, 3], '#4f3119', 2); }); glow('#8dff5a', 6); at(13, -17, 0.9, 1, () => leaf(9, '#7fd84a', '#2f7a1e')); glow(); }],
+    starfall: ['#3f2c92', '#06041c', () => { for (const [x, y, s] of [[11, 13, 9], [-12, 1, 7], [15, -13, 5.5], [-7, 21, 5]]) { line([x - s * 2.4, y - s * 3, x, y], 'rgba(255,240,180,.4)', s * 0.5); glow('#ffe9a0', 8); at(x, y, 0.3, 1, () => star(5, s, s * 0.42, '#fff3b0')); glow(); } }],
+    tranq: ['#2c7092', '#04141c', () => { ovalLine(0, 18, 14, 4, 'rgba(190,240,255,.55)', 1.6); ovalLine(0, 18, 24, 7, 'rgba(190,240,255,.35)', 1.6); glow('#ffc0e6', 10); for (const a of [-1.15, 1.15, -0.58, 0.58, 0]) at(0, 16, a, 1, () => at(0, -14, 0, 1, () => leaf(14, a ? (Math.abs(a) > 1 ? '#e07ab4' : '#f29ac8') : '#ffd6ec', null, 0.5))); glow(); dot(0, 13, 3, '#ffe36a'); }],
+    treants: ['#2c702c', '#061206', () => {
+      fill([-6, 27, -4, 2, 4, 2, 6, 27], '#7a5230'); line([-5, 13, -16, 7], '#7a5230', 3.4); line([5, 13, 16, 7], '#7a5230', 3.4);
+      glow('#8dff5a', 8); for (const [x, y, r] of [[-11, -8, 10], [11, -8, 10], [0, -16, 12], [0, -4, 10]]) dot(x, y, r, '#3f9a2a'); glow(); dot(-6, -14, 5, '#5fc03a'); dot(7, -17, 4, '#5fc03a');
+      glow('#ffe36a', 5); dot(-2.4, 10, 1.6, '#ffe36a'); dot(2.4, 10, 1.6, '#ffe36a'); glow(); line([-2, 16, 2, 16], '#2a1a0c', 1.4);
+    }],
+  };
+
+  return function drawSkillIcon(c, id, size) {
+    const I = ICON[id]; g = c; K = size / 64;
+    g.save(); g.scale(K, K); g.translate(32, 32);
+    box(-32, -32, 64, 64, 10); g.clip();
+    const bg = g.createRadialGradient(-12, -16, 4, 0, 0, 48); bg.addColorStop(0, I ? I[0] : '#5a5a5a'); bg.addColorStop(1, I ? I[1] : '#161616');
+    g.fillStyle = bg; g.fillRect(-32, -32, 64, 64);
+    if (I) { g.save(); I[2](); g.restore(); }
+    g.shadowBlur = 0; g.shadowColor = 'transparent'; g.globalAlpha = 1;
+    box(-31, -31, 62, 62, 9); g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 2; g.stroke();          // a dark rim, then a bevel
+    box(-29.5, -29.5, 59, 59, 8); g.strokeStyle = 'rgba(255,255,255,.14)'; g.lineWidth = 1; g.stroke();
+    g.restore();
+  };
+})();
+
+window.ChatRaidArt = { ITEM_SLOTS, slotsFor, SLOT_WEIGHT, HASTE_CAP, RINGS, CLOAKS, SKILLS, SKILL_UNLOCKS, skillStat, skillList, activeSkills, drawSkillIcon,
   RACES, RACE_KEYS, CLASSES, CLASS_KEYS, SLOTS, SLOT_NAMES, ICONS, RARITY, RARITY_KEYS, MAX_LEVEL, xpNeed, typeLabel, gearPower, STATS, rollStats, itemStats, mainStat, statLine, statsOf, heroHeight, shade,
   starterName, BODIES, HAIR_STYLES, HAIR_COLORS, BEARDS, EYES, MARKS, DYES, BUILDS, HEIGHTS, FACES, FEATURE, FEATURE_SIZES, ACCESSORIES, ACCENTS, PETS, HEAD_SIZES, JAWS, EYE_SHAPES, BROWS, NOSES, RAGS, RAG_STYLES, FEET,
   LOOK_FIELDS, defaultLook, lookOf, relook, encodeLook, decodeLook, drawHero, drawItem, FX, TINTS, BASE_CRIT, CRIT_CAP, CRIT_MULT, WEAPON_NAMES, ARMOR_NAMES, TRINKETS };

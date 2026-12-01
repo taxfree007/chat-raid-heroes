@@ -66,7 +66,7 @@
     <div class="xp"><i id="xpbar"></i><span id="xptext"></span></div>
     <div class="stats" id="stats"></div>
     <h3 class="grp">Skills</h3>
-    <div id="skills" class="skills"></div>
+    <div id="skills" class="skslots"></div>
     <p id="skhint" class="dim"></p>
     <div id="skpick" class="pick hidden">
       <div class="cmd">
@@ -81,6 +81,17 @@
 
   <section id="roster" class="card"></section>
 </div>
+
+<dialog id="skmenu" class="sheet" aria-labelledby="skmtitle">
+  <div class="sheetin">
+    <div class="sheethead">
+      <h2 id="skmtitle"></h2>
+      <button id="skmclose" type="button">Close</button>
+    </div>
+    <p id="skmhelp" class="dim"></p>
+    <div id="skmlist" class="skills"></div>
+  </div>
+</dialog>
 
 <!-- Twitch's helper has to be the first script of a panel extension; outside Twitch it does nothing -->
 <script src="https://extension-files.twitch.tv/helper/v1/twitch-ext.min.js"></script>

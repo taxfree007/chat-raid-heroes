@@ -241,36 +241,71 @@ function showHero(login, slot, focus) {
   show('hero');
   paintAll(performance.now());
 }
-// The hero's seven class skills. Two are in use; tapping others changes the pick, and the command under the list
-// sets it in chat, because only chat proves who is asking.
+// A skill's picture on a canvas of its own, px wide on the page.
+function skillIcon(id, px) {
+  const c = document.createElement('canvas'), k = Math.max(2, Math.ceil(window.devicePixelRatio || 1));
+  c.width = c.height = px * k; c.style.width = c.style.height = px + 'px'; c.setAttribute('aria-hidden', 'true');
+  A.drawSkillIcon(c.getContext('2d'), id, px * k);
+  return c;
+}
+// The hero's two skill slots. Tapping one opens the skill menu for that slot. A changed pick gives a command under
+// the slots that sets it in chat, because only chat proves who is asking.
+let skOpen = null;   // what the slots show: { login, h, count }
 function drawSkills(login, h, count) {
   const d = h.d, key = login + ':' + h.n, all = A.skillList(d), act = A.activeSkills(d).map(S => S.id), K = A.CLASSES[d.cls];
   if (skKey !== key) { skKey = key; skPick = act.slice(); }
   skPick = skPick.filter(id => all.some(S => S.id === id && S.open));
+  for (const id of act) if (skPick.length < 2 && !skPick.includes(id)) skPick.push(id);
+  skOpen = { login, h, count };
   const box = $('skills'); box.textContent = '';
+  skPick.forEach((id, i) => {
+    const S = all.find(x => x.id === id), b = el('button', 'skslot'); b.type = 'button';
+    b.setAttribute('aria-haspopup', 'dialog'); b.setAttribute('aria-label', `Skill slot ${i + 1}: ${S.name}. Change it`); b.title = S.text;
+    const ic = el('span', 'ic'); ic.appendChild(skillIcon(S.id, 64)); ic.appendChild(el('span', 'key', '!' + (i + 1))); b.appendChild(ic);
+    const nm = el('b', '', S.name); nm.style.color = K.color; b.appendChild(nm);
+    b.appendChild(el('small', '', `Ready every ${S.cd} s`));
+    b.addEventListener('click', () => openSkillMenu(i));
+    box.appendChild(b);
+  });
+  const same = skPick[0] === act[0] && skPick[1] === act[1], nums = skPick.map(id => all.find(S => S.id === id).n);
+  $('skhint').textContent = same ? 'Tap a slot to read the skills and change it. In a fight type !1 or !2 when that skill\'s bar is full.'
+    : `Paste this in stream chat as ${d.name} to use these two. It cannot be changed in the middle of a fight.`;
+  $('skpick').classList.toggle('hidden', same);
+  if (!same) { $('skcmd').value = '!skills ' + nums.join(' ') + (h.on || count < 2 ? '' : ' hero' + (h.n + 1)); $('skcopy').textContent = 'Copy'; }
+}
+// The skill menu: all seven skills of the class, to read and to put in the slot that was tapped.
+function openSkillMenu(slot) {
+  const { login, h, count } = skOpen, d = h.d, all = A.skillList(d), K = A.CLASSES[d.cls], dlg = $('skmenu'), other = 1 - slot;
+  $('skmtitle').textContent = `Skill slot ${slot + 1}`;
+  $('skmhelp').textContent = `Tap a skill to put it in this slot. In a fight it is used with !${slot + 1}.`;
+  const box = $('skmlist'); box.textContent = '';
+  let first = null;
   for (const S of all) {
-    const at = skPick.indexOf(S.id), b = el('button', 'sk' + (at >= 0 ? ' on' : '') + (S.open ? '' : ' locked')); b.type = 'button';
-    b.setAttribute('aria-pressed', at >= 0 ? 'true' : 'false'); if (!S.open) b.setAttribute('aria-disabled', 'true');
-    b.appendChild(el('span', 'n', String(S.n)));
+    const here = skPick[slot] === S.id, there = skPick[other] === S.id;
+    const b = el('button', 'sk' + (here ? ' on' : '') + (S.open ? '' : ' locked')); b.type = 'button';
+    b.setAttribute('aria-pressed', here ? 'true' : 'false'); if (!S.open) b.setAttribute('aria-disabled', 'true');
+    b.appendChild(skillIcon(S.id, 44));
     const mid = el('span'), nm = el('b', '', S.name); nm.style.color = K.color; mid.appendChild(nm);
     mid.appendChild(el('small', '', `Ready every ${S.cd} s · grows with ${A.skillStat(S, d.cls)}`));
     mid.appendChild(el('span', 'tx', S.text));
+    if (!S.open) mid.appendChild(el('span', 'lock', '🔒 ' + S.need));
+    else if (here) mid.appendChild(el('span', 'now', 'In this slot'));
+    else if (there) mid.appendChild(el('span', 'now', `In slot ${other + 1} · tapping swaps the two`));
     b.appendChild(mid);
-    b.appendChild(at >= 0 ? el('span', 'key', '!' + (at + 1)) : S.open ? el('span') : el('span', 'lock', '🔒 ' + S.need));
     b.addEventListener('click', () => {
       if (!S.open) return;
-      if (at >= 0) skPick.splice(at, 1); else if (skPick.length < 2) skPick.push(S.id); else skPick[1] = S.id;   // a third pick replaces the second
+      if (there) skPick[other] = skPick[slot];   // the two skills change places
+      skPick[slot] = S.id;
+      dlg.close();
       drawSkills(login, h, count);
-      const again = [...$('skills').children][S.n - 1]; if (again) again.focus();
+      const again = $('skills').children[slot]; if (again) again.focus();
     });
     box.appendChild(b);
+    if (here) first = b;
   }
-  const same = skPick.length === 2 && skPick[0] === act[0] && skPick[1] === act[1], nums = skPick.map(id => all.find(S => S.id === id).n);
-  $('skhint').textContent = skPick.length < 2 ? 'Tap one more skill: a hero uses two at a time.'
-    : same ? 'These two are in use. In a fight type !1 or !2 when a skill\'s bar is full. Tap a skill to change the pick.'
-    : `Paste this in stream chat as ${d.name} to use these two. It cannot be changed in the middle of a fight.`;
-  $('skpick').classList.toggle('hidden', same || skPick.length < 2);
-  if (!same && skPick.length === 2) { $('skcmd').value = '!skills ' + nums.join(' ') + (h.on || count < 2 ? '' : ' hero' + (h.n + 1)); $('skcopy').textContent = 'Copy'; }
+  if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+  dlg.scrollTop = 0;
+  if (first) first.focus();
 }
 function showRoster() {
   current = '';
@@ -546,6 +581,8 @@ $('breset').addEventListener('click', () => { const d = baseHero(); if (d) { B.r
 $('bcopy').addEventListener('click', () => copyCommand('bcmd', 'bcopy'));
 $('pcopy').addEventListener('click', () => copyCommand('pcmd', 'pcopy'));
 $('skcopy').addEventListener('click', () => copyCommand('skcmd', 'skcopy'));
+$('skmclose').addEventListener('click', () => $('skmenu').close());
+$('skmenu').addEventListener('click', e => { if (e.target === $('skmenu')) $('skmenu').close(); });   // a tap outside the sheet
 for (const id of ['bcmd', 'pcmd', 'skcmd']) $(id).addEventListener('focus', e => e.target.select());
 if (inTwitch) document.body.classList.add('ext');
 if (realTwitch && window.Twitch && window.Twitch.ext) hookTwitch(window.Twitch.ext);
