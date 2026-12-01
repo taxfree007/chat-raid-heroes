@@ -850,13 +850,13 @@ let freshT = [];
 function refreshSoon() { for (const t of freshT) clearTimeout(t); freshT = [9000, 70000].map(ms => setTimeout(() => load(true), ms)); }
 function sendBox(inputId, buttonId) { say($(inputId).value, () => { $(buttonId).textContent = 'Sent ✓'; refreshSoon(); }); }
 
-// The play bar at the bottom of the page: what a viewer does in a fight. Skills cast themselves, so there is no
-// button for them. A key press does the same as its button.
+// The play bar at the bottom of the page. Heroes fight on their own, so it only has what a viewer still decides:
+// joining, rolling for loot, leaving, the spotlight, duels and the brawl. A key press does the same as its button.
 const ACTS = {
-  dodge: ['!dodge', '!jump', '!d'], roll: ['!roll', '!need'],
-  left: ['!left', '!move left'], right: ['!right', '!move right'], me: ['!me', '!stats', '!gear'], duel: ['!duel', '!accept'], brawl: ['!brawl', '!teamfight'], leave: ['!leave'], join: ['!join', '!play'],
+  roll: ['!roll', '!need'],
+  me: ['!me', '!stats', '!gear'], duel: ['!duel', '!accept'], brawl: ['!brawl', '!teamfight'], leave: ['!leave'], join: ['!join', '!play'],
 };
-const KEYS = { d: 'dodge', r: 'roll', arrowleft: 'left', arrowright: 'right', j: 'join' };
+const KEYS = { r: 'roll', j: 'join' };
 // minutes until the next brawl can start, as far as the page knows (0 = ready)
 const brawlRest = () => (brawl && brawl.at > 0 && brawl.minutes > 0 ? Math.max(0, Math.ceil((brawl.at + brawl.minutes * 60000 - Date.now()) / 60000)) : 0);
 function drawPlay() {
@@ -881,26 +881,19 @@ function drawPlay() {
     box.appendChild(row);
     return;
   }
-  playMsg('Keys: D dodge · R roll · ← → move · J join. Heroes cast and dodge on their own; Dodge makes yours react at once.');
+  playMsg('Heroes fight on their own. Keys: R roll · J join.');
   const row = el('div', 'playrow');
   const grid = el('div', 'pgrid');
   grid.appendChild(btn('send', 'Join', 'Sends !join: your hero walks onto the screen and takes part in the next fight', ACTS.join));
-  grid.appendChild(btn('', 'Dodge', 'Sends !dodge: your hero reacts at once instead of in its own time. Use it when !dodge shows over your hero', ACTS.dodge));
   grid.appendChild(btn('', 'Roll', 'Sends !roll: roll for the item on screen', ACTS.roll));
   grid.appendChild(btn('', 'Leave', 'Sends !leave: your hero walks off screen. Join brings it back', ACTS.leave));
-  grid.appendChild(btn('', '◀ Left', 'Sends !left: one step away from the boss', ACTS.left));
-  grid.appendChild(btn('', 'Right ▶', 'Sends !right: one step towards the boss', ACTS.right));
-  row.appendChild(grid);
-  const more = el('button', 'pmore', '⋯'), extra = el('div', 'pextra hidden'); more.type = 'button';
-  more.title = 'More'; more.setAttribute('aria-label', 'More actions'); more.setAttribute('aria-expanded', 'false');
-  more.addEventListener('click', () => { const open = extra.classList.toggle('hidden'); more.setAttribute('aria-expanded', open ? 'false' : 'true'); document.body.classList.toggle('playmore', !open); });
-  row.appendChild(more); box.appendChild(row);
-  extra.appendChild(btn('', 'Spot my hero', 'Sends !me: a spotlight on your hero on stream, with your level, gear and skills', ACTS.me));
-  extra.appendChild(btn('', 'Accept duel', 'Sends !duel: accept a challenge', ACTS.duel));
+  grid.appendChild(btn('', 'Spot my hero', 'Sends !me: a spotlight on your hero on stream, with your level, gear and skills', ACTS.me));
+  grid.appendChild(btn('', 'Accept duel', 'Sends !duel: accept a challenge', ACTS.duel));
   const need = (brawl && brawl.players) || 10;
-  extra.appendChild(btn('', rest ? `Brawl (${rest} min)` : 'Brawl', `Sends !brawl: sign up for the team fight. It starts when ${need} heroes are in, and the winning team spins for an item.`
+  grid.appendChild(btn('', rest ? `Brawl (${rest} min)` : 'Brawl', `Sends !brawl: sign up for the team fight. It starts when ${need} heroes are in, and the winning team spins for an item.`
     + (rest ? ` The brawlers are resting for about ${rest} more ${rest === 1 ? 'minute' : 'minutes'}.` : ''), ACTS.brawl));
-  box.appendChild(extra); document.body.classList.remove('playmore');
+  row.appendChild(grid); box.appendChild(row);
+  document.body.classList.remove('playmore');
 }
 document.addEventListener('keydown', e => {
   if (!auth || !chars[me] || e.repeat || e.ctrlKey || e.altKey || e.metaKey || $('skmenu').open || $('itmenu').open) return;
