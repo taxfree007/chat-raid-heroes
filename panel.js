@@ -18,6 +18,8 @@ const forceLocal = new URLSearchParams(location.search).has('preview');   // ?pr
 let chars = {}, current = '', curSlot = -1, shown = null, screen = 'roster', maxHeroes = 5;
 // who has played in the current stream session, as the game recorded it: { started, last, who: { login: 1 } }
 let session = null;
+// the brawl, as the game last reported it: { at: when the last one ended, minutes: rest between two, players: heroes needed }
+let brawl = null;
 // the two skills ticked on the open hero's sheet (ids), and which hero they belong to
 let skPick = [], skKey = '';
 // Inside Twitch: the viewer's own login and display name once they have shared their identity with the panel.
@@ -92,6 +94,7 @@ async function load(fresh) {
       if (!CFG.channel && j.channel && String(j.channel).toLowerCase() !== channel) { channel = String(j.channel).toLowerCase().replace(/^#/, ''); roomId = ''; }
       if (j.maxHeroes >= 1) maxHeroes = Math.min(9, Math.floor(j.maxHeroes));
       session = j.session || null;
+      brawl = j.brawl && typeof j.brawl === 'object' ? j.brawl : null;
       note('');
     } else if (realTwitch) {   // a panel with no repo set has nothing to show; samples would look like real heroes
       setChars({});
@@ -102,6 +105,7 @@ async function load(fresh) {
       try { local = JSON.parse(localStorage.getItem('chatRaid.v1') || 'null'); } catch (e) { /* no storage */ }
       const has = local && local.chars && Object.keys(local.chars).length;
       setChars(has ? local.chars : SAMPLE);
+      brawl = has && local.brawlAt ? { at: local.brawlAt, minutes: 30, players: 10 } : null;
       session = has ? local.session || null : { started: Date.now() - 2400000, last: Date.now() - 60000, who: { thunk: 1, mirela: 1, pip: 1 } };
       note(has ? 'Preview: showing heroes saved in this browser.' : 'Preview: sample heroes. Real heroes appear once the online backup is set up.');
     }
@@ -229,7 +233,7 @@ function showHero(login, slot, focus) {
   $('xptext').textContent = max ? 'Max level' : `${d.xp || 0} / ${need} XP to level ${d.level + 1}`;
 
   const stats = $('stats'); stats.textContent = '';
-  for (const [k, v] of [['Health', fmt(st.hp)], ['Damage', fmt(st.dmg)], ['Stamina', fmt(st.sta)], [A.STATS[st.stat], fmt(st.main)], ['Crit chance', st.critPct + '%'], ['Haste', st.hastePct + '%'], ['Item level', fmt(A.heroItemLevel(d))], ['Boss kills', fmt(d.kills || 0)], ['Duels won', fmt(d.duels || 0)]]) {
+  for (const [k, v] of [['Health', fmt(st.hp)], ['Damage', fmt(st.dmg)], ['Stamina', fmt(st.sta)], [A.STATS[st.stat], fmt(st.main)], ['Crit chance', st.critPct + '%'], ['Haste', st.hastePct + '%'], ['Item level', fmt(A.heroItemLevel(d))], ['Boss kills', fmt(d.kills || 0)], ['Duels won', fmt(d.duels || 0)], ['Brawls won', fmt(d.brawls || 0)]]) {
     const row = el('div'); row.appendChild(el('span', '', k)); row.appendChild(el('b', '', v)); stats.appendChild(row);
   }
   const items = $('items'); items.textContent = '';
@@ -778,9 +782,11 @@ function sendBox(inputId, buttonId) { say($(inputId).value, () => { $(buttonId).
 // in a fight. A key press does the same as its button.
 const ACTS = {
   s1: ['!1', '!s1', '!skill1'], s2: ['!2', '!s2', '!skill2'], dodge: ['!dodge', '!jump', '!d'], roll: ['!roll', '!need'],
-  left: ['!left', '!move left'], right: ['!right', '!move right'], me: ['!me', '!stats', '!gear'], duel: ['!duel', '!accept'], leave: ['!leave'], join: ['!join', '!play'],
+  left: ['!left', '!move left'], right: ['!right', '!move right'], me: ['!me', '!stats', '!gear'], duel: ['!duel', '!accept'], brawl: ['!brawl', '!teamfight'], leave: ['!leave'], join: ['!join', '!play'],
 };
 const KEYS = { 1: 's1', 2: 's2', d: 'dodge', r: 'roll', arrowleft: 'left', arrowright: 'right', j: 'join' };
+// minutes until the next brawl can start, as far as the page knows (0 = ready)
+const brawlRest = () => (brawl && brawl.at > 0 && brawl.minutes > 0 ? Math.max(0, Math.ceil((brawl.at + brawl.minutes * 60000 - Date.now()) / 60000)) : 0);
 function drawPlay() {
   if (!canLogin) return;
   const on = !!auth;
@@ -790,7 +796,7 @@ function drawPlay() {
   const live = on && loaded;
   $('play').classList.toggle('hidden', !live); document.body.classList.toggle('playing', live);
   if (!live) { $('play').dataset.k = ''; return; }
-  const d = chars[me], act = d ? A.activeSkills(d) : [], key = d ? [d.cls].concat(act.map(S => S.id)).join() : 'none';
+  const d = chars[me], act = d ? A.activeSkills(d) : [], rest = brawlRest(), key = d ? [d.cls, rest].concat(act.map(S => S.id)).join() : 'none';
   if ($('play').dataset.k === key) return;   // only rebuilt when the hero in play or its skills change
   $('play').dataset.k = key;
   const box = $('playbtns'); box.textContent = '';
@@ -825,6 +831,9 @@ function drawPlay() {
   row.appendChild(more); box.appendChild(row);
   extra.appendChild(btn('', 'Spot my hero', 'Sends !me: a spotlight on your hero on stream, with your level, gear and skills', ACTS.me));
   extra.appendChild(btn('', 'Accept duel', 'Sends !duel: accept a challenge', ACTS.duel));
+  const need = (brawl && brawl.players) || 10;
+  extra.appendChild(btn('', rest ? `Brawl (${rest} min)` : 'Brawl', `Sends !brawl: sign up for the team fight. It starts when ${need} heroes are in, and the winning team spins for an item.`
+    + (rest ? ` The brawlers are resting for about ${rest} more ${rest === 1 ? 'minute' : 'minutes'}.` : ''), ACTS.brawl));
   box.appendChild(extra); document.body.classList.remove('playmore');
 }
 document.addEventListener('keydown', e => {
