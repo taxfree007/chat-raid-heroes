@@ -332,28 +332,7 @@ function showHero(login, slot, focus) {
   for (const [k, v] of [['Health', fmt(st.hp)], ['Damage', fmt(st.dmg)], ['Stamina', fmt(st.sta)], [A.STATS[st.stat], fmt(st.main)], ['Crit chance', st.critPct + '%'], ['Haste', st.hastePct + '%'], ['Item level', fmt(A.heroItemLevel(d))], ['Boss kills', fmt(d.kills || 0)], ['Duels won', fmt(d.duels || 0)], ['Brawls won', fmt(d.brawls || 0)]]) {
     const row = el('div'); row.appendChild(el('span', '', k)); row.appendChild(el('b', '', v)); stats.appendChild(row);
   }
-  const items = $('items'); items.textContent = '';
   drawSkills(login, h, list.length);
-  const bare = [];   // empty slots are named in one line at the end
-  for (const s of A.SLOTS) {
-    const it = d.gear[s], li = el('li'), starter = A.starterName(d, s);
-    if (!it && !starter) { bare.push(A.SLOT_NAMES[s]); continue; }
-    li.appendChild(el('div', 'sl', A.SLOT_NAMES[s]));
-    const body = el('div');
-    if (it) {
-      const rar = A.RARITY[it.rarity], nm = el('div', 'nm', it.name);
-      if (rar) nm.style.color = rar.color;
-      body.appendChild(nm);
-      body.appendChild(el('div', 'mt', `${rar ? rar.name + ' · ' : ''}${A.typeLabel(it)} · Item level ${A.itemLevel(it)}`));
-      body.appendChild(el('div', 'st', A.statLine(it, d.cls)));
-    } else if (starter) {
-      body.appendChild(el('div', 'nm starter', starter));
-      body.appendChild(el('div', 'mt', 'Starter · win a roll to upgrade'));
-    }
-    if (it && it.skill) body.appendChild(el('div', 'mt', 'Skill item: winning it taught this hero a skill.'));
-    li.appendChild(body); items.appendChild(li);
-  }
-  if (bare.length) { const li = el('li'), body = el('div'); li.appendChild(el('div', 'sl', 'Empty')); body.appendChild(el('div', 'none', bare.join(', ') + ' — win a roll to fill them')); li.appendChild(body); items.appendChild(li); }
   const own = !!auth && login === me, foe = !!auth && !!chars[me] && login !== me;   // logged in: your own commands can be sent from here
   $('psend').classList.toggle('hidden', !own); $('sksend').classList.toggle('hidden', !own);
   $('psend').textContent = 'Send';

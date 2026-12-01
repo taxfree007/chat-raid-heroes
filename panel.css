@@ -188,14 +188,6 @@ button.slot:hover, button.slot:focus-visible { background: var(--tile3); filter:
 .stats div span { color: var(--text2); }
 .stats div b { font-variant-numeric: tabular-nums; }
 
-.items { list-style: none; margin: 10px 0 0; padding: 0; }
-.items li { display: grid; grid-template-columns: 58px 1fr; gap: 6px; padding: 5px 0; border-top: 1px solid rgba(var(--edge-rgb),.25); }
-.items .sl { color: var(--text3); font-size: 12px; text-transform: uppercase; letter-spacing: .5px; padding-top: 2px; }
-.items .nm { font-weight: 700; overflow-wrap: anywhere; }
-.items .starter { color: #9d9d9d; }
-.items .mt { color: var(--text2); font-size: 12px; }
-.items .st { color: #7dff8a; font-size: 12.5px; }
-.items .none { color: var(--text4); font-style: italic; }
 
 /* skills: two square slots; a tap opens the skill menu for that slot */
 .skslots { display: flex; justify-content: center; gap: 14px; margin-top: 6px; }
