@@ -175,22 +175,52 @@ function hookTwitch(ext) {
 const titleOf = d => `Level ${d.level} ${A.RACES[d.race].name} ${A.CLASSES[d.cls].name}`;
 
 // ───────────────────────── character sheet ─────────────────────────
+// Hovering a gear slot with the mouse, or reaching it with the keyboard, shows the item in it: its picture and the
+// same lines as the loot card. On a touch screen a tap opens the item menu, which shows the same.
+let hov = null;   // { it, cls } while the box is up
+const hovBox = el('div', 'hovtip hidden'), hovArt = document.createElement('canvas'), hovTip = el('div', 'tip');
+hovArt.width = 176; hovArt.height = 224; hovBox.setAttribute('aria-hidden', 'true');   // the slot's own label already says it all
+hovBox.appendChild(hovArt); hovBox.appendChild(hovTip); document.body.appendChild(hovBox);
+function showHover(box, it, d, spare) {
+  hov = { it, cls: d.cls };
+  A.fillTip(hovTip, A.itemLines(it, d.cls, d.level || 1));
+  if (spare) hovTip.appendChild(el('div', 'tl more', `+${spare} more in the bag: click to choose`));
+  hovBox.classList.remove('hidden');
+  const r = box.getBoundingClientRect(), w = hovBox.offsetWidth, h = hovBox.offsetHeight, gap = 8;
+  let x = r.right + gap;                                   // beside the slot: to its right, else to its left
+  if (x + w > innerWidth - 4) x = r.left - gap - w;
+  if (x < 4) x = Math.max(4, Math.min(innerWidth - w - 4, r.left + r.width / 2 - w / 2));   // no room on either side: above or below it
+  let y = r.top + r.height / 2 - h / 2;
+  if (x < r.right && x + w > r.left) y = r.top - gap - h >= 4 ? r.top - gap - h : r.bottom + gap;
+  hovBox.style.left = Math.round(x) + 'px';
+  hovBox.style.top = Math.round(Math.max(4, Math.min(innerHeight - h - 4, y))) + 'px';
+}
+function hideHover() { hov = null; hovBox.classList.add('hidden'); }
+addEventListener('scroll', hideHover, true); addEventListener('resize', hideHover);
 function slotBox(d, slot, open) {
   const it = d.gear[slot], box = el('button', 'slot' + (it ? '' : ' empty')), spare = A.itemsFor(d, slot).filter(x => !Object.values(d.gear).includes(x)).length;
-  box.type = 'button'; box.setAttribute('aria-haspopup', 'dialog'); box.addEventListener('click', open);
+  box.type = 'button'; box.setAttribute('aria-haspopup', 'dialog'); box.addEventListener('click', () => { hideHover(); open(); });
   const rar = it && A.RARITY[it.rarity], starter = A.starterName(d, slot);
   box.appendChild(el('div', 'ic', it ? (it.icon || A.ICONS[slot]) : A.ICONS[slot]));
   box.appendChild(el('div', 'lb', slot === 'shoulders' ? 'Shoulder' : A.SLOT_NAMES[slot]));
   if (it) {
     box.appendChild(el('div', 'pw', String(A.itemLevel(it))));
     if (rar) { box.style.borderColor = rar.color; box.style.boxShadow = `inset 0 0 14px ${rar.color}55`; }
-    box.title = `${it.name} — ${rar ? rar.name + ' ' : ''}${A.typeLabel(it)}, item level ${A.itemLevel(it)}, ${A.statLine(it, d.cls).replace(/ · /g, ', ')}`;
-  } else box.title = A.SLOT_NAMES[slot] + ': ' + (starter ? starter + ' (starter)' : 'empty');
-  if (spare) { box.appendChild(el('div', 'more', '+' + spare)); box.title += ` · ${spare} more in the bag`; }
-  box.setAttribute('aria-label', box.title + '. Show the items for this slot');
+  }
+  let label = it ? `${it.name} — ${rar ? rar.name + ' ' : ''}${A.typeLabel(it)}, item level ${A.itemLevel(it)}, ${A.statLine(it, d.cls).replace(/ · /g, ', ')}`
+    : A.SLOT_NAMES[slot] + ': ' + (starter ? starter + ' (starter)' : 'empty');
+  if (spare) { box.appendChild(el('div', 'more', '+' + spare)); label += ` · ${spare} more in the bag`; }
+  box.setAttribute('aria-label', label + '. Show the items for this slot');
+  if (it) {   // the hover box takes the place of the browser's own tooltip
+    box.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') showHover(box, it, d, spare); });
+    box.addEventListener('pointerleave', hideHover);
+    box.addEventListener('focus', () => { if (box.matches(':focus-visible')) showHover(box, it, d, spare); });
+    box.addEventListener('blur', hideHover);
+  } else box.title = label;
   return box;
 }
 function showHero(login, slot, focus) {
+  hideHover();   // the slots are drawn again
   const list = heroesOf(login); if (!list.length) return showRoster();
   const h = list.find(x => x.n === slot) || list.find(x => x.on), d = h.d, inPlay = list.find(x => x.on);
   current = login; curSlot = h.n; shown = d;
@@ -915,6 +945,7 @@ function paintHero(cv, d, ts) {
   A.drawHero(ctx, d, { t: ts / 1000 });
 }
 function paintAll(ts) {
+  if (hov) { const c = hovArt.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 176, 224); A.drawItem(c, hov.it, hov.cls, 176, 224, ts / 1000); }
   if (itOpen && itOpen.item && $('itmenu').open) {
     const c = $('itmart').getContext('2d'), h = heroesOf(itOpen.login).find(x => x.n === itOpen.n);
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 176, 224);

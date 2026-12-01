@@ -132,6 +132,12 @@ button.slot:hover, button.slot:focus-visible { background: #1d1711; filter: brig
 .tip .equip { color: #1eff00; }
 .tip .req.no { color: #ff4040; }
 .itgrid .slot .lb.wait { color: #ff8a80; }
+/* what is in a gear slot, shown beside it while the mouse is over the slot */
+.hovtip { position: fixed; z-index: 30; display: flex; gap: 8px; align-items: center; width: min(340px, calc(100vw - 8px)); pointer-events: none;
+  filter: drop-shadow(0 6px 14px rgba(0,0,0,.75)); }
+.hovtip canvas { flex: none; width: 66px; height: 84px; }
+.hovtip .tip { flex: 1; min-width: 0; }
+.hovtip .more { margin-top: 3px; color: #a8997a; }
 .itone .df { margin-top: 6px; font-size: 12.5px; color: #d8c9a8; }
 .itone .df.up { color: #7dff8a; } .itone .df.down { color: #ffb08a; }
 #itmpick button:disabled { opacity: .5; cursor: default; }
