@@ -352,8 +352,13 @@ function showRoster() {
   });
   show('roster');
 }
+let newSince = 0, newFor = '';   // a new hero was just sent to chat: how many heroes that viewer (newFor) had then
 function render() {
-  if (current && chars[current]) return showHero(current, curSlot);
+  if (current && chars[current]) {
+    // the hero made a moment ago has arrived: it is the selected one now, so show it
+    if (newSince && current === newFor && heroesOf(current).length > newSince) { newSince = 0; return showHero(current); }
+    return showHero(current, curSlot);
+  }
   const hit = remembered();
   if (hit) { $('who').value = chars[hit].name; showHero(hit); }
   else if (me && !offered) { offered = true; goMine(); }   // a viewer Twitch knows, with no hero: straight to the designer, once
@@ -888,7 +893,16 @@ $('skcopy').addEventListener('click', () => copyCommand('skcmd', 'skcopy'));
 $('skmclose').addEventListener('click', () => $('skmenu').close());
 $('skmenu').addEventListener('click', e => { if (e.target === $('skmenu')) $('skmenu').close(); });   // a tap outside the sheet
 for (const id of ['bcmd', 'pcmd', 'skcmd']) $(id).addEventListener('focus', e => e.target.select());
-$('bsend').addEventListener('click', () => sendBox('bcmd', 'bsend'));
+// The designer's Send goes back to the hero sheet once Twitch has taken the command. The sheet shows the change when
+// the game has uploaded it; a new hero is opened as soon as it arrives.
+$('bsend').addEventListener('click', () => say($('bcmd').value, () => {
+  const look = !!baseHero(), who = B.base && chars[B.base] ? B.base : findHero(me);
+  refreshSoon(); newSince = 0;
+  if (look) showHero(B.base, B.slot);
+  else if (who) { newSince = heroesOf(who).length; newFor = who; showHero(who); }
+  else { offered = true; showRoster(); }   // a first hero: there is no sheet to show until the game has made it
+  playMsg(auth && auth.mock ? 'Preview, not sent.' : look ? 'Sent. The new look shows here in a few seconds.' : 'Sent. Your new hero shows here in a few seconds.');
+}));
 $('psend').addEventListener('click', () => sendBox('pcmd', 'psend'));
 $('sksend').addEventListener('click', () => sendBox('skcmd', 'sksend'));
 $('joinbtn').addEventListener('click', () => say(ACTS.join));
