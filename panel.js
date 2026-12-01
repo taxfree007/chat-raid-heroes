@@ -2,12 +2,43 @@
 (() => {
 'use strict';
 const A = window.ChatRaidArt;
-const CFG = Object.assign({ title: 'Chat Raid', repo: '', branch: 'chat-raid-data', file: 'characters.json', dataUrl: '', channel: '', twitchClientId: '', season: 'Season 1' }, window.CHAT_RAID_PANEL || {});
+const CFG = Object.assign({ title: 'Chat Raid', repo: '', branch: 'chat-raid-data', file: 'characters.json', dataUrl: '', channel: '', twitchClientId: '', season: 'Season 1', theme: 'tavern', themePicker: true }, window.CHAT_RAID_PANEL || {});
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const fmt = n => Math.round(n).toLocaleString('en-US');
 const cap = s => s[0].toUpperCase() + s.slice(1);
 const ME_KEY = 'chatRaidPanel.me';
+// Themes: the colours are in panel.css, one block per theme. The picker under the header switches between them and
+// remembers the choice in this browser. CFG.theme is what a visitor starts with, ?theme=name shows one without
+// saving it, and CFG.themePicker: false hides the picker.
+const THEME_KEY = 'chatRaidPanel.theme';
+const THEMES = [
+  { id: 'tavern', name: 'Tavern', a: '#2b2118', b: '#f0cf7a' },
+  { id: 'midnight', name: 'Midnight', a: '#172038', b: '#a9cbff' },
+  { id: 'forest', name: 'Forest', a: '#1b2a1c', b: '#cfe88f' },
+  { id: 'crimson', name: 'Crimson', a: '#2e1513', b: '#ffb877' },
+  { id: 'arcane', name: 'Arcane', a: '#251a38', b: '#dcbcff' },
+  { id: 'slate', name: 'Slate', a: '#1c2024', b: '#5fd9cb' }];
+function setTheme(id, keep) {
+  const T = THEMES.find(t => t.id === id) || THEMES[0];
+  document.documentElement.dataset.theme = T.id;
+  if (keep) { try { localStorage.setItem(THEME_KEY, T.id); } catch (e) { /* no storage */ } }
+  const box = $('themes'); if (!box) return;
+  for (const b of box.querySelectorAll('button')) { const on = b.dataset.id === T.id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+  $('themename').textContent = T.name;
+}
+{
+  let saved = ''; try { saved = localStorage.getItem(THEME_KEY) || ''; } catch (e) { /* no storage */ }
+  const box = $('themes');
+  for (const T of THEMES) {
+    const b = el('button'); b.type = 'button'; b.dataset.id = T.id; b.title = T.name + ' theme'; b.setAttribute('aria-label', T.name + ' theme');
+    b.style.background = `linear-gradient(135deg, ${T.a} 50%, ${T.b} 50%)`;
+    b.addEventListener('click', () => setTheme(T.id, true));
+    box.insertBefore(b, $('themename'));
+  }
+  box.classList.toggle('hidden', CFG.themePicker === false);
+  setTheme(new URLSearchParams(location.search).get('theme') || saved || CFG.theme);
+}
 // As a Twitch panel extension the page is served from *.ext-twitch.tv. Adding ?ext to the address shows that layout anywhere.
 const realTwitch = /(^|\.)ext-twitch\.tv$/.test(location.hostname);
 const inTwitch = realTwitch || new URLSearchParams(location.search).has('ext');

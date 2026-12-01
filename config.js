@@ -14,4 +14,8 @@ window.CHAT_RAID_PANEL = {
   channel: "",
   // The name shown over the top list. It is only a label: nothing resets with it.
   season: "Season 1",
+  // The colours visitors start with: "tavern", "midnight", "forest", "crimson", "arcane" or "slate".
+  theme: "tavern",
+  // The row of theme swatches under the header. false hides it, and everyone sees the theme set above.
+  themePicker: true,
 };
