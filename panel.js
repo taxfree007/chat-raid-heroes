@@ -143,16 +143,28 @@ function heroesOf(login) {   // [{ n, d, on }] in number order; on marks the her
 }
 function note(text) { $('note').textContent = text || ''; $('note').classList.toggle('hidden', !text); }
 
-// fresh: ask GitHub's API, which answers with the newest data at once but only a few dozen times an hour; the usual
-// address is a copy that can be a few minutes old.
+// fresh: ask GitHub's API first, which answers with the newest data at once but only about 60 times an hour for each
+// visitor; when it says no, the usual address is used, a copy that can be up to five minutes old. A copy older than
+// the data already on the page is ignored, so the page never steps back in time.
+let dataAt = 0;   // when the game saved the data the page shows
 async function load(fresh) {
   const url = dataUrl(), api = fresh === true && !CFG.dataUrl && repoName();
   try {
     if (url && !forceLocal) {
-      const r = api ? await fetch(`https://api.github.com/repos/${api}/contents/${CFG.file}?ref=${encodeURIComponent(CFG.branch)}`, { cache: 'no-store', headers: { Accept: 'application/vnd.github.raw+json' } })
-        : await fetch(url, { cache: 'no-cache' });
-      if (!r.ok) { if (api) return; throw new Error('HTTP ' + r.status); }
-      const j = await r.json();
+      let j = null;
+      if (api) {
+        try {
+          const r = await fetch(`https://api.github.com/repos/${api}/contents/${CFG.file}?ref=${encodeURIComponent(CFG.branch)}`, { cache: 'no-store', headers: { Accept: 'application/vnd.github.raw+json' } });
+          if (r.ok) j = await r.json();
+        } catch (e) { /* the API is out of answers or unreachable: the usual copy below */ }
+      }
+      if (!j) {
+        const r = await fetch(url, { cache: 'no-cache' });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        j = await r.json();
+      }
+      if (+j.updated && +j.updated < dataAt) return;   // an older copy than the one on the page
+      dataAt = +j.updated || dataAt;
       setChars(j.chars);
       if (!CFG.channel && j.channel && String(j.channel).toLowerCase() !== channel) { channel = String(j.channel).toLowerCase().replace(/^#/, ''); roomId = ''; }
       if (j.maxHeroes >= 1) maxHeroes = Math.min(9, Math.floor(j.maxHeroes));
@@ -1085,8 +1097,8 @@ if (canLogin) $('mine').addEventListener('click', () => { if (me) goMine(); });
 if (inTwitch) document.body.classList.add('ext');
 if (realTwitch && window.Twitch && window.Twitch.ext) hookTwitch(window.Twitch.ext);
 window.chatRaidPanel = { B, openBuilder, drawBuilder, hookTwitch, showHero, heroesOf };
-load();
-setInterval(load, 120000);
+load(true);   // the newest data at once when the page opens
+setInterval(() => load(!document.hidden), 120000);   // every two minutes; the newest only while the page is in view (about 30 asks an hour)
 signIn().then(() => { drawPlay(); if (auth && loaded && screen !== 'builder') { current = ''; render(); } });
 setInterval(() => { if (auth && !auth.mock) checkToken(auth.token); }, 3600000);
 })();
