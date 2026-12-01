@@ -33,6 +33,10 @@ const SAMPLE = {
     head: { name: 'Emberforged Dreadhorn Helm', slot: 'head', type: 'plate', rarity: 'epic', power: 29, icon: '🪖', style: 1, tint: 0 },
     chest: { name: 'Battle Tabard of the Empty Throne', slot: 'chest', type: 'plate', rarity: 'rare', power: 21, icon: '🥋', style: 1, tint: 0 },
     trinket: { name: 'Widowfang Star Charm', slot: 'trinket', type: 'trinket', rarity: 'epic', power: 27, icon: '💍', style: 0, tint: 3, stats: { sta: 34, str: 28, crit: 5 } } },
+    bag: [
+      { id: 'k3f9', name: 'Molten Greatsword', slot: 'weapon', type: 'sword', rarity: 'epic', power: 27, icon: '⚔️', style: 0, tint: 2, stats: { sta: 20, str: 31 } },
+      { id: 'w7pa', name: 'Ashen Cleaver', slot: 'weapon', type: 'axe', rarity: 'rare', power: 15, icon: '🪓', style: 0, tint: 1, stats: { sta: 12, str: 17 } },
+      { id: 'm2xr', name: 'Scorched Warhelm', slot: 'head', type: 'plate', rarity: 'rare', power: 14, icon: '🪖', style: 0, tint: 4 }],
     alts: [null,
       { race: 'troll', cls: 'shaman', level: 6, xp: 40, kills: 9, look: { hair: 5, hairColor: 9, acc: 2 }, gear: {
         weapon: { name: 'Stormcaller Totem Staff', slot: 'weapon', type: 'staff', rarity: 'rare', power: 16, icon: '🪄', style: 1, tint: 2 } } },
@@ -171,8 +175,9 @@ function hookTwitch(ext) {
 const titleOf = d => `Level ${d.level} ${A.RACES[d.race].name} ${A.CLASSES[d.cls].name}`;
 
 // ───────────────────────── character sheet ─────────────────────────
-function slotBox(d, slot) {
-  const it = d.gear[slot], box = el('div', 'slot' + (it ? '' : ' empty'));
+function slotBox(d, slot, open) {
+  const it = d.gear[slot], box = el('button', 'slot' + (it ? '' : ' empty')), spare = A.itemsFor(d, slot).filter(x => !Object.values(d.gear).includes(x)).length;
+  box.type = 'button'; box.setAttribute('aria-haspopup', 'dialog'); box.addEventListener('click', open);
   const rar = it && A.RARITY[it.rarity], starter = A.starterName(d, slot);
   box.appendChild(el('div', 'ic', it ? (it.icon || A.ICONS[slot]) : A.ICONS[slot]));
   box.appendChild(el('div', 'lb', slot === 'shoulders' ? 'Shoulder' : A.SLOT_NAMES[slot]));
@@ -181,6 +186,8 @@ function slotBox(d, slot) {
     if (rar) { box.style.borderColor = rar.color; box.style.boxShadow = `inset 0 0 14px ${rar.color}55`; }
     box.title = `${it.name} — ${rar ? rar.name + ' ' : ''}${A.typeLabel(it)}, item level ${A.itemLevel(it)}, ${A.statLine(it, d.cls).replace(/ · /g, ', ')}`;
   } else box.title = A.SLOT_NAMES[slot] + ': ' + (starter ? starter + ' (starter)' : 'empty');
+  if (spare) { box.appendChild(el('div', 'more', '+' + spare)); box.title += ` · ${spare} more in the bag`; }
+  box.setAttribute('aria-label', box.title + '. Show the items for this slot');
   return box;
 }
 function showHero(login, slot, focus) {
@@ -225,8 +232,10 @@ function showHero(login, slot, focus) {
   $('hname').textContent = d.name; $('hname').style.color = K.color;
   $('hsub').textContent = (list.length > 1 ? `Hero ${h.n + 1} · ` : '') + titleOf(d);
   $('colL').textContent = ''; $('colR').textContent = '';
-  for (const s of ['head', 'shoulders', 'back', 'chest', 'gloves']) $('colL').appendChild(slotBox(d, s));
-  for (const s of ['weapon', 'belt', 'legs', 'ring1', 'ring2', 'trinket']) $('colR').appendChild(slotBox(d, s));
+  for (const s of ['head', 'shoulders', 'back', 'chest', 'gloves']) $('colL').appendChild(slotBox(d, s, () => openItemMenu(login, h.n, s)));
+  for (const s of ['weapon', 'belt', 'legs', 'ring1', 'ring2', 'trinket']) $('colR').appendChild(slotBox(d, s, () => openItemMenu(login, h.n, s)));
+  const spare = (d.bag || []).length;
+  $('gearhint').textContent = spare ? `Tap a gear slot to see what else this hero has: ${spare} more ${spare === 1 ? 'item' : 'items'} in the bag.` : 'Every item this hero wins is kept. Tap a gear slot to see what it has for it.';
 
   const max = d.level >= A.MAX_LEVEL, need = A.xpNeed(d.level);
   $('xpbar').style.width = max ? '100%' : Math.min(100, 100 * (d.xp || 0) / need) + '%';
@@ -267,6 +276,64 @@ function showHero(login, slot, focus) {
   show('hero');
   paintAll(performance.now());
 }
+// The item menu: every item the hero has for the slot that was tapped. The best is worn unless the viewer chose
+// another; tapping one shows it, and gives the chat command that puts it on, because only chat proves who is asking.
+let itOpen = null;   // { login, n, slot, item }
+function itemTile(it, cls) {
+  const rar = A.RARITY[it.rarity], b = el('button', 'slot ' + cls); b.type = 'button';
+  b.appendChild(el('div', 'ic', it.icon || A.ICONS[it.slot]));
+  b.appendChild(el('div', 'pw', String(A.itemLevel(it))));
+  if (rar) { b.style.borderColor = rar.color; b.style.boxShadow = `inset 0 0 14px ${rar.color}55`; }
+  return b;
+}
+function openItemMenu(login, n, slot) {
+  const h = heroesOf(login).find(x => x.n === n); if (!h) return;
+  itOpen = { login, n, slot, item: h.d.gear[slot] || A.itemsFor(h.d, slot)[0] || null };
+  drawItemMenu(true);
+  const dlg = $('itmenu');
+  if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+  dlg.scrollTop = 0;
+  const on = dlg.querySelector('.slot.on') || $('itmclose'); on.focus();
+}
+function drawItemMenu() {
+  const { login, n, slot } = itOpen, list = heroesOf(login), h = list.find(x => x.n === n); if (!h) return;
+  const d = h.d, kind = slot.replace(/\d$/, ''), ring = kind === 'ring', all = A.itemsFor(d, slot), worn = d.gear[slot];
+  const other = ring ? d.gear[slot === 'ring1' ? 'ring2' : 'ring1'] : null, own = !!auth && login === me;
+  $('itmtitle').textContent = A.SLOT_NAMES[slot] + (ring ? ' ' + slot.slice(-1) : '') + ' · ' + all.length + (all.length === 1 ? ' item' : ' items');
+  $('itmhelp').textContent = !all.length ? 'Nothing for this slot yet. Every item this hero wins is kept here, and the best one is put on.'
+    : all.length === 1 ? 'The only item this hero has for this slot. Every item it wins is kept here.'
+    : 'Every item this hero has won for this slot. Tap one to see it' + (own ? ' and to wear it.' : '.');
+  const grid = $('itmgrid'); grid.textContent = '';
+  for (const it of all) {
+    const b = itemTile(it, (it === itOpen.item ? 'on' : '') + (it === worn ? ' worn' : ''));
+    b.setAttribute('aria-pressed', it === itOpen.item ? 'true' : 'false');
+    b.setAttribute('aria-label', `${it.name}, item level ${A.itemLevel(it)}${it === worn ? ', worn' : it === other ? ', worn as the other ring' : ''}`);
+    if (it === worn) b.appendChild(el('div', 'lb', 'Worn')); else if (it === other) b.appendChild(el('div', 'lb', 'Ring ' + (slot === 'ring1' ? 2 : 1)));
+    else if ((d.level || 1) < A.itemReq(it)) b.appendChild(el('div', 'lb wait', 'Lv ' + A.itemReq(it)));
+    b.addEventListener('click', () => { itOpen.item = it; drawItemMenu(); const again = $('itmgrid').querySelector('.slot.on'); if (again) again.focus(); });
+    grid.appendChild(b);
+  }
+  const it = itOpen.item;
+  $('itmone').classList.toggle('hidden', !it);
+  $('itmpick').classList.add('hidden');
+  if (!it) return;
+  const lv = A.itemLevel(it), req = A.itemReq(it), low = (d.level || 1) < req && it !== worn && it !== other;
+  A.fillTip($('itmtip'), A.itemLines(it, d.cls, d.level || 1));
+  const diff = worn && it !== worn ? lv - A.itemLevel(worn) : 0;
+  $('itmdiff').textContent = it === worn ? 'This is what the hero wears here.' : it === other ? 'Worn as the other ring. Putting it here swaps the two rings.'
+    : !worn ? 'This slot is empty.' : diff ? `Item level ${diff > 0 ? '+' + diff : '−' + -diff} against the worn ${worn.name}.` : `The same item level as the worn ${worn.name}.`;
+  $('itmdiff').className = 'df' + (diff > 0 ? ' up' : diff < 0 ? ' down' : '');
+  if (low) { $('itmdiff').className = 'df down'; $('itmdiff').textContent = `This hero is level ${d.level || 1}. The item waits in the bag until level ${req}, and is then put on if it is the best.`; }
+  if (it === worn || low) return;
+  $('itmpick').classList.remove('hidden');
+  $('itmlabel').textContent = own ? 'To wear it, send this to stream chat' : `To wear it, paste this in stream chat as ${d.name}`;
+  const ready = !!it.id;
+  $('itmcmd').value = ready ? '!wear ' + it.id + (ring ? ' ' + slot.slice(-1) : '') : '';
+  $('itmcmd').placeholder = ready ? '' : 'Ready after the game\'s next save';
+  $('itmcopy').textContent = 'Copy'; $('itmcopy').disabled = !ready;
+  $('itmsend').textContent = 'Send'; $('itmsend').disabled = !ready; $('itmsend').classList.toggle('hidden', !own);
+  $('itmwhen').textContent = 'Gear cannot be changed in the middle of a fight or a loot roll. This page shows the change a few seconds later.';
+}
 // A skill's picture on a canvas of its own, px wide on the page.
 function skillIcon(id, px) {
   const c = document.createElement('canvas'), k = Math.max(2, Math.ceil(window.devicePixelRatio || 1));
@@ -287,14 +354,14 @@ function drawSkills(login, h, count) {
   skPick.forEach((id, i) => {
     const S = all.find(x => x.id === id), b = el('button', 'skslot'); b.type = 'button';
     b.setAttribute('aria-haspopup', 'dialog'); b.setAttribute('aria-label', `Skill slot ${i + 1}: ${S.name}. Change it`); b.title = S.text;
-    const ic = el('span', 'ic'); ic.appendChild(skillIcon(S.id, 64)); ic.appendChild(el('span', 'key', '!' + (i + 1))); b.appendChild(ic);
+    const ic = el('span', 'ic'); ic.appendChild(skillIcon(S.id, 64)); b.appendChild(ic);
     const nm = el('b', '', S.name); nm.style.color = K.color; b.appendChild(nm);
     b.appendChild(el('small', '', `Ready every ${S.cd} s`));
     b.addEventListener('click', () => openSkillMenu(i));
     box.appendChild(b);
   });
   const same = skPick[0] === act[0] && skPick[1] === act[1], nums = skPick.map(id => all.find(S => S.id === id).n);
-  $('skhint').textContent = same ? 'Tap a slot to read the skills and change it. In a fight type !1 or !2 when that skill\'s bar is full.'
+  $('skhint').textContent = same ? 'The hero uses both on its own, as soon as each is ready. Tap a slot to read the skills and change it.'
     : `Paste this in stream chat as ${d.name} to use these two. It cannot be changed in the middle of a fight.`;
   $('skpick').classList.toggle('hidden', same);
   if (!same) { $('skcmd').value = '!skills ' + nums.join(' ') + (h.on || count < 2 ? '' : ' hero' + (h.n + 1)); $('skcopy').textContent = 'Copy'; $('sksend').textContent = 'Send'; }
@@ -303,7 +370,7 @@ function drawSkills(login, h, count) {
 function openSkillMenu(slot) {
   const { login, h, count } = skOpen, d = h.d, all = A.skillList(d), K = A.CLASSES[d.cls], dlg = $('skmenu'), other = 1 - slot;
   $('skmtitle').textContent = `Skill slot ${slot + 1}`;
-  $('skmhelp').textContent = `Tap a skill to put it in this slot. In a fight it is used with !${slot + 1}.`;
+  $('skmhelp').textContent = 'Tap a skill to put it in this slot. The hero uses it on its own whenever it is ready.';
   const box = $('skmlist'); box.textContent = '';
   let first = null;
   for (const S of all) {
@@ -783,13 +850,13 @@ let freshT = [];
 function refreshSoon() { for (const t of freshT) clearTimeout(t); freshT = [9000, 70000].map(ms => setTimeout(() => load(true), ms)); }
 function sendBox(inputId, buttonId) { say($(inputId).value, () => { $(buttonId).textContent = 'Sent ✓'; refreshSoon(); }); }
 
-// The play bar at the bottom of the page: the two skills of the hero in play, then the other things a viewer does
-// in a fight. A key press does the same as its button.
+// The play bar at the bottom of the page: what a viewer does in a fight. Skills cast themselves, so there is no
+// button for them. A key press does the same as its button.
 const ACTS = {
-  s1: ['!1', '!s1', '!skill1'], s2: ['!2', '!s2', '!skill2'], dodge: ['!dodge', '!jump', '!d'], roll: ['!roll', '!need'],
+  dodge: ['!dodge', '!jump', '!d'], roll: ['!roll', '!need'],
   left: ['!left', '!move left'], right: ['!right', '!move right'], me: ['!me', '!stats', '!gear'], duel: ['!duel', '!accept'], brawl: ['!brawl', '!teamfight'], leave: ['!leave'], join: ['!join', '!play'],
 };
-const KEYS = { 1: 's1', 2: 's2', d: 'dodge', r: 'roll', arrowleft: 'left', arrowright: 'right', j: 'join' };
+const KEYS = { d: 'dodge', r: 'roll', arrowleft: 'left', arrowright: 'right', j: 'join' };
 // minutes until the next brawl can start, as far as the page knows (0 = ready)
 const brawlRest = () => (brawl && brawl.at > 0 && brawl.minutes > 0 ? Math.max(0, Math.ceil((brawl.at + brawl.minutes * 60000 - Date.now()) / 60000)) : 0);
 function drawPlay() {
@@ -801,8 +868,8 @@ function drawPlay() {
   const live = on && loaded;
   $('play').classList.toggle('hidden', !live); document.body.classList.toggle('playing', live);
   if (!live) { $('play').dataset.k = ''; return; }
-  const d = chars[me], act = d ? A.activeSkills(d) : [], rest = brawlRest(), key = d ? [d.cls, rest].concat(act.map(S => S.id)).join() : 'none';
-  if ($('play').dataset.k === key) return;   // only rebuilt when the hero in play or its skills change
+  const d = chars[me], rest = brawlRest(), key = d ? [d.cls, rest].join() : 'none';
+  if ($('play').dataset.k === key) return;   // only rebuilt when the hero in play changes
   $('play').dataset.k = key;
   const box = $('playbtns'); box.textContent = '';
   const btn = (cls, text, title, forms, done) => { const b = el('button', cls, text); b.type = 'button'; if (title) b.title = title; b.addEventListener('click', () => say(forms, done)); return b; };
@@ -814,17 +881,11 @@ function drawPlay() {
     box.appendChild(row);
     return;
   }
-  playMsg('Keys: 1 2 skills · D dodge · R roll · ← → move · J join');
+  playMsg('Keys: D dodge · R roll · ← → move · J join. Skills cast themselves.');
   const row = el('div', 'playrow');
-  act.forEach((S, i) => {
-    const b = btn('pskill', '', `${S.name} (!${i + 1}): ${S.text}`, ACTS['s' + (i + 1)]);
-    b.setAttribute('aria-label', `Use skill ${i + 1}: ${S.name}`);
-    b.appendChild(skillIcon(S.id, 52)); b.appendChild(el('span', 'key', String(i + 1)));
-    row.appendChild(b);
-  });
   const grid = el('div', 'pgrid');
   grid.appendChild(btn('send', 'Join', 'Sends !join: your hero walks onto the screen and takes part in the next fight', ACTS.join));
-  grid.appendChild(btn('', 'Dodge', 'Sends !dodge: get out of trouble when !dodge shows over your hero', ACTS.dodge));
+  grid.appendChild(btn('', 'Dodge', 'Sends !dodge: get out of trouble when !dodge shows over your hero, tear a web, help interrupt the boss', ACTS.dodge));
   grid.appendChild(btn('', 'Roll', 'Sends !roll: roll for the item on screen', ACTS.roll));
   grid.appendChild(btn('', 'Leave', 'Sends !leave: your hero walks off screen. Join brings it back', ACTS.leave));
   grid.appendChild(btn('', '◀ Left', 'Sends !left: one step away from the boss', ACTS.left));
@@ -842,7 +903,7 @@ function drawPlay() {
   box.appendChild(extra); document.body.classList.remove('playmore');
 }
 document.addEventListener('keydown', e => {
-  if (!auth || !chars[me] || e.repeat || e.ctrlKey || e.altKey || e.metaKey || $('skmenu').open) return;
+  if (!auth || !chars[me] || e.repeat || e.ctrlKey || e.altKey || e.metaKey || $('skmenu').open || $('itmenu').open) return;
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
   const act = KEYS[e.key.toLowerCase()];
   if (act) { e.preventDefault(); say(ACTS[act]); }
@@ -861,6 +922,11 @@ function paintHero(cv, d, ts) {
   A.drawHero(ctx, d, { t: ts / 1000 });
 }
 function paintAll(ts) {
+  if (itOpen && itOpen.item && $('itmenu').open) {
+    const c = $('itmart').getContext('2d'), h = heroesOf(itOpen.login).find(x => x.n === itOpen.n);
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 176, 224);
+    if (h) A.drawItem(c, itOpen.item, h.d.cls, 176, 224, ts / 1000);
+  }
   if (screen === 'hero') paintHero($('portrait'), shown, ts);
   else if (screen === 'builder') paintHero($('bportrait'), previewHero(), ts);
 }
@@ -891,8 +957,15 @@ $('bcopy').addEventListener('click', () => copyCommand('bcmd', 'bcopy'));
 $('pcopy').addEventListener('click', () => copyCommand('pcmd', 'pcopy'));
 $('skcopy').addEventListener('click', () => copyCommand('skcmd', 'skcopy'));
 $('skmclose').addEventListener('click', () => $('skmenu').close());
+$('itmclose').addEventListener('click', () => $('itmenu').close());
+$('itmenu').addEventListener('click', e => { if (e.target === $('itmenu')) $('itmenu').close(); });   // a tap outside the sheet
+$('itmcopy').addEventListener('click', () => copyCommand('itmcmd', 'itmcopy'));
+$('itmsend').addEventListener('click', () => { const v = $('itmcmd').value; if (v) say([v, v.replace('!wear', '!equip')], () => {
+  $('itmenu').close(); refreshSoon();
+  playMsg(auth && auth.mock ? 'Preview, not sent.' : 'Sent. The hero wears it here in a few seconds.');
+}); });
 $('skmenu').addEventListener('click', e => { if (e.target === $('skmenu')) $('skmenu').close(); });   // a tap outside the sheet
-for (const id of ['bcmd', 'pcmd', 'skcmd']) $(id).addEventListener('focus', e => e.target.select());
+for (const id of ['bcmd', 'pcmd', 'skcmd', 'itmcmd']) $(id).addEventListener('focus', e => e.target.select());
 // The designer's Send goes back to the hero sheet once Twitch has taken the command. The sheet shows the change when
 // the game has uploaded it; a new hero is opened as soon as it arrives.
 $('bsend').addEventListener('click', () => say($('bcmd').value, () => {

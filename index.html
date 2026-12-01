@@ -19,7 +19,7 @@
 
   <div id="twbar" class="twbar hidden">
     <button id="twlogin" type="button" class="wide">Log in with Twitch to play from this page</button>
-    <p id="twwhy" class="dim">After that, the buttons here send your chat commands for you: skills, dodge, loot rolls, hero and skill changes. The page writes only in this channel's chat, and only when you press a button.</p>
+    <p id="twwhy" class="dim">After that, the buttons here send your chat commands for you: dodge, loot rolls, and hero, gear and skill changes. The page writes only in this channel's chat, and only when you press a button.</p>
     <div id="twme" class="twme hidden"><span id="twname"></span><button id="twout" type="button" class="linkbtn">Log out</button></div>
   </div>
   <button id="mine" type="button" class="wide hidden">Show my hero</button>
@@ -72,6 +72,7 @@
       <canvas id="portrait" width="300" height="380" aria-hidden="true"></canvas>
       <div class="col" id="colR"></div>
     </div>
+    <p id="gearhint" class="dim gearhint"></p>
     <div class="xp"><i id="xpbar"></i><span id="xptext"></span></div>
     <div class="stats" id="stats"></div>
     <h3 class="grp">Skills</h3>
@@ -116,6 +117,33 @@
     </div>
     <p id="skmhelp" class="dim"></p>
     <div id="skmlist" class="skills"></div>
+  </div>
+</dialog>
+
+<dialog id="itmenu" class="sheet" aria-labelledby="itmtitle">
+  <div class="sheetin">
+    <div class="sheethead">
+      <h2 id="itmtitle"></h2>
+      <button id="itmclose" type="button">Close</button>
+    </div>
+    <p id="itmhelp" class="dim"></p>
+    <div id="itmgrid" class="itgrid"></div>
+    <div id="itmone" class="itone hidden">
+      <canvas id="itmart" width="176" height="224" aria-hidden="true"></canvas>
+      <div>
+        <div id="itmtip" class="tip"></div>
+        <div id="itmdiff" class="df"></div>
+      </div>
+    </div>
+    <div id="itmpick" class="pick hidden">
+      <label id="itmlabel" class="cmdlabel" for="itmcmd"></label>
+      <div class="cmd">
+        <input id="itmcmd" readonly spellcheck="false">
+        <button id="itmcopy" type="button">Copy</button>
+        <button id="itmsend" type="button" class="send hidden">Send</button>
+      </div>
+      <p id="itmwhen" class="dim"></p>
+    </div>
   </div>
 </dialog>
 

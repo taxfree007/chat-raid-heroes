@@ -61,9 +61,11 @@ const RARITY = {
   uncommon:  { name: 'Uncommon',  color: '#3fcf5a', power: [5, 9],   tier: 1 },
   rare:      { name: 'Rare',      color: '#3d9bff', power: [10, 16], tier: 2 },
   epic:      { name: 'Epic',      color: '#b55cff', power: [18, 26], tier: 3 },
-  legendary: { name: 'Legendary', color: '#ff9a2e', power: [32, 40], tier: 4 },
+  // req = the hero level needed to wear it. A hero below it can still win the item: it waits in the bag.
+  // Level 10 is about 12 Medium boss kills (1,800 XP), level 15 about 23 (3,675 XP).
+  legendary: { name: 'Legendary', color: '#ff9a2e', power: [32, 40], tier: 4, req: 10 },
   // Mythic items only drop from the Mythic boss. They are drawn like legendaries (tier 4) and always teach a skill.
-  mythic:    { name: 'Mythic',    color: '#ff3b5c', power: [46, 54], tier: 4, beam: 5 },
+  mythic:    { name: 'Mythic',    color: '#ff3b5c', power: [46, 54], tier: 4, beam: 5, req: 15 },
 };
 const RARITY_KEYS = Object.keys(RARITY);
 const cap = s => s[0].toUpperCase() + s.slice(1);
@@ -76,6 +78,13 @@ const gearPower = d => SLOTS.reduce((p, s) => p + (d.gear[s] ? d.gear[s].power :
 // A hero's item level is the levels of everything it wears added up.
 const itemLevel = it => (it ? it.ilvl || Math.max(1, Math.round((it.power || 0) / (SLOT_WEIGHT[it.slot] || 1))) : 0);
 const heroItemLevel = d => SLOTS.reduce((p, s) => p + itemLevel(d.gear && d.gear[s]), 0);
+// A hero keeps every item it wins: what it wears is in d.gear, the rest in d.bag. Two items are the same item when
+// their name, kind, rarity and element all match, and a hero holds only one of each.
+const itemKey = it => [it.slot, it.type, it.rarity, it.name, it.fx || ''].join('|');
+const allItems = d => SLOTS.map(s => d.gear && d.gear[s]).filter(Boolean).concat(Array.isArray(d.bag) ? d.bag.filter(Boolean) : []);
+const ownedCopy = (d, it) => { const k = itemKey(it); return allItems(d).find(x => itemKey(x) === k) || null; };
+// everything the hero has for a gear slot, best first; 'ring1' and 'ring2' share the rings
+const itemsFor = (d, slot) => { const kind = slot.replace(/\d$/, ''); return allItems(d).filter(x => x.slot === kind).sort((p, q) => itemLevel(q) - itemLevel(p)); };
 // Item stats. Every item has Stamina plus one main stat; a class only gains from its own main stat.
 // 1 Stamina = 10 health, 1 point of the main stat = 1 damage (and healing).
 // Some items also have Crit: each point is 1% more chance that a hit is a critical hit for CRIT_MULT times the damage.
@@ -93,6 +102,32 @@ function statLine(it, cls, short) {
   if (g.crit) out.push(`+${g.crit}% Crit`);
   if (g.haste) out.push(`+${g.haste}% Haste`);
   return out.join(short ? ' ' : ' · ');
+}
+const itemReq = it => (it && RARITY[it.rarity] && RARITY[it.rarity].req) || 0;
+// An item described line by line, as the loot card and the hero page's item menu show it: { k: kind of line, text,
+// color, right, rcolor }. level (optional) is the hero looking at it; a level requirement it does not meet is marked.
+function itemLines(it, cls, level) {
+  const R = RARITY[it.rarity], g = itemStats(it, cls), out = [];
+  out.push({ k: 'name', text: it.name, color: R ? R.color : '' });
+  out.push({ k: 'ilvl', text: 'Item Level ' + itemLevel(it), right: R ? R.name : '', rcolor: R ? R.color : '' });
+  out.push({ k: 'kind', text: SLOT_NAMES[it.slot] || cap(it.slot), right: it.slot === 'back' ? 'Cloak' : it.slot === 'ring' || it.slot === 'trinket' ? '' : cap(it.type) });
+  for (const s of Object.keys(STATS)) if (g[s]) out.push({ k: 'stat', text: `+${g[s]} ${STATS[s]}` });
+  if (g.crit) out.push({ k: 'equip', text: `Equip: Increases your chance to crit by ${g.crit}%.` });
+  if (g.haste) out.push({ k: 'equip', text: `Equip: Skills recharge ${g.haste}% faster (Haste).` });
+  if (it.skill) out.push({ k: 'equip', text: `Teaches whoever wins it a ${R ? R.name + ' ' : ''}skill.` });
+  if (it.fx && FX[it.fx]) out.push({ k: 'fx', text: 'Element: ' + cap(it.fx), color: FX[it.fx] });
+  const req = itemReq(it);
+  if (req) out.push({ k: 'req' + (level && level < req ? ' no' : ''), text: 'Requires Level ' + req });
+  return out;
+}
+function fillTip(box, lines) {   // writes those lines into an element
+  box.textContent = '';
+  for (const L of lines) {
+    const row = document.createElement('div'), a = document.createElement('span');
+    row.className = 'tl ' + L.k; a.textContent = L.text; if (L.color) a.style.color = L.color; row.appendChild(a);
+    if (L.right) { const b = document.createElement('span'); b.textContent = L.right; if (L.rcolor) b.style.color = L.rcolor; row.appendChild(b); }
+    box.appendChild(row);
+  }
 }
 function statsOf(d) {
   const K = CLASSES[d.cls], L = 1 + 0.06 * (d.level - 1);
@@ -1593,7 +1628,7 @@ const drawSkillIcon = (() => {
 })();
 
 window.ChatRaidArt = { ITEM_SLOTS, slotsFor, SLOT_WEIGHT, HASTE_CAP, RINGS, CLOAKS, SKILLS, SKILL_UNLOCKS, skillStat, skillList, activeSkills, drawSkillIcon,
-  RACES, RACE_KEYS, CLASSES, CLASS_KEYS, SLOTS, SLOT_NAMES, ICONS, RARITY, RARITY_KEYS, MAX_LEVEL, xpNeed, typeLabel, gearPower, itemLevel, heroItemLevel, STATS, rollStats, itemStats, mainStat, statLine, statsOf, heroHeight, shade,
+  RACES, RACE_KEYS, CLASSES, CLASS_KEYS, SLOTS, SLOT_NAMES, ICONS, RARITY, RARITY_KEYS, MAX_LEVEL, xpNeed, typeLabel, gearPower, itemLevel, heroItemLevel, itemKey, allItems, ownedCopy, itemsFor, itemReq, itemLines, fillTip, STATS, rollStats, itemStats, mainStat, statLine, statsOf, heroHeight, shade,
   starterName, BODIES, HAIR_STYLES, HAIR_COLORS, BEARDS, EYES, MARKS, DYES, BUILDS, HEIGHTS, FACES, FEATURE, FEATURE_SIZES, ACCESSORIES, ACCENTS, PETS, HEAD_SIZES, JAWS, EYE_SHAPES, BROWS, NOSES, RAGS, RAG_STYLES, FEET,
   LOOK_FIELDS, defaultLook, lookOf, relook, encodeLook, decodeLook, drawHero, drawItem, FX, TINTS, BASE_CRIT, CRIT_CAP, CRIT_MULT, WEAPON_NAMES, ARMOR_NAMES, TRINKETS };
 })();
