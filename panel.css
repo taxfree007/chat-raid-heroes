@@ -194,11 +194,13 @@ body.playing.playmore { padding-bottom: 140px; }
 .pskill canvas { display: block; }
 .pskill .key { position: absolute; left: 0; top: 0; padding: 0 5px; border-radius: 0 0 6px 0; background: rgba(0,0,0,.78);
   font: 700 12px Consolas, monospace; color: #f0cf7a; line-height: 16px; }
-.pgrid { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
-.pgrid button { padding: 3px 2px; font-size: 13px; font-weight: 700; }
+.pgrid { flex: 1; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; }
+.pgrid button { padding: 3px 2px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+#joinbtn { margin-top: 8px; }
 .pmore { flex: none; width: 32px; padding: 0; font-size: 18px; line-height: 1; }
-.pextra { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 5px; }
-.pextra.two { grid-template-columns: 1fr 1fr; margin-top: 0; }
+.pextra { display: flex; gap: 4px; margin-top: 5px; }
+.pextra button { flex: 1; }
+.pextra.two { margin-top: 0; }
 .pextra button { padding: 4px 2px; font-size: 12.5px; }
 
 /* roster */

@@ -252,6 +252,7 @@ function showHero(login, slot, focus) {
   const own = !!auth && login === me, foe = !!auth && !!chars[me] && login !== me;   // logged in: your own commands can be sent from here
   $('psend').classList.toggle('hidden', !own); $('sksend').classList.toggle('hidden', !own);
   $('psend').textContent = 'Send';
+  $('joinbtn').classList.toggle('hidden', !(own && h.on));   // the hero in play can walk onto the stream from here
   $('duel').classList.toggle('hidden', !foe);
   if (foe) $('duel').textContent = `Challenge ${d.name} to a duel`;
   show('hero');
@@ -682,9 +683,9 @@ function sendBox(inputId, buttonId) { say($(inputId).value, () => { $(buttonId).
 // in a fight. A key press does the same as its button.
 const ACTS = {
   s1: ['!1', '!s1', '!skill1'], s2: ['!2', '!s2', '!skill2'], dodge: ['!dodge', '!jump', '!d'], roll: ['!roll', '!need'],
-  left: ['!left', '!move left'], right: ['!right', '!move right'], me: ['!me', '!stats', '!gear'], duel: ['!duel', '!accept'], leave: ['!leave'], join: ['!join'],
+  left: ['!left', '!move left'], right: ['!right', '!move right'], me: ['!me', '!stats', '!gear'], duel: ['!duel', '!accept'], leave: ['!leave'], join: ['!join', '!play'],
 };
-const KEYS = { 1: 's1', 2: 's2', d: 'dodge', r: 'roll', arrowleft: 'left', arrowright: 'right' };
+const KEYS = { 1: 's1', 2: 's2', d: 'dodge', r: 'roll', arrowleft: 'left', arrowright: 'right', j: 'join' };
 function drawPlay() {
   if (!canLogin) return;
   const on = !!auth;
@@ -707,7 +708,7 @@ function drawPlay() {
     box.appendChild(row);
     return;
   }
-  playMsg('Keys: 1 and 2 use your skills, D dodges, R rolls, ← → move.');
+  playMsg('Keys: 1 2 skills · D dodge · R roll · ← → move · J join');
   const row = el('div', 'playrow');
   act.forEach((S, i) => {
     const b = btn('pskill', '', `${S.name} (!${i + 1}): ${S.text}`, ACTS['s' + (i + 1)]);
@@ -716,8 +717,10 @@ function drawPlay() {
     row.appendChild(b);
   });
   const grid = el('div', 'pgrid');
+  grid.appendChild(btn('send', 'Join', 'Sends !join: your hero walks onto the screen and takes part in the next fight', ACTS.join));
   grid.appendChild(btn('', 'Dodge', 'Sends !dodge: get out of trouble when !dodge shows over your hero', ACTS.dodge));
   grid.appendChild(btn('', 'Roll', 'Sends !roll: roll for the item on screen', ACTS.roll));
+  grid.appendChild(btn('', 'Leave', 'Sends !leave: your hero walks off screen. Join brings it back', ACTS.leave));
   grid.appendChild(btn('', '◀ Left', 'Sends !left: one step away from the boss', ACTS.left));
   grid.appendChild(btn('', 'Right ▶', 'Sends !right: one step towards the boss', ACTS.right));
   row.appendChild(grid);
@@ -727,7 +730,6 @@ function drawPlay() {
   row.appendChild(more); box.appendChild(row);
   extra.appendChild(btn('', 'Spot my hero', 'Sends !me: a spotlight on your hero on stream, with your level, gear and skills', ACTS.me));
   extra.appendChild(btn('', 'Accept duel', 'Sends !duel: accept a challenge', ACTS.duel));
-  extra.appendChild(btn('', 'Leave', 'Sends !leave: your hero walks off screen', ACTS.leave));
   box.appendChild(extra); document.body.classList.remove('playmore');
 }
 document.addEventListener('keydown', e => {
@@ -785,6 +787,7 @@ for (const id of ['bcmd', 'pcmd', 'skcmd']) $(id).addEventListener('focus', e =>
 $('bsend').addEventListener('click', () => sendBox('bcmd', 'bsend'));
 $('psend').addEventListener('click', () => sendBox('pcmd', 'psend'));
 $('sksend').addEventListener('click', () => sendBox('skcmd', 'sksend'));
+$('joinbtn').addEventListener('click', () => say(ACTS.join));
 $('duel').addEventListener('click', () => say(['!duel ' + current, '!challenge ' + current]));
 $('twlogin').addEventListener('click', logIn);
 $('twout').addEventListener('click', logOut);
