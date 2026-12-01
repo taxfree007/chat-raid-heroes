@@ -77,6 +77,8 @@ let chars = {}, current = '', curSlot = -1, shown = null, screen = 'roster', max
 let session = null;
 // the brawl, as the game last reported it: { at: when the last one ended, minutes: rest between two, players: heroes needed }
 let brawl = null;
+// the strength trial, as the game last reported it: { at: when it was last called, minutes: rest between two, records: [the best tries] }
+let trial = null;
 // the two skills ticked on the open hero's sheet (ids), and which hero they belong to
 let skPick = [], skKey = '';
 // Inside Twitch: the viewer's own login and display name once they have shared their identity with the panel.
@@ -156,6 +158,7 @@ async function load(fresh) {
       if (j.maxHeroes >= 1) maxHeroes = Math.min(9, Math.floor(j.maxHeroes));
       session = j.session || null;
       brawl = j.brawl && typeof j.brawl === 'object' ? j.brawl : null;
+      trial = j.trial && typeof j.trial === 'object' ? j.trial : null;
       note('');
     } else if (realTwitch) {   // a panel with no repo set has nothing to show; samples would look like real heroes
       setChars({});
@@ -167,6 +170,10 @@ async function load(fresh) {
       const has = local && local.chars && Object.keys(local.chars).length;
       setChars(has ? local.chars : SAMPLE);
       brawl = has && local.brawlAt ? { at: local.brawlAt, minutes: 30, players: 10 } : null;
+      trial = has ? { at: local.trialAt || 0, minutes: 120, records: local.trials || [] } : { at: 0, minutes: 120, records: [
+        { might: 12, secs: 176.4, dmg: 418000, heroes: 14, mvp: 'Thunk', winner: 'Mirela', at: Date.now() - 86400e3 },
+        { might: 9, secs: 131, dmg: 205000, heroes: 9, mvp: 'Mirela', winner: 'Pip', at: Date.now() - 3 * 86400e3 },
+        { might: 5, secs: 68.2, dmg: 41000, heroes: 4, mvp: 'Bryn', winner: 'Bryn', at: Date.now() - 6 * 86400e3 }] };
       session = has ? local.session || null : { started: Date.now() - 2400000, last: Date.now() - 60000, who: { thunk: 1, mirela: 1, pip: 1 } };
       note(has ? 'Preview: showing heroes saved in this browser.' : 'Preview: sample heroes. Real heroes appear once the online backup is set up.');
     }
@@ -174,7 +181,7 @@ async function load(fresh) {
     if (!Object.keys(chars).length) note('Hero data could not be loaded right now. It appears a few minutes after the first boss fight.');
   }
   loaded = true;
-  drawStats();
+  drawStats(); drawTrials();
   if (screen !== 'builder') render();
 }
 
@@ -584,6 +591,38 @@ function drawTops(focus) {
     box.appendChild(el('p', 'dim', at < 0 ? `${known ? 'You are' : name + ' is'} not on this list yet: ${topBy === 'ilvl' ? 'no items won' : topBy === 'duels' ? 'no duels won' : 'no boss kills'} so far.`
       : `${known ? 'Your rank' : name + '\'s rank'}: ${at + 1} of ${all.length}.`));
   }
+  $('tops').classList.remove('hidden');
+}
+// ───────────────────────── strength trial records ─────────────────────────
+// The best tries against the Colossus, as the game keeps them: the longest a raid held (its Might), then damage.
+const TRIAL_FIRE = ['#ff7a1a', '#ff3b2e', '#c05cff'];   // the colour his cracks glow at that Might (as in game.js)
+const mightColor = m => TRIAL_FIRE[m >= 14 ? 2 : m >= 8 ? 1 : 0];
+const clockOf = secs => `${Math.floor(secs / 60)}:${String(Math.floor(secs % 60)).padStart(2, '0')}`;
+const shortNum = n => (n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'K' : String(Math.round(n)));
+function drawTrials() {
+  const box = $('trialrec'); box.textContent = '';
+  const recs = trial && Array.isArray(trial.records) ? trial.records.filter(r => r && r.might >= 1 && r.secs >= 0).slice(0, 10) : [];
+  if (!trial) { box.classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+  box.appendChild(el('h2', '', 'Strength trial records'));
+  const left = trial.at > 0 && trial.minutes > 0 ? Math.ceil((trial.at + trial.minutes * 60000 - Date.now()) / 60000) : 0;
+  const wait = left >= 60 ? `${Math.floor(left / 60)} h${left % 60 ? ' ' + (left % 60) + ' min' : ''}` : `${left} min`;
+  box.appendChild(el('p', 'dim', (left > 0 ? `The Colossus sleeps: the next trial can be called in about ${wait}. ` : 'The Colossus is awake: the trial can be called with channel points now. ')
+    + 'The longer the raid holds, the better the item one random hero wins.'));
+  if (!recs.length) { box.appendChild(el('div', 'emptymsg', 'No tries yet.')); return; }
+  const known = me && chars[me] ? me : remembered();
+  recs.forEach((r, i) => {
+    const win = String(r.winner || ''), wk = win.toLowerCase(), row = el(chars[wk] ? 'button' : 'div', 'row' + (known && wk === known ? ' me' : ''));
+    row.appendChild(el('span', 'rk', String(i + 1)));
+    const nm = el('span', 'rn', `Might ${r.might}`); nm.style.color = mightColor(r.might);
+    const date = r.at ? new Date(r.at).toLocaleDateString([], { day: 'numeric', month: 'short' }) : '';
+    nm.appendChild(el('span', 'rs', [`${r.heroes || 0} ${r.heroes === 1 ? 'hero' : 'heroes'}`, `${shortNum(r.dmg || 0)} damage`, date].filter(Boolean).join(' · ')));
+    if (win) nm.appendChild(el('span', 'rs', `Prize: ${win}`));
+    row.appendChild(nm);
+    const tm = el('span', 'rp', clockOf(r.secs)); tm.appendChild(el('small', '', 'held')); row.appendChild(tm);
+    if (chars[wk]) { row.type = 'button'; row.title = `Show ${win}'s hero`; row.addEventListener('click', () => { $('who').value = chars[wk].name; showHero(wk); }); }
+    box.appendChild(row);
+  });
   $('tops').classList.remove('hidden');
 }
 

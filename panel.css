@@ -280,6 +280,8 @@ body.playing.playmore { padding-bottom: 140px; }
 #top .row.me { background: rgba(var(--gold-rgb),.14); box-shadow: inset 3px 0 0 var(--gold); }
 #top .gap { text-align: center; color: var(--text3); line-height: 1; padding: 2px 0; border-top: 1px solid rgba(var(--edge-rgb),.2); }
 #top .dim { margin: 6px 0 0; }
+#trialrec .row.me { background: rgba(var(--gold-rgb),.14); box-shadow: inset 3px 0 0 var(--gold); }
+#trialrec div.row:hover { background: none; }
 @media (min-width: 1080px) {
   body:not(.ext) .page { display: grid; grid-template-columns: 1fr 440px 1fr; align-items: start; }
   body:not(.ext) .wrap { grid-column: 2; grid-row: 1; width: 440px; margin: 0; }
