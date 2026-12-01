@@ -71,6 +71,11 @@ const typeLabel = it => it.slot === 'weapon' ? cap(it.type) : it.slot === 'trink
 const MAX_LEVEL = 60;
 const xpNeed = lvl => 100 + 25 * (lvl - 1);
 const gearPower = d => SLOTS.reduce((p, s) => p + (d.gear[s] ? d.gear[s].power : 0), 0);
+// An item's level is its strength before the slot's share is taken: a ring carries half of what a chest piece does,
+// but both can be level 50. Items made before levels were stored get theirs worked back from their power.
+// A hero's item level is the levels of everything it wears added up.
+const itemLevel = it => (it ? it.ilvl || Math.max(1, Math.round((it.power || 0) / (SLOT_WEIGHT[it.slot] || 1))) : 0);
+const heroItemLevel = d => SLOTS.reduce((p, s) => p + itemLevel(d.gear && d.gear[s]), 0);
 // Item stats. Every item has Stamina plus one main stat; a class only gains from its own main stat.
 // 1 Stamina = 10 health, 1 point of the main stat = 1 damage (and healing).
 // Some items also have Crit: each point is 1% more chance that a hit is a critical hit for CRIT_MULT times the damage.
@@ -1588,7 +1593,7 @@ const drawSkillIcon = (() => {
 })();
 
 window.ChatRaidArt = { ITEM_SLOTS, slotsFor, SLOT_WEIGHT, HASTE_CAP, RINGS, CLOAKS, SKILLS, SKILL_UNLOCKS, skillStat, skillList, activeSkills, drawSkillIcon,
-  RACES, RACE_KEYS, CLASSES, CLASS_KEYS, SLOTS, SLOT_NAMES, ICONS, RARITY, RARITY_KEYS, MAX_LEVEL, xpNeed, typeLabel, gearPower, STATS, rollStats, itemStats, mainStat, statLine, statsOf, heroHeight, shade,
+  RACES, RACE_KEYS, CLASSES, CLASS_KEYS, SLOTS, SLOT_NAMES, ICONS, RARITY, RARITY_KEYS, MAX_LEVEL, xpNeed, typeLabel, gearPower, itemLevel, heroItemLevel, STATS, rollStats, itemStats, mainStat, statLine, statsOf, heroHeight, shade,
   starterName, BODIES, HAIR_STYLES, HAIR_COLORS, BEARDS, EYES, MARKS, DYES, BUILDS, HEIGHTS, FACES, FEATURE, FEATURE_SIZES, ACCESSORIES, ACCENTS, PETS, HEAD_SIZES, JAWS, EYE_SHAPES, BROWS, NOSES, RAGS, RAG_STYLES, FEET,
   LOOK_FIELDS, defaultLook, lookOf, relook, encodeLook, decodeLook, drawHero, drawItem, FX, TINTS, BASE_CRIT, CRIT_CAP, CRIT_MULT, WEAPON_NAMES, ARMOR_NAMES, TRINKETS };
 })();

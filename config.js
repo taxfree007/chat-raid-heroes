@@ -12,4 +12,6 @@ window.CHAT_RAID_PANEL = {
   // The channel whose chat the buttons write to. Empty: the channel the hero
   // data came from.
   channel: "",
+  // The name shown over the top list. It is only a label: nothing resets with it.
+  season: "Season 1",
 };

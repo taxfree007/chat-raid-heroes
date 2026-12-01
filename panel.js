@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 const A = window.ChatRaidArt;
-const CFG = Object.assign({ title: 'Chat Raid', repo: '', branch: 'chat-raid-data', file: 'characters.json', dataUrl: '', channel: '', twitchClientId: '' }, window.CHAT_RAID_PANEL || {});
+const CFG = Object.assign({ title: 'Chat Raid', repo: '', branch: 'chat-raid-data', file: 'characters.json', dataUrl: '', channel: '', twitchClientId: '', season: 'Season 1' }, window.CHAT_RAID_PANEL || {});
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const fmt = n => Math.round(n).toLocaleString('en-US');
@@ -16,6 +16,8 @@ const forceLocal = new URLSearchParams(location.search).has('preview');   // ?pr
 
 // current: the viewer whose heroes are open; curSlot: which of their heroes is shown; shown: that hero's record
 let chars = {}, current = '', curSlot = -1, shown = null, screen = 'roster', maxHeroes = 5;
+// who has played in the current stream session, as the game recorded it: { started, last, who: { login: 1 } }
+let session = null;
 // the two skills ticked on the open hero's sheet (ids), and which hero they belong to
 let skPick = [], skKey = '';
 // Inside Twitch: the viewer's own login and display name once they have shared their identity with the panel.
@@ -89,6 +91,7 @@ async function load(fresh) {
       setChars(j.chars);
       if (!CFG.channel && j.channel && String(j.channel).toLowerCase() !== channel) { channel = String(j.channel).toLowerCase().replace(/^#/, ''); roomId = ''; }
       if (j.maxHeroes >= 1) maxHeroes = Math.min(9, Math.floor(j.maxHeroes));
+      session = j.session || null;
       note('');
     } else if (realTwitch) {   // a panel with no repo set has nothing to show; samples would look like real heroes
       setChars({});
@@ -99,12 +102,14 @@ async function load(fresh) {
       try { local = JSON.parse(localStorage.getItem('chatRaid.v1') || 'null'); } catch (e) { /* no storage */ }
       const has = local && local.chars && Object.keys(local.chars).length;
       setChars(has ? local.chars : SAMPLE);
+      session = has ? local.session || null : { started: Date.now() - 2400000, last: Date.now() - 60000, who: { thunk: 1, mirela: 1, pip: 1 } };
       note(has ? 'Preview: showing heroes saved in this browser.' : 'Preview: sample heroes. Real heroes appear once the online backup is set up.');
     }
   } catch (e) {
     if (!Object.keys(chars).length) note('Hero data could not be loaded right now. It appears a few minutes after the first boss fight.');
   }
   loaded = true;
+  drawStats();
   if (screen !== 'builder') render();
 }
 
@@ -127,7 +132,7 @@ function show(name) {
   $('design').classList.toggle('hidden', name === 'builder' || mine);
   $('mine').classList.toggle('hidden', !(tw || auth) || name === 'builder' || mine);
   $('mine').textContent = me ? (findHero(me) ? 'My hero' : 'Create my hero') : 'Show my hero';
-  drawPlay();
+  drawPlay(); drawTops();
 }
 
 // ───────────────────────── inside Twitch ─────────────────────────
@@ -168,9 +173,9 @@ function slotBox(d, slot) {
   box.appendChild(el('div', 'ic', it ? (it.icon || A.ICONS[slot]) : A.ICONS[slot]));
   box.appendChild(el('div', 'lb', slot === 'shoulders' ? 'Shoulder' : A.SLOT_NAMES[slot]));
   if (it) {
-    box.appendChild(el('div', 'pw', '+' + it.power));
+    box.appendChild(el('div', 'pw', String(A.itemLevel(it))));
     if (rar) { box.style.borderColor = rar.color; box.style.boxShadow = `inset 0 0 14px ${rar.color}55`; }
-    box.title = `${it.name} — ${rar ? rar.name + ' ' : ''}${A.typeLabel(it)}, ${A.statLine(it, d.cls).replace(/ · /g, ', ')}`;
+    box.title = `${it.name} — ${rar ? rar.name + ' ' : ''}${A.typeLabel(it)}, item level ${A.itemLevel(it)}, ${A.statLine(it, d.cls).replace(/ · /g, ', ')}`;
   } else box.title = A.SLOT_NAMES[slot] + ': ' + (starter ? starter + ' (starter)' : 'empty');
   return box;
 }
@@ -224,7 +229,7 @@ function showHero(login, slot, focus) {
   $('xptext').textContent = max ? 'Max level' : `${d.xp || 0} / ${need} XP to level ${d.level + 1}`;
 
   const stats = $('stats'); stats.textContent = '';
-  for (const [k, v] of [['Health', fmt(st.hp)], ['Damage', fmt(st.dmg)], ['Stamina', fmt(st.sta)], [A.STATS[st.stat], fmt(st.main)], ['Crit chance', st.critPct + '%'], ['Haste', st.hastePct + '%'], ['Gear power', fmt(A.gearPower(d))], ['Boss kills', fmt(d.kills || 0)], ['Duels won', fmt(d.duels || 0)]]) {
+  for (const [k, v] of [['Health', fmt(st.hp)], ['Damage', fmt(st.dmg)], ['Stamina', fmt(st.sta)], [A.STATS[st.stat], fmt(st.main)], ['Crit chance', st.critPct + '%'], ['Haste', st.hastePct + '%'], ['Item level', fmt(A.heroItemLevel(d))], ['Boss kills', fmt(d.kills || 0)], ['Duels won', fmt(d.duels || 0)]]) {
     const row = el('div'); row.appendChild(el('span', '', k)); row.appendChild(el('b', '', v)); stats.appendChild(row);
   }
   const items = $('items'); items.textContent = '';
@@ -239,7 +244,7 @@ function showHero(login, slot, focus) {
       const rar = A.RARITY[it.rarity], nm = el('div', 'nm', it.name);
       if (rar) nm.style.color = rar.color;
       body.appendChild(nm);
-      body.appendChild(el('div', 'mt', `${rar ? rar.name + ' · ' : ''}${A.typeLabel(it)}`));
+      body.appendChild(el('div', 'mt', `${rar ? rar.name + ' · ' : ''}${A.typeLabel(it)} · Item level ${A.itemLevel(it)}`));
       body.appendChild(el('div', 'st', A.statLine(it, d.cls)));
     } else if (starter) {
       body.appendChild(el('div', 'nm starter', starter));
@@ -327,7 +332,7 @@ function openSkillMenu(slot) {
 function showRoster() {
   current = '';
   const box = $('roster'); box.textContent = '';
-  const all = Object.keys(chars).map(k => ({ k, d: chars[k], p: A.gearPower(chars[k]) })).sort((a, b) => b.p - a.p || b.d.level - a.d.level || a.d.name.localeCompare(b.d.name));
+  const all = Object.keys(chars).map(k => ({ k, d: chars[k], p: A.heroItemLevel(chars[k]) })).sort((a, b) => b.p - a.p || b.d.level - a.d.level || a.d.name.localeCompare(b.d.name));
   box.appendChild(el('h2', '', all.length ? `Heroes of the realm (${all.length})` : 'Heroes of the realm'));
   if (!all.length) box.appendChild(el('div', 'emptymsg', 'No heroes yet. Design one above, or type !join <race> <male/female> <class> in chat.'));
   all.slice(0, 100).forEach((h, i) => {
@@ -337,7 +342,7 @@ function showRoster() {
     const count = heroesOf(h.k).length;
     nm.appendChild(el('span', 'rs', titleOf(h.d) + (count > 1 ? ` · ${count} heroes` : '')));
     row.appendChild(nm);
-    const pw = el('span', 'rp', String(h.p)); pw.appendChild(el('small', '', 'power')); row.appendChild(pw);
+    const pw = el('span', 'rp', String(h.p)); pw.appendChild(el('small', '', 'item level')); row.appendChild(pw);
     row.addEventListener('click', () => showHero(h.k));
     box.appendChild(row);
   });
@@ -350,6 +355,96 @@ function render() {
   else if (me && !offered) { offered = true; goMine(); }   // a viewer Twitch knows, with no hero: straight to the designer, once
   else showRoster();
 }
+
+// ───────────────────────── statistics ─────────────────────────
+// Two panels beside the hero sheet (under it on a narrow screen): every hero ever made, by class, and the classes
+// viewers play in the current stream session. The game lists who has been on screen since the session began; a
+// session ends when nobody has been seen for three hours.
+const SESSION_GAP = 3 * 3600e3;
+function classBars(box, counts) {
+  const n = k => counts[k] || 0, max = Math.max(1, ...A.CLASS_KEYS.map(n)), list = el('div', 'bars');
+  for (const k of A.CLASS_KEYS.slice().sort((p, q) => n(q) - n(p))) {
+    const C = A.CLASSES[k], row = el('div', 'bar' + (n(k) ? '' : ' zero'));
+    const nm = el('span', 'bn', C.name); nm.style.color = C.color; row.appendChild(nm);
+    const track = el('span', 'bt'), fill = el('i'); fill.style.width = 100 * n(k) / max + '%'; fill.style.background = C.color; track.appendChild(fill); row.appendChild(track);
+    row.appendChild(el('b', '', String(n(k))));
+    list.appendChild(row);
+  }
+  box.appendChild(list);
+}
+function drawStats() {
+  const count = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+  const made = {}, logins = Object.keys(chars); let total = 0;
+  for (const k of logins) for (const h of heroesOf(k)) { made[h.d.cls] = (made[h.d.cls] || 0) + 1; total++; }
+  const a = $('stmade'); a.textContent = '';
+  a.appendChild(el('h2', '', 'Heroes created'));
+  a.appendChild(el('p', 'dim', total ? `${count(total, 'hero', 'heroes')} by ${count(logins.length, 'viewer', 'viewers')}, counting every hero a viewer keeps.` : 'No heroes yet.'));
+  if (total) classBars(a, made);
+
+  const b = $('stnow'); b.textContent = '';
+  const who = session && session.who && typeof session.who === 'object' ? Object.keys(session.who).filter(k => chars[k]) : [];
+  const live = who.length > 0 && Date.now() - (session.last || 0) < SESSION_GAP;
+  b.appendChild(el('h2', '', live || !who.length ? 'This session' : 'Last session'));
+  if (!who.length) b.appendChild(el('p', 'dim', 'Nobody has played yet. The classes viewers play on stream show up here.'));
+  else {
+    const now = {}, at = new Date(session.started || session.last);
+    for (const k of who) now[chars[k].cls] = (now[chars[k].cls] || 0) + 1;
+    b.appendChild(el('p', 'dim', live
+      ? `${count(who.length, 'hero', 'heroes')} on stream since ${at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}, by the class each viewer plays.`
+      : `${count(who.length, 'hero', 'heroes')} played on ${at.toLocaleDateString([], { day: 'numeric', month: 'long' })}. A new session starts when viewers play again.`));
+    classBars(b, now);
+  }
+  $('side').classList.remove('hidden');
+}
+// ───────────────────────── top list ─────────────────────────
+// The ten best players by what the buttons choose, and the rank of the viewer looking: the one logged in, else the
+// name they searched for last, else the hero that is open. A viewer with several heroes counts once: by their best
+// hero for item level and level, and by all their heroes together for boss kills and duels.
+const TOP_BY = [['ilvl', 'Item level', 'item level'], ['kills', 'Boss kills', 'boss kills'], ['level', 'Level', 'level'], ['duels', 'Duels', 'duels won']];
+let topBy = 'ilvl';
+function ranking(by) {
+  const out = [];
+  for (const k of Object.keys(chars)) {
+    const list = heroesOf(k); if (!list.length) continue;
+    let best = list.find(h => h.on) || list[0], v = 0;
+    if (by === 'kills' || by === 'duels') v = list.reduce((p, h) => p + (h.d[by] || 0), 0);
+    else for (const h of list) { const x = by === 'ilvl' ? A.heroItemLevel(h.d) : h.d.level || 1; if (x > v) { v = x; best = h; } }
+    if (v > 0) out.push({ k, v, h: best, name: chars[k].name });
+  }
+  return out.sort((a, b) => b.v - a.v || a.name.localeCompare(b.name));
+}
+function drawTops(focus) {
+  const box = $('top'); if (!loaded) return;
+  box.textContent = '';
+  box.appendChild(el('h2', '', (CFG.season ? CFG.season + ' · ' : '') + 'Top players'));
+  const seg = el('div', 'seg'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'Rank by');
+  for (const [key, text] of TOP_BY) {
+    const b = el('button', key === topBy ? 'on' : '', text); b.type = 'button'; b.setAttribute('aria-pressed', key === topBy ? 'true' : 'false');
+    b.addEventListener('click', () => { topBy = key; drawTops(true); });
+    seg.appendChild(b); if (focus && key === topBy) setTimeout(() => b.focus(), 0);
+  }
+  box.appendChild(seg);
+  const all = ranking(topBy), unit = TOP_BY.find(t => t[0] === topBy)[2];
+  const known = me && chars[me] ? me : remembered(), who = known || (screen === 'hero' ? current : '');
+  const row = (r, i) => {
+    const K = A.CLASSES[r.h.d.cls], b = el('button', 'row' + (r.k === who ? ' me' : '')); b.type = 'button';
+    b.appendChild(el('span', 'rk', String(i + 1)));
+    const nm = el('span', 'rn', r.name); nm.style.color = K.color; nm.appendChild(el('span', 'rs', titleOf(r.h.d))); b.appendChild(nm);
+    const val = el('span', 'rp', fmt(r.v)); val.appendChild(el('small', '', unit)); b.appendChild(val);
+    b.addEventListener('click', () => { $('who').value = r.name; showHero(r.k, r.h.n); });
+    return b;
+  };
+  if (!all.length) box.appendChild(el('div', 'emptymsg', topBy === 'ilvl' ? 'Nobody has won an item yet.' : topBy === 'duels' ? 'Nobody has won a duel yet.' : 'Nobody has killed a boss yet.'));
+  all.slice(0, 10).forEach((r, i) => box.appendChild(row(r, i)));
+  if (who && chars[who]) {
+    const at = all.findIndex(r => r.k === who), name = chars[who].name;
+    if (at >= 10) { box.appendChild(el('div', 'gap', '⋯')); box.appendChild(row(all[at], at)); }
+    box.appendChild(el('p', 'dim', at < 0 ? `${known ? 'You are' : name + ' is'} not on this list yet: ${topBy === 'ilvl' ? 'no items won' : topBy === 'duels' ? 'no duels won' : 'no boss kills'} so far.`
+      : `${known ? 'Your rank' : name + '\'s rank'}: ${at + 1} of ${all.length}.`));
+  }
+  $('tops').classList.remove('hidden');
+}
+
 
 // ───────────────────────── hero designer ─────────────────────────
 // Four steps: race, body, class, then the look. B.base is the viewer the design is for ('' when unknown) and B.slot
