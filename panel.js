@@ -725,7 +725,7 @@ function drawPlay() {
   more.title = 'More'; more.setAttribute('aria-label', 'More actions'); more.setAttribute('aria-expanded', 'false');
   more.addEventListener('click', () => { const open = extra.classList.toggle('hidden'); more.setAttribute('aria-expanded', open ? 'false' : 'true'); document.body.classList.toggle('playmore', !open); });
   row.appendChild(more); box.appendChild(row);
-  extra.appendChild(btn('', 'Show my hero', 'Sends !me: your level, gear and skills on stream', ACTS.me));
+  extra.appendChild(btn('', 'Spot my hero', 'Sends !me: a spotlight on your hero on stream, with your level, gear and skills', ACTS.me));
   extra.appendChild(btn('', 'Accept duel', 'Sends !duel: accept a challenge', ACTS.duel));
   extra.appendChild(btn('', 'Leave', 'Sends !leave: your hero walks off screen', ACTS.leave));
   box.appendChild(extra); document.body.classList.remove('playmore');
