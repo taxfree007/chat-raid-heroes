@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 const A = window.ChatRaidArt;
-const CFG = Object.assign({ title: 'Chat Raid', repo: '', branch: 'chat-raid-data', file: 'characters.json', dataUrl: '' }, window.CHAT_RAID_PANEL || {});
+const CFG = Object.assign({ title: 'Chat Raid', repo: '', branch: 'chat-raid-data', file: 'characters.json', dataUrl: '', channel: '', twitchClientId: '' }, window.CHAT_RAID_PANEL || {});
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const fmt = n => Math.round(n).toLocaleString('en-US');
@@ -20,6 +20,8 @@ let chars = {}, current = '', curSlot = -1, shown = null, screen = 'roster', max
 let skPick = [], skKey = '';
 // Inside Twitch: the viewer's own login and display name once they have shared their identity with the panel.
 let tw = null, me = '', meName = '', twId = '', loaded = false, offered = false;
+// The channel the heroes belong to: from config.js, otherwise the one the hero data names.
+let channel = String(CFG.channel || '').toLowerCase().replace(/^#/, '');
 
 const SAMPLE = {
   thunk: { name: 'Thunk', race: 'orc', cls: 'warrior', level: 14, xp: 180, kills: 31, look: { hair: 3, hairColor: 7, mark: 2 }, gear: {
@@ -41,13 +43,17 @@ const SAMPLE = {
   pip: { name: 'Pip', race: 'gnome', cls: 'rogue', level: 1, xp: 40, kills: 1, gear: {} },
 };
 
-function dataUrl() {
-  if (CFG.dataUrl) return CFG.dataUrl;
+function repoName() {
   let repo = CFG.repo;
   if (!repo && /\.github\.io$/.test(location.hostname)) {
     const seg = location.pathname.split('/').filter(Boolean)[0];
     repo = location.hostname.split('.')[0] + '/' + (seg && !/\.html?$/i.test(seg) ? seg : location.hostname);
   }
+  return repo;
+}
+function dataUrl() {
+  if (CFG.dataUrl) return CFG.dataUrl;
+  const repo = repoName();
   return repo ? `https://raw.githubusercontent.com/${repo}/${CFG.branch}/${CFG.file}` : '';
 }
 const valid = c => !!(c && A.RACES[c.race] && A.CLASSES[c.cls] && typeof c.name === 'string' && c.gear && typeof c.gear === 'object');
@@ -70,14 +76,18 @@ function heroesOf(login) {   // [{ n, d, on }] in number order; on marks the her
 }
 function note(text) { $('note').textContent = text || ''; $('note').classList.toggle('hidden', !text); }
 
-async function load() {
-  const url = dataUrl();
+// fresh: ask GitHub's API, which answers with the newest data at once but only a few dozen times an hour; the usual
+// address is a copy that can be a few minutes old.
+async function load(fresh) {
+  const url = dataUrl(), api = fresh === true && !CFG.dataUrl && repoName();
   try {
     if (url && !forceLocal) {
-      const r = await fetch(url, { cache: 'no-cache' });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const r = api ? await fetch(`https://api.github.com/repos/${api}/contents/${CFG.file}?ref=${encodeURIComponent(CFG.branch)}`, { cache: 'no-store', headers: { Accept: 'application/vnd.github.raw+json' } })
+        : await fetch(url, { cache: 'no-cache' });
+      if (!r.ok) { if (api) return; throw new Error('HTTP ' + r.status); }
       const j = await r.json();
       setChars(j.chars);
+      if (!CFG.channel && j.channel && String(j.channel).toLowerCase() !== channel) { channel = String(j.channel).toLowerCase().replace(/^#/, ''); roomId = ''; }
       if (j.maxHeroes >= 1) maxHeroes = Math.min(9, Math.floor(j.maxHeroes));
       note('');
     } else if (realTwitch) {   // a panel with no repo set has nothing to show; samples would look like real heroes
@@ -115,8 +125,9 @@ function show(name) {
   for (const id of ['roster', 'hero', 'builder']) $(id).classList.toggle('hidden', id !== name);
   const mine = !!me && name === 'hero' && current === findHero(me);   // looking at your own sheet
   $('design').classList.toggle('hidden', name === 'builder' || mine);
-  $('mine').classList.toggle('hidden', !tw || name === 'builder' || mine);
+  $('mine').classList.toggle('hidden', !(tw || auth) || name === 'builder' || mine);
   $('mine').textContent = me ? (findHero(me) ? 'My hero' : 'Create my hero') : 'Show my hero';
+  drawPlay();
 }
 
 // ───────────────────────── inside Twitch ─────────────────────────
@@ -126,7 +137,7 @@ function goMine() {
   const hit = findHero(me);
   if (hit) { $('who').value = chars[hit].name; note(''); return showHero(hit); }
   openBuilder('');
-  note(`${meName || 'You'}: no hero yet. Design one here, then paste the command from the last step in stream chat to create it.`);
+  note(`${meName || 'You'}: no hero yet. Design one here, then ${auth ? 'send' : 'paste'} the command from the last step in stream chat to create it.`);
 }
 function hookTwitch(ext) {
   tw = ext;
@@ -238,6 +249,11 @@ function showHero(login, slot, focus) {
     li.appendChild(body); items.appendChild(li);
   }
   if (bare.length) { const li = el('li'), body = el('div'); li.appendChild(el('div', 'sl', 'Empty')); body.appendChild(el('div', 'none', bare.join(', ') + ' — win a roll to fill them')); li.appendChild(body); items.appendChild(li); }
+  const own = !!auth && login === me, foe = !!auth && !!chars[me] && login !== me;   // logged in: your own commands can be sent from here
+  $('psend').classList.toggle('hidden', !own); $('sksend').classList.toggle('hidden', !own);
+  $('psend').textContent = 'Send';
+  $('duel').classList.toggle('hidden', !foe);
+  if (foe) $('duel').textContent = `Challenge ${d.name} to a duel`;
   show('hero');
   paintAll(performance.now());
 }
@@ -271,7 +287,7 @@ function drawSkills(login, h, count) {
   $('skhint').textContent = same ? 'Tap a slot to read the skills and change it. In a fight type !1 or !2 when that skill\'s bar is full.'
     : `Paste this in stream chat as ${d.name} to use these two. It cannot be changed in the middle of a fight.`;
   $('skpick').classList.toggle('hidden', same);
-  if (!same) { $('skcmd').value = '!skills ' + nums.join(' ') + (h.on || count < 2 ? '' : ' hero' + (h.n + 1)); $('skcopy').textContent = 'Copy'; }
+  if (!same) { $('skcmd').value = '!skills ' + nums.join(' ') + (h.on || count < 2 ? '' : ' hero' + (h.n + 1)); $('skcopy').textContent = 'Copy'; $('sksend').textContent = 'Send'; }
 }
 // The skill menu: all seven skills of the class, to read and to put in the slot that was tapped.
 function openSkillMenu(slot) {
@@ -518,6 +534,7 @@ function drawBuilder(focusKey) {
       ? `${chars[B.base].name} already has ${have} heroes, the most allowed, so this command will not work yet. Delete one first in chat with !delhero and its number.`
       : `This creates a new hero in starter rags and selects it. Race and class cannot be changed afterwards. Heroes you already have keep their level and gear, and you can keep up to ${maxHeroes}: pick the one you play on this page or with !hero and its number.`;
   $('bcopy').textContent = 'Copy';
+  $('bsend').classList.toggle('hidden', !(auth && (!B.base || B.base === me))); $('bsend').textContent = 'Send';
   const all = [...$('builder').querySelectorAll('button')];
   const f = focusKey && (all.find(b => b.dataset.k === focusKey && !b.closest('.hidden')) || box.querySelector('.tile.on') || all.find(b => b.dataset.k === 'step' + step));
   if (f) f.focus();
@@ -538,6 +555,187 @@ async function copyCommand(inputId, buttonId) {
   if (!ok) { input.focus(); input.select(); try { ok = document.execCommand('copy'); } catch (e) { ok = false; } }
   $(buttonId).textContent = ok ? 'Copied' : 'Press Ctrl+C';
 }
+
+// ───────────────────────── playing from the page ─────────────────────────
+// A viewer who logs in with Twitch lets this page send chat messages as them. The game only reads chat, so a button
+// here does exactly what typing its command would do, and the page still cannot see the fight. It needs
+// twitchClientId in config.js: the Client ID of a Twitch application whose OAuth Redirect URL is this page's
+// address. It is not offered inside a Twitch panel, where a login like this is not allowed.
+// ?preview&as=name tries it out without Twitch: nothing is sent.
+const TW_KEY = 'chatRaidPanel.tw', TW_STATE = 'chatRaidPanel.twState', SCOPE = 'user:write:chat';
+const mockAs = forceLocal ? (new URLSearchParams(location.search).get('as') || '').toLowerCase() : '';
+const canLogin = !inTwitch && (!!CFG.twitchClientId || !!mockAs);
+let auth = null, roomId = '', sending = false;   // auth: { token, login, id, mock }
+const sent = [];                                 // { text, at }: what this page sent in the last 30 seconds
+const pageUrl = () => location.origin + location.pathname.replace(/index\.html?$/i, '');
+const EXPIRED = 'Your Twitch login has run out. Log in again to keep playing from this page.';
+
+// Twitch sends the viewer back with the token after the # of the address. It is taken out of the address at once
+// and kept in this browser only.
+function takeToken() {
+  const hash = new URLSearchParams(location.hash.replace(/^#/, '')), query = new URLSearchParams(location.search);
+  let saved = null;
+  try { saved = JSON.parse(sessionStorage.getItem(TW_STATE) || 'null'); sessionStorage.removeItem(TW_STATE); } catch (e) { /* no storage */ }
+  const token = hash.get('access_token');
+  if (token) {
+    history.replaceState(null, '', location.pathname + location.search);
+    if (!saved || saved.state !== hash.get('state')) { note('That login did not start on this page, so it was ignored. Press the login button to try again.'); return ''; }
+    try { localStorage.setItem(TW_KEY, token); } catch (e) { /* it then lasts until the page is closed */ }
+    return token;
+  }
+  if (query.get('error') && query.has('state')) { history.replaceState(null, '', location.pathname); note('Login cancelled. Nothing was changed.'); }
+  return '';
+}
+// Twitch asks a page to check its token when it starts and every hour after that.
+async function checkToken(token) {
+  try {
+    const r = await fetch('https://id.twitch.tv/oauth2/validate', { headers: { Authorization: 'OAuth ' + token } });
+    if (r.status === 401) return signedOut(auth ? EXPIRED : '');
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const v = await r.json();
+    if (v.client_id !== CFG.twitchClientId || !(v.scopes || []).includes(SCOPE) || !v.login) return signedOut('');
+    auth = { token, login: String(v.login).toLowerCase(), id: String(v.user_id) };
+    me = auth.login; if (!meName) meName = v.login;
+  } catch (e) { /* Twitch could not be reached: the next check tries again */ }
+}
+async function signIn() {
+  if (!canLogin) return;
+  if (mockAs) { auth = { mock: true, login: mockAs, id: '0', token: '' }; me = mockAs; meName = mockAs; return; }
+  let token = takeToken();
+  if (!token) { try { token = localStorage.getItem(TW_KEY) || ''; } catch (e) { /* no storage */ } }
+  if (token) await checkToken(token);
+}
+function signedOut(text) {
+  const was = !!auth;
+  auth = null; me = ''; meName = ''; roomId = ''; sent.length = 0;
+  try { localStorage.removeItem(TW_KEY); } catch (e) { /* no storage */ }
+  if (text) note(text);
+  if (!was || !loaded) drawPlay();
+  else if (screen === 'builder') { show('builder'); drawBuilder(); }   // Send buttons go away with the login
+  else render();
+}
+function logIn() {
+  const state = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
+  try { sessionStorage.setItem(TW_STATE, JSON.stringify({ state })); } catch (e) { /* without it the login cannot be checked on the way back */ }
+  location.assign('https://id.twitch.tv/oauth2/authorize?' + new URLSearchParams({ client_id: CFG.twitchClientId, redirect_uri: pageUrl(), response_type: 'token', scope: SCOPE, state }));
+}
+async function logOut() {
+  const token = auth && !auth.mock && auth.token;
+  signedOut('Logged out. This page can no longer send chat messages as you.');
+  if (token) try { await fetch('https://id.twitch.tv/oauth2/revoke', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: CFG.twitchClientId, token }) }); } catch (e) { /* the token still runs out on its own */ }
+}
+const twitch = (method, path, body) => fetch('https://api.twitch.tv/helix/' + path, { method,
+  headers: Object.assign({ Authorization: 'Bearer ' + auth.token, 'Client-Id': CFG.twitchClientId }, body ? { 'Content-Type': 'application/json' } : {}), body: body ? JSON.stringify(body) : undefined });
+async function findRoom() {   // the channel's Twitch number, and the viewer's name as they write it
+  const r = await twitch('GET', 'users?login=' + encodeURIComponent(channel) + '&id=' + encodeURIComponent(auth.id));
+  if (!r.ok) return r.status;
+  for (const u of (await r.json()).data || []) {
+    if (String(u.login).toLowerCase() === channel) roomId = String(u.id);
+    if (auth && String(u.id) === auth.id && u.display_name) { meName = u.display_name; $('twname').textContent = 'Logged in as ' + meName; }
+  }
+  return 200;
+}
+const DROPPED = { msg_duplicate: 'you sent the same message less than 30 seconds ago', user_banned: 'this account is banned from the channel', user_timed_out: 'this account is timed out in the channel',
+  slow_mode: 'the chat is in slow mode', automod_held: 'the channel\'s AutoMod is holding the message', channel_suspended: 'the channel is not available' };
+async function post(text) {
+  if (auth.mock) { (window.chatRaidPanel.sent = window.chatRaidPanel.sent || []).push(text); return { ok: true }; }
+  if (!channel) return { msg: 'The page does not know which channel to write to yet. Try again in a moment.' };
+  let r = roomId ? null : await findRoom();
+  if (!roomId && r !== 401) return { msg: `The channel "${channel}" was not found on Twitch. Nothing was sent.` };
+  if (roomId) r = (r = await twitch('POST', 'chat/messages', { broadcaster_id: roomId, sender_id: auth.id, message: text })).ok ? r : r.status;
+  if (r === 401) { signedOut(EXPIRED); return { msg: 'Not sent: log in again.' }; }
+  if (r === 429) return { msg: 'Twitch says that was too many messages. Wait a few seconds.' };
+  if (r === 403) return { msg: 'Twitch does not let this account write in the channel\'s chat.' };
+  if (typeof r === 'number') return { msg: `Twitch refused the message (error ${r}). Nothing was sent.` };
+  const m = ((await r.json()).data || [])[0] || {}, why = m.drop_reason || {};
+  if (m.is_sent) return { ok: true };
+  return { dup: why.code === 'msg_duplicate', msg: 'Twitch did not post it: ' + (DROPPED[why.code] || why.message || 'no reason given') + '.' };
+}
+function playMsg(text, bad) { const p = $('playmsg'); p.textContent = text; p.className = 'playmsg' + (bad ? ' bad' : ''); }
+// Sends one chat command as the logged-in viewer. forms are spellings the game treats alike: Twitch drops a
+// message that repeats the sender's last one within 30 seconds, so a repeat goes out in another spelling.
+async function say(forms, done) {
+  forms = [].concat(forms);
+  if (!auth) return playMsg('Log in with Twitch first.', true);
+  const now = Date.now();
+  while (sent.length && now - sent[0].at > 30000) sent.shift();
+  const last = sent[sent.length - 1];
+  if (sending || (last && now - last.at < 1100)) return playMsg('Twitch allows one message a second. Press again.', true);
+  if (sent.length >= 18) return playMsg('Twitch allows 20 messages in 30 seconds. Wait a few seconds.', true);
+  let text = forms.find(f => !last || f !== last.text);
+  if (!text) return playMsg('You sent exactly this a moment ago. Twitch does not post the same message twice within 30 seconds.', true);
+  sending = true;
+  try {
+    let res = await post(text);
+    if (res.dup) { const other = forms.find(f => f !== text); if (other) { text = other; res = await post(text); } }   // the last one was typed in chat by hand
+    if (res.ok) { sent.push({ text, at: Date.now() }); playMsg((auth && auth.mock ? 'Preview, not sent: ' : 'Sent ') + text); if (done) done(); }
+    else playMsg(res.msg, true);
+  } catch (e) { playMsg('Twitch could not be reached. Nothing was sent.', true); }
+  sending = false;
+}
+// After a command that changes a hero, the page asks GitHub for the newest data instead of waiting for its cache.
+let freshT = [];
+function refreshSoon() { for (const t of freshT) clearTimeout(t); freshT = [9000, 70000].map(ms => setTimeout(() => load(true), ms)); }
+function sendBox(inputId, buttonId) { say($(inputId).value, () => { $(buttonId).textContent = 'Sent ✓'; refreshSoon(); }); }
+
+// The play bar at the bottom of the page: the two skills of the hero in play, then the other things a viewer does
+// in a fight. A key press does the same as its button.
+const ACTS = {
+  s1: ['!1', '!s1', '!skill1'], s2: ['!2', '!s2', '!skill2'], dodge: ['!dodge', '!jump', '!d'], roll: ['!roll', '!need'],
+  left: ['!left', '!move left'], right: ['!right', '!move right'], me: ['!me', '!stats', '!gear'], duel: ['!duel', '!accept'], leave: ['!leave'], join: ['!join'],
+};
+const KEYS = { 1: 's1', 2: 's2', d: 'dodge', r: 'roll', arrowleft: 'left', arrowright: 'right' };
+function drawPlay() {
+  if (!canLogin) return;
+  const on = !!auth;
+  $('twbar').classList.remove('hidden');
+  $('twlogin').classList.toggle('hidden', on); $('twwhy').classList.toggle('hidden', on); $('twme').classList.toggle('hidden', !on);
+  if (on) $('twname').textContent = 'Logged in as ' + (meName || auth.login) + (auth.mock ? ' (preview: nothing is sent)' : '');
+  const live = on && loaded;
+  $('play').classList.toggle('hidden', !live); document.body.classList.toggle('playing', live);
+  if (!live) { $('play').dataset.k = ''; return; }
+  const d = chars[me], act = d ? A.activeSkills(d) : [], key = d ? [d.cls].concat(act.map(S => S.id)).join() : 'none';
+  if ($('play').dataset.k === key) return;   // only rebuilt when the hero in play or its skills change
+  $('play').dataset.k = key;
+  const box = $('playbtns'); box.textContent = '';
+  const btn = (cls, text, title, forms, done) => { const b = el('button', cls, text); b.type = 'button'; if (title) b.title = title; b.addEventListener('click', () => say(forms, done)); return b; };
+  if (!d) {
+    playMsg('You have no hero yet.');
+    const row = el('div', 'pextra two');
+    const mk = el('button', '', 'Design my hero'); mk.type = 'button'; mk.addEventListener('click', () => openBuilder('', -1)); row.appendChild(mk);
+    row.appendChild(btn('', 'Random hero now', 'Sends !join: a hero with a random race and class', ACTS.join, refreshSoon));
+    box.appendChild(row);
+    return;
+  }
+  playMsg('Keys: 1 and 2 use your skills, D dodges, R rolls, ← → move.');
+  const row = el('div', 'playrow');
+  act.forEach((S, i) => {
+    const b = btn('pskill', '', `${S.name} (!${i + 1}): ${S.text}`, ACTS['s' + (i + 1)]);
+    b.setAttribute('aria-label', `Use skill ${i + 1}: ${S.name}`);
+    b.appendChild(skillIcon(S.id, 52)); b.appendChild(el('span', 'key', String(i + 1)));
+    row.appendChild(b);
+  });
+  const grid = el('div', 'pgrid');
+  grid.appendChild(btn('', 'Dodge', 'Sends !dodge: get out of trouble when !dodge shows over your hero', ACTS.dodge));
+  grid.appendChild(btn('', 'Roll', 'Sends !roll: roll for the item on screen', ACTS.roll));
+  grid.appendChild(btn('', '◀ Left', 'Sends !left: one step away from the boss', ACTS.left));
+  grid.appendChild(btn('', 'Right ▶', 'Sends !right: one step towards the boss', ACTS.right));
+  row.appendChild(grid);
+  const more = el('button', 'pmore', '⋯'), extra = el('div', 'pextra hidden'); more.type = 'button';
+  more.title = 'More'; more.setAttribute('aria-label', 'More actions'); more.setAttribute('aria-expanded', 'false');
+  more.addEventListener('click', () => { const open = extra.classList.toggle('hidden'); more.setAttribute('aria-expanded', open ? 'false' : 'true'); document.body.classList.toggle('playmore', !open); });
+  row.appendChild(more); box.appendChild(row);
+  extra.appendChild(btn('', 'Show my hero', 'Sends !me: your level, gear and skills on stream', ACTS.me));
+  extra.appendChild(btn('', 'Accept duel', 'Sends !duel: accept a challenge', ACTS.duel));
+  extra.appendChild(btn('', 'Leave', 'Sends !leave: your hero walks off screen', ACTS.leave));
+  box.appendChild(extra); document.body.classList.remove('playmore');
+}
+document.addEventListener('keydown', e => {
+  if (!auth || !chars[me] || e.repeat || e.ctrlKey || e.altKey || e.metaKey || $('skmenu').open) return;
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+  const act = KEYS[e.key.toLowerCase()];
+  if (act) { e.preventDefault(); say(ACTS[act]); }
+});
 
 // ───────────────────────── animated portraits ─────────────────────────
 function paintHero(cv, d, ts) {
@@ -584,9 +782,18 @@ $('skcopy').addEventListener('click', () => copyCommand('skcmd', 'skcopy'));
 $('skmclose').addEventListener('click', () => $('skmenu').close());
 $('skmenu').addEventListener('click', e => { if (e.target === $('skmenu')) $('skmenu').close(); });   // a tap outside the sheet
 for (const id of ['bcmd', 'pcmd', 'skcmd']) $(id).addEventListener('focus', e => e.target.select());
+$('bsend').addEventListener('click', () => sendBox('bcmd', 'bsend'));
+$('psend').addEventListener('click', () => sendBox('pcmd', 'psend'));
+$('sksend').addEventListener('click', () => sendBox('skcmd', 'sksend'));
+$('duel').addEventListener('click', () => say(['!duel ' + current, '!challenge ' + current]));
+$('twlogin').addEventListener('click', logIn);
+$('twout').addEventListener('click', logOut);
+if (canLogin) $('mine').addEventListener('click', () => { if (me) goMine(); });
 if (inTwitch) document.body.classList.add('ext');
 if (realTwitch && window.Twitch && window.Twitch.ext) hookTwitch(window.Twitch.ext);
+window.chatRaidPanel = { B, openBuilder, drawBuilder, hookTwitch, showHero, heroesOf };
 load();
 setInterval(load, 120000);
-window.chatRaidPanel = { B, openBuilder, drawBuilder, hookTwitch, showHero, heroesOf };
+signIn().then(() => { drawPlay(); if (auth && loaded && screen !== 'builder') { current = ''; render(); } });
+setInterval(() => { if (auth && !auth.mock) checkToken(auth.token); }, 3600000);
 })();

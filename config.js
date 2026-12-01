@@ -5,4 +5,11 @@ window.CHAT_RAID_PANEL = {
   // Only needed when the page is NOT served from GitHub Pages
   // (for example inside a Twitch extension): "yourname/reponame"
   repo: "taxfree007/chat-raid-heroes",
+  // To let viewers play by clicking: the Client ID of a Twitch application whose
+  // OAuth Redirect URL is this page's address. A Client ID is public, not a
+  // password. Leave it empty to turn the login off.
+  twitchClientId: "ibl1pi620foex2f0n7l2n6tqk1fpcr",
+  // The channel whose chat the buttons write to. Empty: the channel the hero
+  // data came from.
+  channel: "",
 };

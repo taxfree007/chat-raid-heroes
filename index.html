@@ -16,6 +16,11 @@
     </form>
   </header>
 
+  <div id="twbar" class="twbar hidden">
+    <button id="twlogin" type="button" class="wide">Log in with Twitch to play from this page</button>
+    <p id="twwhy" class="dim">After that, the buttons here send your chat commands for you: skills, dodge, loot rolls, hero and skill changes. The page writes only in this channel's chat, and only when you press a button.</p>
+    <div id="twme" class="twme hidden"><span id="twname"></span><button id="twout" type="button" class="linkbtn">Log out</button></div>
+  </div>
   <button id="mine" type="button" class="wide hidden">Show my hero</button>
   <button id="design" type="button" class="wide">Design a new hero</button>
   <div id="note" class="note hidden"></div>
@@ -38,6 +43,7 @@
       <div class="cmd">
         <input id="bcmd" readonly spellcheck="false">
         <button id="bcopy" type="button">Copy</button>
+        <button id="bsend" type="button" class="send hidden">Send</button>
       </div>
       <p id="bhelp" class="dim"></p>
     </div>
@@ -55,6 +61,7 @@
       <div class="cmd">
         <input id="pcmd" readonly spellcheck="false">
         <button id="pcopy" type="button">Copy</button>
+        <button id="psend" type="button" class="send hidden">Send</button>
       </div>
       <p id="phelp" class="dim"></p>
     </div>
@@ -72,14 +79,23 @@
       <div class="cmd">
         <input id="skcmd" readonly spellcheck="false" aria-label="Chat command that sets these skills">
         <button id="skcopy" type="button">Copy</button>
+        <button id="sksend" type="button" class="send hidden">Send</button>
       </div>
     </div>
     <h3 class="grp">Gear</h3>
     <ul class="items" id="items"></ul>
     <button id="custom" type="button" class="wide">Change this hero's look</button>
+    <button id="duel" type="button" class="wide hidden"></button>
   </section>
 
   <section id="roster" class="card"></section>
+</div>
+
+<div id="play" class="play hidden" role="region" aria-label="Play from this page">
+  <div class="playin">
+    <p id="playmsg" class="playmsg" role="status" aria-live="polite"></p>
+    <div id="playbtns"></div>
+  </div>
 </div>
 
 <dialog id="skmenu" class="sheet" aria-labelledby="skmtitle">
