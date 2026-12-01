@@ -16,6 +16,8 @@ window.CHAT_RAID_PANEL = {
   season: "Season 1",
   // The colours visitors start with: "tavern", "midnight", "forest", "crimson", "arcane" or "slate".
   theme: "tavern",
-  // The row of theme swatches under the header. false hides it, and everyone sees the theme set above.
+  // The font visitors start with: "classic", "modern", "storybook", "friendly", "bold" or "terminal".
+  font: "classic",
+  // The two rows of colour and font buttons under the header. false hides them, and everyone sees what is set above.
   themePicker: true,
 };

@@ -3,17 +3,26 @@
    bg, bg2: the page · card1/2, sheet1/2, bar1/2: panels, pop-ups, the play bar · well: inputs and empty slots
    btn, btn2, btn3: buttons (plain, lit, quiet) · tile, tile2, tile3: choices (plain, chosen, hovered)
    edge, edge2, edge3: borders, strong to faint · gold: headings and highlights · text … text4: text, bright to faint
-   cmd: chat commands · on-gold: text on a highlight · head: the heading font */
-:root { --bg: #14100c; --bg2: #2b2118; --card1: rgba(48,37,26,.97); --card2: rgba(22,17,12,.97); --sheet1: #30251a; --sheet2: #16110c; --bar1: rgba(38,29,20,.98); --bar2: rgba(14,11,8,.99); --well: #0d0a08; --btn: #5a4520; --btn2: #6f5628; --btn3: #2a2118; --tile: #1b1510; --tile2: #3a2d1a; --tile3: #1d1711; --edge: #b8923f; --edge-rgb: 184,146,63; --edge2: #6d5a2f; --edge3: #5b4a2c; --gold: #f0cf7a; --gold-rgb: 240,207,122; --text: #f3e9d2; --text2: #d8c9a8; --text3: #a8997a; --text4: #7d715c; --cmd: #ffe9a8; --on-gold: #1a130b; --head: Georgia, "Palatino Linotype", serif; }
+   cmd: chat commands · on-gold: text on a highlight */
+:root { --bg: #14100c; --bg2: #2b2118; --card1: rgba(48,37,26,.97); --card2: rgba(22,17,12,.97); --sheet1: #30251a; --sheet2: #16110c; --bar1: rgba(38,29,20,.98); --bar2: rgba(14,11,8,.99); --well: #0d0a08; --btn: #5a4520; --btn2: #6f5628; --btn3: #2a2118; --tile: #1b1510; --tile2: #3a2d1a; --tile3: #1d1711; --edge: #b8923f; --edge-rgb: 184,146,63; --edge2: #6d5a2f; --edge3: #5b4a2c; --gold: #f0cf7a; --gold-rgb: 240,207,122; --text: #f3e9d2; --text2: #d8c9a8; --text3: #a8997a; --text4: #7d715c; --cmd: #ffe9a8; --on-gold: #1a130b; }
 [data-theme="midnight"] { --bg: #0a0e1a; --bg2: #172038; --card1: rgba(24,32,58,.97); --card2: rgba(12,17,32,.97); --sheet1: #1a2340; --sheet2: #0d1222; --bar1: rgba(20,27,50,.98); --bar2: rgba(8,11,22,.99); --well: #070a14; --btn: #27375f; --btn2: #35497c; --btn3: #161e36; --tile: #111830; --tile2: #1f2c52; --tile3: #141c36; --edge: #6f8fd0; --edge-rgb: 111,143,208; --edge2: #3b4d7c; --edge3: #2f3d66; --gold: #a9cbff; --gold-rgb: 169,203,255; --text: #e8eeff; --text2: #bcc8e6; --text3: #8b98ba; --text4: #66718f; --cmd: #cfe2ff; --on-gold: #0a1226; }
 [data-theme="forest"] { --bg: #0b120c; --bg2: #1b2a1c; --card1: rgba(27,41,29,.97); --card2: rgba(13,21,15,.97); --sheet1: #1e2e20; --sheet2: #0e1710; --bar1: rgba(22,34,24,.98); --bar2: rgba(9,14,10,.99); --well: #080d09; --btn: #2f4a2c; --btn2: #3e613a; --btn3: #18251a; --tile: #131e15; --tile2: #263b25; --tile3: #172319; --edge: #7fae5a; --edge-rgb: 127,174,90; --edge2: #466636; --edge3: #39522d; --gold: #cfe88f; --gold-rgb: 207,232,143; --text: #eaf3df; --text2: #c5d4b6; --text3: #93a585; --text4: #6c7b62; --cmd: #e6f6b4; --on-gold: #101a0b; }
 [data-theme="crimson"] { --bg: #140a0a; --bg2: #2e1513; --card1: rgba(48,22,20,.97); --card2: rgba(23,11,10,.97); --sheet1: #331a17; --sheet2: #180c0b; --bar1: rgba(40,18,16,.98); --bar2: rgba(15,7,7,.99); --well: #0d0706; --btn: #6a2a22; --btn2: #84372c; --btn3: #2b1513; --tile: #1d0f0e; --tile2: #40201b; --tile3: #221210; --edge: #c2603f; --edge-rgb: 194,96,63; --edge2: #743a2a; --edge3: #5e3024; --gold: #ffb877; --gold-rgb: 255,184,119; --text: #f6e6dc; --text2: #dcc3b5; --text3: #ad9285; --text4: #806a60; --cmd: #ffd9a8; --on-gold: #1f0d08; }
 [data-theme="arcane"] { --bg: #100b18; --bg2: #251a38; --card1: rgba(38,27,58,.97); --card2: rgba(18,12,29,.97); --sheet1: #2a1e40; --sheet2: #130d1e; --bar1: rgba(32,22,50,.98); --bar2: rgba(11,7,18,.99); --well: #0a0710; --btn: #46307a; --btn2: #5a3f99; --btn3: #201634; --tile: #17102a; --tile2: #33244f; --tile3: #1c1430; --edge: #9a73e0; --edge-rgb: 154,115,224; --edge2: #55408a; --edge3: #463470; --gold: #dcbcff; --gold-rgb: 220,188,255; --text: #f0e9fb; --text2: #cdc1e2; --text3: #9d90b6; --text4: #746a8a; --cmd: #ead6ff; --on-gold: #170c2a; }
-[data-theme="slate"] { --bg: #0e1012; --bg2: #1c2024; --card1: rgba(30,34,38,.97); --card2: rgba(19,22,25,.97); --sheet1: #22272c; --sheet2: #14171a; --bar1: rgba(26,30,34,.98); --bar2: rgba(12,14,16,.99); --well: #0a0c0d; --btn: #2c343b; --btn2: #3a454e; --btn3: #1b2025; --tile: #171b1f; --tile2: #24303a; --tile3: #1a1f24; --edge: #55636f; --edge-rgb: 120,140,155; --edge2: #39434c; --edge3: #2f373f; --gold: #5fd9cb; --gold-rgb: 95,217,203; --text: #eef2f4; --text2: #c3ccd2; --text3: #8f9aa2; --text4: #6a747b; --cmd: #b6f2ea; --on-gold: #062421; --head: "Segoe UI", system-ui, -apple-system, sans-serif; }
+[data-theme="slate"] { --bg: #0e1012; --bg2: #1c2024; --card1: rgba(30,34,38,.97); --card2: rgba(19,22,25,.97); --sheet1: #22272c; --sheet2: #14171a; --bar1: rgba(26,30,34,.98); --bar2: rgba(12,14,16,.99); --well: #0a0c0d; --btn: #2c343b; --btn2: #3a454e; --btn3: #1b2025; --tile: #171b1f; --tile2: #24303a; --tile3: #1a1f24; --edge: #55636f; --edge-rgb: 120,140,155; --edge2: #39434c; --edge3: #2f373f; --gold: #5fd9cb; --gold-rgb: 95,217,203; --text: #eef2f4; --text2: #c3ccd2; --text3: #8f9aa2; --text4: #6a747b; --cmd: #b6f2ea; --on-gold: #062421; }
+
+/* Fonts, a second choice beside the colours (data-font on <html>). head: headings, names and labels · body: the rest.
+   Only fonts that come with the common systems are named, so nothing is downloaded. */
+:root { --head: Georgia, "Palatino Linotype", serif; --body: "Segoe UI", system-ui, -apple-system, sans-serif; }
+[data-font="modern"] { --head: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif; --body: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif; }
+[data-font="storybook"] { --head: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif; --body: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif; }
+[data-font="friendly"] { --head: "Trebuchet MS", "Lucida Grande", Verdana, sans-serif; --body: "Trebuchet MS", "Lucida Grande", Verdana, sans-serif; }
+[data-font="bold"] { --head: "Arial Black", "Segoe UI Black", "Helvetica Neue", Impact, sans-serif; --body: "Segoe UI", system-ui, -apple-system, sans-serif; }
+[data-font="terminal"] { --head: Consolas, "Cascadia Mono", Menlo, "Courier New", monospace; --body: Consolas, "Cascadia Mono", Menlo, "Courier New", monospace; }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text);
-  font-family: "Segoe UI", system-ui, -apple-system, sans-serif; font-size: 14px; }
+  font-family: var(--body); font-size: 14px; }
 body { background: radial-gradient(ellipse at top, var(--bg2), var(--bg) 70%) fixed; }
 .hidden { display: none !important; }
 .wrap { max-width: 440px; margin: 0 auto; padding: 10px; }
@@ -42,11 +51,19 @@ button:hover { background: var(--btn2); }
 
 /* the theme picker: one round swatch per theme */
 .themes { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; padding: 4px 8px; border: 1px solid var(--edge2); border-radius: 6px; background: rgba(0,0,0,.3); font-size: 12.5px; color: var(--text2); }
+.themes > span { flex: none; width: 42px; }
 .themes button { flex: none; width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 2px solid #000; box-shadow: 0 0 0 1px var(--edge2); }
 .themes button:hover { filter: brightness(1.25); }
 .themes button.on { box-shadow: 0 0 0 2px #fff; }
-.themes b { margin-left: auto; color: var(--gold); font-family: var(--head); }
+.themes b { margin-left: auto; color: var(--gold); font-family: var(--head); white-space: nowrap; }
 .ext .themes { margin-bottom: 6px; padding: 3px 6px; gap: 4px; }
+.ext .themes > span { display: none; }   /* no room for the labels in a 318 px panel */
+.ext #fonts button { width: 27px; }
+/* the font picker: the same strip, with a sample of each font */
+#themes { margin-bottom: 0; border-bottom: none; border-radius: 6px 6px 0 0; }
+#fonts { border-radius: 0 0 6px 6px; }
+#fonts button { width: 30px; height: 22px; border-radius: 5px; border: 1px solid var(--edge2); box-shadow: none; background: var(--btn3); color: var(--text); font-size: 13px; font-weight: 700; line-height: 1; }
+#fonts button.on { background: var(--btn2); border-color: var(--gold); box-shadow: none; }
 
 .wide { display: block; width: 100%; margin-bottom: 8px; font-weight: 700; }
 .card .wide { margin: 10px 0 0; }
