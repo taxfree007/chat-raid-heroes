@@ -361,7 +361,7 @@ function drawSkills(login, h, count) {
     box.appendChild(b);
   });
   const same = skPick[0] === act[0] && skPick[1] === act[1], nums = skPick.map(id => all.find(S => S.id === id).n);
-  $('skhint').textContent = same ? 'The hero uses both on its own, as soon as each is ready. Tap a slot to read the skills and change it.'
+  $('skhint').textContent = same ? 'The hero uses both on its own when they are ready, sooner at a higher level. Tap a slot to read the skills and change it.'
     : `Paste this in stream chat as ${d.name} to use these two. It cannot be changed in the middle of a fight.`;
   $('skpick').classList.toggle('hidden', same);
   if (!same) { $('skcmd').value = '!skills ' + nums.join(' ') + (h.on || count < 2 ? '' : ' hero' + (h.n + 1)); $('skcopy').textContent = 'Copy'; $('sksend').textContent = 'Send'; }
@@ -881,11 +881,11 @@ function drawPlay() {
     box.appendChild(row);
     return;
   }
-  playMsg('Keys: D dodge · R roll · ← → move · J join. Skills cast themselves.');
+  playMsg('Keys: D dodge · R roll · ← → move · J join. Heroes cast and dodge on their own; Dodge makes yours react at once.');
   const row = el('div', 'playrow');
   const grid = el('div', 'pgrid');
   grid.appendChild(btn('send', 'Join', 'Sends !join: your hero walks onto the screen and takes part in the next fight', ACTS.join));
-  grid.appendChild(btn('', 'Dodge', 'Sends !dodge: get out of trouble when !dodge shows over your hero, tear a web, help interrupt the boss', ACTS.dodge));
+  grid.appendChild(btn('', 'Dodge', 'Sends !dodge: your hero reacts at once instead of in its own time. Use it when !dodge shows over your hero', ACTS.dodge));
   grid.appendChild(btn('', 'Roll', 'Sends !roll: roll for the item on screen', ACTS.roll));
   grid.appendChild(btn('', 'Leave', 'Sends !leave: your hero walks off screen. Join brings it back', ACTS.leave));
   grid.appendChild(btn('', '◀ Left', 'Sends !left: one step away from the boss', ACTS.left));
