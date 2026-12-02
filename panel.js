@@ -98,7 +98,7 @@ const SAMPLE = {
       { id: 'm2xr', name: 'Scorched Warhelm', slot: 'head', type: 'plate', rarity: 'rare', power: 14, icon: '🪖', style: 0, tint: 4 }],
     alts: [null,
       { race: 'troll', cls: 'shaman', level: 6, xp: 40, kills: 9, look: { hair: 5, hairColor: 9, acc: 2 }, gear: {
-        weapon: { name: 'Stormcaller Totem Staff', slot: 'weapon', type: 'staff', rarity: 'rare', power: 16, icon: '🪄', style: 1, tint: 2 } } },
+        weapon: { name: 'Stormcaller Warhammer', slot: 'weapon', type: 'mace', rarity: 'rare', power: 16, icon: '🔨', style: 1, tint: 2 } } },
       { race: 'gnome', cls: 'mage', level: 2, xp: 10, kills: 1, look: { body: 1, hair: 9, hairColor: 8 }, gear: {} }] },
   mirela: { name: 'Mirela', race: 'elf', cls: 'mage', level: 9, xp: 60, kills: 17, look: { body: 1, skin: 1, hair: 6, hairColor: 5, dye: 5 }, gear: {
     weapon: { name: 'Frostbound Moonstaff', slot: 'weapon', type: 'staff', rarity: 'epic', power: 26, icon: '🪄', style: 0, tint: 1 },
