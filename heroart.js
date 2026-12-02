@@ -35,6 +35,7 @@ const RACE_KEYS = Object.keys(RACES);
 // stat = the class's main stat (damage and healing). hp/dmg are level-1 values: hp / 10 is the starting Stamina,
 // dmg the starting main stat. heal = chance that an action is a heal instead of an attack.
 // range 'melee' classes fight next to the boss and take its swings; 'ranged' classes stand back.
+// hybrid (the Druid): stands with the melee and claws in cat form, then takes its own shape again to heal and cast.
 const CLASSES = {
   warrior: { stat: 'str', name: 'Warrior', color: '#d0453a', armor: 'plate',   range: 'melee',  tank: true, hp: 1700, dmg: 100, heal: 0,    weapons: ['sword', 'axe', 'mace'], ability: 'Cleave', skill: 'Shield Wall', skillText: 'Takes 60% less damage and holds the boss on you for 6 seconds.' },
   paladin: { stat: 'str', name: 'Paladin', color: '#f5c542', armor: 'plate',   range: 'melee',  tank: true, hp: 1600, dmg: 90,  heal: 0.25, weapons: ['mace', 'sword'],        ability: 'Holy Strike', skill: 'Lay on Hands', skillText: 'Heals the most hurt hero for 60% and makes them immune for 4 seconds.' },
@@ -44,7 +45,7 @@ const CLASSES = {
   shaman:  { stat: 'str', name: 'Shaman',  color: '#2bb3a3', armor: 'mail',    range: 'melee',  hp: 1300, dmg: 110, heal: 0.35, weapons: ['mace', 'axe'],          ability: 'Stormstrike', skill: 'Bloodlust', skillText: 'The whole raid attacks 50% faster for 7 seconds.' },
   mage:    { stat: 'int', name: 'Mage',    color: '#4aa3ff', armor: 'cloth',   range: 'ranged', hp: 850,  dmg: 150, heal: 0,    weapons: ['staff', 'dagger'],      ability: 'Fireball', skill: 'Pyroblast', skillText: 'One enormous fireball.' },
   warlock: { stat: 'int', name: 'Warlock', color: '#a05cd6', armor: 'cloth',   range: 'ranged', hp: 900,  dmg: 140, heal: 0,    weapons: ['staff', 'dagger'],      ability: 'Shadow Bolt', skill: 'Curse of Doom', skillText: 'Burns the boss for 8 seconds and feeds you health.' },
-  druid:   { stat: 'int', name: 'Druid',   color: '#a3c644', armor: 'leather', range: 'ranged', hp: 1100, dmg: 110, heal: 0.35, weapons: ['staff', 'mace'],        ability: 'Wrath of Thorns', skill: 'Rebirth', skillText: 'Brings a fallen hero back to life. Nobody down: heals the three most hurt.' },
+  druid:   { stat: 'agi', name: 'Druid',   color: '#a3c644', armor: 'leather', range: 'melee',  hybrid: true, hp: 1200, dmg: 115, heal: 0.35, weapons: ['staff', 'mace'], ability: 'Shred', skill: 'Rebirth', skillText: 'Brings a fallen hero back to life. Nobody down: heals the three most hurt.' },
 };
 const CLASS_KEYS = Object.keys(CLASSES);
 // Where gear is worn. An item's own slot (item.slot) is one of ITEM_SLOTS; a ring fits either ring slot.
@@ -275,10 +276,10 @@ const SKILLS = {
   ],
   druid: [
     SK('rebirth', 'Rebirth', 30, 'main', 'heal', 'Brings a fallen hero back to life. Nobody down: heals the three most hurt.'),
-    SK('moonfire', 'Moonfire', 8, 'main', 'dmg', 'Hits for 1.8 times your damage and burns for 6 seconds.'),
+    SK('shred', 'Shred', 7, 'main', 'dmg', 'In cat form: claws the boss for 2.6 times your damage.'),
     SK('rejuv', 'Rejuvenation', 9, 'main', 'heal', 'Heals the three most hurt heroes over 6 seconds.'),
-    SK('bark', 'Ironbark', 16, 'sta', 'def', 'The most hurt hero takes 50% less damage for 8 seconds and is shielded for 20% of your health.'),
-    SK('starfall', 'Starfall', 16, 'haste', 'dmg', 'Eight stars fall on the boss. Haste adds more.'),
+    SK('moonfire', 'Moonfire', 8, 'main', 'dmg', 'A bolt from your staff for 1.8 times your damage that burns for 6 seconds.'),
+    SK('bite', 'Ferocious Bite', 12, 'crit', 'dmg', 'In cat form: a bite that grows with your Crit, with 30% more crit chance.'),
     SK('tranq', 'Tranquility', 26, 'main', 'heal', 'Heals the whole raid every second for 4 seconds.'),
     SK('treants', 'Force of Nature', 30, 'main', 'dmg', 'Three treants fight for 12 seconds: they hit the boss and heal the most hurt hero.'),
   ],
@@ -1369,6 +1370,48 @@ function drawRing(o, t, seed) {
 // One item on its own, fitted into a box w wide and h tall whose top left corner is the origin: the loot window
 // and the gallery. cls is a class that can use it, because armour is shaped by the class that wears it.
 const fits = new Map(); let probe = null;
+// The Druid's cat form, drawn like drawHero: feet at 0, facing right. Its fur takes the hero's hair colour, the
+// collar its dye (or the class colour). pose: t, seed, moving, lunge (a pounce with a claw swipe).
+function drawCat(c, d, pose) {
+  ctx = c;
+  const p = pose || {}, t = p.t || 0, seed = p.seed || 0, lunge = p.lunge || 0;
+  const R = RACES[d.race], L = lookOf(d), K = CLASSES[d.cls];
+  const k = 0.8 + 0.3 * R.h, fur = mix(HAIR_COLORS[L.hairColor][1], '#2a2432', 0.45), dark = shade(fur, -0.4), light = shade(fur, 0.3);
+  const band = DYES[L.dye][1] || K.color, run = t * 13 + seed, gait = p.moving ? Math.sin(run) : 0, breathe = p.moving ? 0 : Math.sin(t * 2.4 + seed);
+  ctx.save(); ctx.scale(k, k);
+  ctx.translate(lunge * 16, -Math.abs(gait) * 3 - lunge * 7); ctx.rotate(-lunge * 0.12);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const sw = Math.sin(t * 3 + seed) * 5;   // the tail
+  ctx.strokeStyle = fur; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(-25, -27); ctx.quadraticCurveTo(-40, -28 + sw, -43, -43 + sw); ctx.stroke();
+  ctx.strokeStyle = dark; ctx.lineWidth = 5.4; ctx.beginPath(); ctx.moveTo(-42.5, -40 + sw); ctx.lineTo(-43, -44 + sw); ctx.stroke();
+  const leg = (x, ph, col) => {
+    const sx = p.moving ? Math.sin(run + ph) * 7 : 0, lift = p.moving ? Math.max(0, Math.cos(run + ph)) * 3 : 0;
+    ctx.strokeStyle = col; ctx.lineWidth = 6.5; ctx.beginPath(); ctx.moveTo(x, -21); ctx.lineTo(x + sx * 0.6, -11 - lift); ctx.lineTo(x + sx, -2.5 - lift); ctx.stroke();
+    ctx.fillStyle = col; oval(x + sx + 1.6, -2 - lift, 4.3, 2.5);
+  };
+  leg(-18, Math.PI, dark); leg(13, 0.4, dark);   // the far legs
+  ctx.fillStyle = fur; ctx.beginPath(); ctx.ellipse(-3, -25 + breathe * 0.4, 25, 11.5, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = light; oval(-1, -17.5, 17, 3.6);
+  ctx.fillStyle = dark; for (const x of [-16, -8, 0]) poly([x, -36, x + 4, -36.2, x + 1.5, -28]);   // stripes
+  leg(-12, 0, fur); leg(18, Math.PI + 0.4, fur);   // the near legs
+  const hx = 25, hy = -35;
+  ctx.fillStyle = fur; poly([9, -33, 21, -42, 29, -29, 13, -18]); circle(hx, hy, 9.5);
+  poly([hx - 7, hy - 5, hx - 4, hy - 16, hx + 1, hy - 8]); poly([hx + 1, hy - 8, hx + 5, hy - 17, hx + 8.5, hy - 5]);
+  ctx.fillStyle = '#c98a94'; poly([hx - 5.4, hy - 7, hx - 4, hy - 12.5, hx - 1.2, hy - 8]); poly([hx + 3, hy - 8.5, hx + 5, hy - 13.5, hx + 6.8, hy - 7]);
+  ctx.fillStyle = light; oval(hx + 7, hy + 3.5, 5.5, 4);
+  ctx.fillStyle = '#22161a'; circle(hx + 11.6, hy + 1.6, 1.7);
+  ctx.strokeStyle = '#22161a'; ctx.lineWidth = 1; line([hx + 9, hy + 6.5, hx + 11, hy + 7.5]);
+  glowOn('#d8ff6a', 7); ctx.fillStyle = '#e6ff7a'; oval(hx + 4.2, hy - 2, 2.6, 1.7); glowOff();
+  ctx.fillStyle = '#1a1210'; oval(hx + 4.6, hy - 2, 0.7, 1.5);
+  ctx.strokeStyle = band; ctx.lineWidth = 3.2; line([14, -38, 19, -22]);   // the collar, with a leaf
+  ctx.fillStyle = '#5cb04a'; ctx.save(); ctx.translate(17.5, -26); ctx.rotate(0.5); oval(0, 0, 2.2, 4.2); ctx.restore();
+  if (lunge > 0.35) {   // the claw swipe
+    ctx.save(); ctx.globalAlpha *= Math.min(1, (lunge - 0.35) / 0.5); glowOn('#fff3c0', 8); ctx.strokeStyle = '#fff6dc'; ctx.lineWidth = 2.2;
+    for (const i of [-1, 0, 1]) { ctx.beginPath(); ctx.arc(hx + 6, hy + 9 + i * 6, 15, -0.95, 0.65); ctx.stroke(); }
+    glowOff(); ctx.restore();
+  }
+  ctx.restore();
+}
 function drawItem(c, it, cls, w, h, t) {
   const I = itemLook(it), K = CLASSES[cls];
   const paint = (cc, tt) => {
@@ -1603,8 +1646,12 @@ const drawSkillIcon = (() => {
     rebirth: ['#5f7f2c', '#101a06', () => { at(0, -4, 0, 1, () => rays(9, 17, 27, 'rgba(255,245,170,.4)', 2, -PI / 2)); oval(0, 25, 21, 7, '#6a4526'); glow('#b6ff6a', 10); bez([0, 23, 0, 9, -2, 3, 0, -6], '#6fcf3a', 3.6); at(-8, -8, -0.9, 1, () => leaf(10, '#8de04a', '#3f8a1e')); at(8.5, -12, 0.8, 1, () => leaf(12, '#8de04a', '#3f8a1e')); glow(); }],
     moonfire: ['#2c2c92', '#04041c', () => { glow('#bcd0ff', 12); at(3, -9, -0.5, 1, () => moon(15, '#eef2ff')); glow('#7fa8ff', 10); at(-5, 16, 0, 1, () => flame(11, ['#3f6ae0', '#8ab4ff', '#f0f6ff'])); glow(); spark(20, 13, 4); spark(-20, -15, 3.5); }],
     rejuv: ['#2c8f3c', '#06180a', () => { ring(0, 0, 25, 'rgba(190,255,170,.6)', 2.2, 0.7, 3.5); glow('#b6ff8a', 10); at(0, 0, 0.7, 1, () => { leaf(23, '#5fd04a', '#2a7a22', 0.55); glow(); for (const y of [-8, 2, 11]) { line([0, y, 7, y - 6], '#2a7a22', 1.3); line([0, y, -7, y - 6], '#2a7a22', 1.3); } }); spark(18, -17, 5, '#f6ffd0'); spark(-18, 15, 4, '#f6ffd0'); }],
-    bark: ['#70502c', '#140c06', () => { glow('#b6ff6a', 7); shield(23, '#8a5c34', '#4f3119', () => { line([-8, -14, -6, -2, -9, 10], '#4f3119', 2); line([2, -15, 4, -4, 1, 8, 3, 15], '#4f3119', 2); line([10, -13, 9, 3], '#4f3119', 2); }); glow('#8dff5a', 6); at(13, -17, 0.9, 1, () => leaf(9, '#7fd84a', '#2f7a1e')); glow(); }],
-    starfall: ['#3f2c92', '#06041c', () => { for (const [x, y, s] of [[11, 13, 9], [-12, 1, 7], [15, -13, 5.5], [-7, 21, 5]]) { line([x - s * 2.4, y - s * 3, x, y], 'rgba(255,240,180,.4)', s * 0.5); glow('#ffe9a0', 8); at(x, y, 0.3, 1, () => star(5, s, s * 0.42, '#fff3b0')); glow(); } }],
+    shred: ['#7a4a1a', '#180c04', () => { at(-12, 15, -0.35, 1, () => paw(10, 'rgba(232,212,160,.5)')); glow('#ffb36a', 9); for (const x of [-11, 0, 11]) bez([x - 8, -23, x - 3, -9, x + 2, 5, x + 8, 22], '#fff1d6', 3.4); glow(); }],
+    bite: ['#8a2a2a', '#1a0404', () => {
+      oval(0, 0, 24, 19, '#2a0808'); oval(0, 0, 19, 13, '#5a1414');
+      for (let i = 0; i < 5; i++) { const x = -14 + i * 7, big = i === 0 || i === 4; fill([x - 3, -12, x + 3, -12, x, big ? 4 : -3], '#f4efe2'); fill([x - 3, 12, x + 3, 12, x, big ? -4 : 3], '#e8e0cc'); }
+      glow('#ff4a3a', 6); at(16, 17, 0, 1, () => drop(5, '#e03030', '#ff9a8a')); glow();
+    }],
     tranq: ['#2c7092', '#04141c', () => { ovalLine(0, 18, 14, 4, 'rgba(190,240,255,.55)', 1.6); ovalLine(0, 18, 24, 7, 'rgba(190,240,255,.35)', 1.6); glow('#ffc0e6', 10); for (const a of [-1.15, 1.15, -0.58, 0.58, 0]) at(0, 16, a, 1, () => at(0, -14, 0, 1, () => leaf(14, a ? (Math.abs(a) > 1 ? '#e07ab4' : '#f29ac8') : '#ffd6ec', null, 0.5))); glow(); dot(0, 13, 3, '#ffe36a'); }],
     treants: ['#2c702c', '#061206', () => {
       fill([-6, 27, -4, 2, 4, 2, 6, 27], '#7a5230'); line([-5, 13, -16, 7], '#7a5230', 3.4); line([5, 13, 16, 7], '#7a5230', 3.4);
@@ -1630,5 +1677,5 @@ const drawSkillIcon = (() => {
 window.ChatRaidArt = { ITEM_SLOTS, slotsFor, SLOT_WEIGHT, HASTE_CAP, RINGS, CLOAKS, SKILLS, SKILL_UNLOCKS, skillStat, skillList, activeSkills, drawSkillIcon,
   RACES, RACE_KEYS, CLASSES, CLASS_KEYS, SLOTS, SLOT_NAMES, ICONS, RARITY, RARITY_KEYS, MAX_LEVEL, xpNeed, typeLabel, gearPower, itemLevel, heroItemLevel, itemKey, allItems, ownedCopy, itemsFor, itemReq, itemLines, fillTip, STATS, rollStats, itemStats, mainStat, statLine, statsOf, heroHeight, shade,
   starterName, BODIES, HAIR_STYLES, HAIR_COLORS, BEARDS, EYES, MARKS, DYES, BUILDS, HEIGHTS, FACES, FEATURE, FEATURE_SIZES, ACCESSORIES, ACCENTS, PETS, HEAD_SIZES, JAWS, EYE_SHAPES, BROWS, NOSES, RAGS, RAG_STYLES, FEET,
-  LOOK_FIELDS, defaultLook, lookOf, relook, encodeLook, decodeLook, drawHero, drawItem, FX, TINTS, BASE_CRIT, CRIT_CAP, CRIT_MULT, WEAPON_NAMES, ARMOR_NAMES, TRINKETS };
+  LOOK_FIELDS, defaultLook, lookOf, relook, encodeLook, decodeLook, drawHero, drawCat, drawItem, FX, TINTS, BASE_CRIT, CRIT_CAP, CRIT_MULT, WEAPON_NAMES, ARMOR_NAMES, TRINKETS };
 })();

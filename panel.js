@@ -753,7 +753,7 @@ function drawBuilder(focusKey) {
     const grid = el('div', 'tiles');
     for (const k of A.CLASS_KEYS) {
       const C = A.CLASSES[k], role = C.tank ? 'tank' : C.heal >= 0.3 ? 'healer' : 'damage';
-      grid.appendChild(tile('cls' + k, k === B.cls, heroTile({ race: B.race, cls: k, gear: gearSet('rare', k), look: L }), C.name, C.color, `${cap(C.range)} ${role}\n${A.STATS[C.stat]} · ${cap(C.armor)}\n${C.skill}`,
+      grid.appendChild(tile('cls' + k, k === B.cls, heroTile({ race: B.race, cls: k, gear: gearSet('rare', k), look: L }), C.name, C.color, `${C.hybrid ? 'Hybrid' : cap(C.range)} ${role}\n${A.STATS[C.stat]} · ${cap(C.armor)}\n${C.skill}`,
         () => { B.cls = k; B.step = 3; }));
     }
     box.appendChild(grid);
