@@ -51,14 +51,14 @@ const CLASSES = {
 };
 const CLASS_KEYS = Object.keys(CLASSES);
 // Where gear is worn. An item's own slot (item.slot) is one of ITEM_SLOTS; a ring fits either ring slot.
-const SLOTS = ['weapon', 'head', 'shoulders', 'chest', 'back', 'gloves', 'belt', 'legs', 'ring1', 'ring2', 'trinket'];
-const ITEM_SLOTS = ['weapon', 'head', 'shoulders', 'chest', 'back', 'gloves', 'belt', 'legs', 'ring', 'trinket'];
-const SLOT_NAMES = { weapon: 'Weapon', head: 'Head', shoulders: 'Shoulders', chest: 'Chest', back: 'Back', gloves: 'Gloves', belt: 'Belt', legs: 'Legs', ring: 'Ring', ring1: 'Ring', ring2: 'Ring', trinket: 'Trinket' };
+const SLOTS = ['weapon', 'head', 'shoulders', 'chest', 'back', 'gloves', 'belt', 'legs', 'ring1', 'ring2', 'trinket', 'pet'];
+const ITEM_SLOTS = ['weapon', 'head', 'shoulders', 'chest', 'back', 'gloves', 'belt', 'legs', 'ring', 'trinket', 'pet'];
+const SLOT_NAMES = { weapon: 'Weapon', head: 'Head', shoulders: 'Shoulders', chest: 'Chest', back: 'Back', gloves: 'Gloves', belt: 'Belt', legs: 'Legs', ring: 'Ring', ring1: 'Ring', ring2: 'Ring', trinket: 'Trinket', pet: 'Pet' };
 const ICONS = { sword: '⚔️', axe: '🪓', mace: '🔨', dagger: '🗡️', staff: '🪄', bow: '🏹', head: '🪖', shoulders: '🛡️', chest: '🥋', back: '🧥', gloves: '🧤', belt: '🪢', legs: '👖',
-  ring: '💍', ring1: '💍', ring2: '💍', trinket: '🔮', weapon: '⚔️' };
+  ring: '💍', ring1: '💍', ring2: '💍', trinket: '🔮', pet: '🐾', weapon: '⚔️' };
 const slotsFor = it => (it.slot === 'ring' ? ['ring1', 'ring2'] : [it.slot]);
 // Small pieces carry less than the big ones: an item's power is scaled by its slot.
-const SLOT_WEIGHT = { weapon: 1, head: 1, chest: 1, legs: 1, trinket: 1, shoulders: 0.75, back: 0.65, gloves: 0.65, belt: 0.6, ring: 0.5 };
+const SLOT_WEIGHT = { weapon: 1, head: 1, chest: 1, legs: 1, trinket: 1, pet: 1, shoulders: 0.75, back: 0.65, gloves: 0.65, belt: 0.6, ring: 0.5 };
 // tier decides how a worn piece is drawn: 0 is the starter rags every hero begins in
 // gold = what a hero gets for selling one (!sell).
 const RARITY = {
@@ -73,7 +73,7 @@ const RARITY = {
 };
 const RARITY_KEYS = Object.keys(RARITY);
 const cap = s => s[0].toUpperCase() + s.slice(1);
-const typeLabel = it => it.slot === 'weapon' ? cap(it.type) : it.slot === 'trinket' ? 'Trinket' : it.slot === 'ring' ? 'Ring' : it.slot === 'back' ? 'Cloak' : `${cap(it.type)} ${cap(it.slot)}`;
+const typeLabel = it => it.slot === 'weapon' ? cap(it.type) : it.slot === 'trinket' ? 'Trinket' : it.slot === 'pet' ? 'Pet' : it.slot === 'ring' ? 'Ring' : it.slot === 'back' ? 'Cloak' : `${cap(it.type)} ${cap(it.slot)}`;
 const MAX_LEVEL = 60;
 const xpNeed = lvl => 100 + 25 * (lvl - 1);
 const gearPower = d => SLOTS.reduce((p, s) => p + (d.gear[s] ? d.gear[s].power : 0), 0);
@@ -102,12 +102,13 @@ const rollStats = (power, stat, share, crit, haste) => Object.assign({ sta: Math
 const itemStats = (it, cls) => it.stats || rollStats(it.power || 0, CLASSES[cls].stat, it.slot === 'weapon' ? 0.25 : 0.5);
 const mainStat = (it, cls) => Object.keys(itemStats(it, cls)).find(k => k !== 'sta' && STATS[k]);
 function statLine(it, cls, short) {
+  if (it.slot === 'pet') { const B = petBuff(it); return B ? B.short : ''; }
   const g = itemStats(it, cls), out = Object.keys(STATS).filter(k => g[k]).map(k => `+${g[k]} ${(short ? STAT_SHORT : STATS)[k]}`);
   if (g.crit) out.push(`+${g.crit}% Crit`);
   if (g.haste) out.push(`+${g.haste}% Haste`);
   return out.join(short ? ' ' : ' · ');
 }
-const sellPrice = it => (it && RARITY[it.rarity] && RARITY[it.rarity].gold) || 1;
+const sellPrice = it => ((it && RARITY[it.rarity] && RARITY[it.rarity].gold) || 1) * (it && it.slot === 'pet' ? 2 : 1);   // pets are rarer, so worth twice as much
 const SHOP_MARKUP = 5;   // an item in the shop costs this many times what selling it gives
 const buyPrice = it => sellPrice(it) * SHOP_MARKUP;
 const goldOf = c => Math.max(0, Math.floor(+(c && c.gold)) || 0);   // a viewer's gold: one purse for all their heroes
@@ -118,7 +119,9 @@ function itemLines(it, cls, level) {
   const R = RARITY[it.rarity], g = itemStats(it, cls), out = [];
   out.push({ k: 'name', text: it.name, color: R ? R.color : '' });
   out.push({ k: 'ilvl', text: 'Item Level ' + itemLevel(it), right: R ? R.name : '', rcolor: R ? R.color : '' });
-  out.push({ k: 'kind', text: SLOT_NAMES[it.slot] || cap(it.slot), right: it.slot === 'back' ? 'Cloak' : it.slot === 'ring' || it.slot === 'trinket' ? '' : cap(it.type) });
+  out.push({ k: 'kind', text: SLOT_NAMES[it.slot] || cap(it.slot), right: it.slot === 'back' ? 'Cloak' : it.slot === 'ring' || it.slot === 'trinket' ? '' : it.slot === 'pet' ? (PET_DATA[it.type] || { name: '' }).name : cap(it.type) });
+  const B = it.slot === 'pet' && petBuff(it);
+  if (B) out.push({ k: 'equip', text: (B.every || B.kind === 'rebirth' ? 'Active: ' : 'Passive: ') + B.text });
   for (const s of Object.keys(STATS)) if (g[s]) out.push({ k: 'stat', text: `+${g[s]} ${STATS[s]}` });
   if (g.crit) out.push({ k: 'equip', text: `Equip: Increases your chance to crit by ${g.crit}%.` });
   if (g.haste) out.push({ k: 'equip', text: `Equip: Skills recharge ${g.haste}% faster (Haste).` });
@@ -137,14 +140,76 @@ function fillTip(box, lines) {   // writes those lines into an element
     box.appendChild(row);
   }
 }
-function statsOf(d) {
+// noPet = what the hero would have without its pet: a boss is sized by that, so a pet is a real advantage.
+function statsOf(d, noPet) {
   const K = CLASSES[d.cls], L = 1 + 0.06 * (d.level - 1);
   let sta = Math.round(K.hp / 10 * L), main = Math.round(K.dmg * L), crit = BASE_CRIT, haste = 0;
   for (const s of SLOTS) if (d.gear[s]) { const g = itemStats(d.gear[s], d.cls); sta += g.sta || 0; main += g[K.stat] || 0; crit += g.crit > 0 ? g.crit : 0; haste += g.haste > 0 ? g.haste : 0; }
-  crit = Math.min(CRIT_CAP, crit); haste = Math.min(HASTE_CAP, haste);
-  return { sta, main, stat: K.stat, hp: sta * 10, dmg: main, critPct: crit, crit: crit / 100, hastePct: haste, haste: haste / 100 };
+  const pet = noPet ? null : petBuff(d.gear.pet), up = kind => (pet && pet.kind === kind ? pet.v : 0);
+  crit = Math.min(CRIT_CAP, crit + up('crit')); haste = Math.min(HASTE_CAP, haste + up('haste'));
+  return { sta, main, stat: K.stat, pet, hp: Math.round(sta * 10 * (1 + up('hp') / 100)), dmg: main, critPct: crit, crit: crit / 100, hastePct: haste, haste: haste / 100 };
 }
 const heroHeight = d => { const L = lookOf(d); return 46 * RACES[d.race].h * HEIGHTS[L.height][1] + RACES[d.race].head * 2 * HEAD_SIZES[L.head][1]; };
+// ───────────────────────── pets ─────────────────────────
+// A pet is an item in a slot of its own. Any class can roll for it and it has no stats, only one buff, which grows with
+// its rarity. v = the buff's strength for [uncommon, rare, epic, legendary, mythic]; null = this pet is not found that
+// common. every = seconds between its turns (active pets). names and cols ([fur, second colour, glow]) go with v.
+// What an active pet does in a fight is in PET_ACT in game.js; passive ones are read in statsOf, hurtHero and victory.
+const PET_DATA = {
+  cat: { name: 'Cat', icon: '🐱', kind: 'crit', v: [3, 5, 7, 10, 13], text: v => `Your chance to crit is ${v}% higher.`, short: v => `+${v}% Crit`,
+    names: ['Alley Cat', 'Silver Lynx Kitten', 'Nightshade Kitten', 'Sunmane Cub', 'Astral Sabercub'],
+    cols: [['#8f7c66', '#d8c5a6', '#ffe14a'], ['#a9bacb', '#eef4fa', '#7fd0ff'], ['#43346a', '#8b62d6', '#c98bff'], ['#eaa640', '#b8561c', '#ffd35a'], ['#33204e', '#ff5f8a', '#ff6ad5']] },
+  rabbit: { name: 'Rabbit', icon: '🐰', kind: 'haste', v: [4, 6, 9, 12, 16], text: v => `Your skills recharge ${v}% faster (Haste).`, short: v => `+${v}% Haste`,
+    names: ['Meadow Rabbit', 'Snow Hare', 'Moonleap Hare', 'Golden Hare', 'Timeskip Hare'],
+    cols: [['#b39a78', '#e9d7bb', '#ffffff'], ['#eef1f6', '#f0b8c0', '#9fd8ff'], ['#6d5fb0', '#d0b8ff', '#b58cff'], ['#f0c04a', '#fff2c4', '#ffd95a'], ['#2f6f86', '#8ff6ff', '#5ff0ff']] },
+  dog: { name: 'Dog', icon: '🐶', kind: 'guard', v: [3, 5, 7, 10, 13], text: v => `You take ${v}% less damage.`, short: v => `${v}% less damage taken`,
+    names: ['Stray Pup', 'Shepherd Pup', 'Ironhide Hound', 'Lionheart Hound', 'Hellgate Hound'],
+    cols: [['#a8703a', '#e9d9bd', '#c8322a'], ['#4f4a48', '#d8a05a', '#3f7fd6'], ['#6b6f86', '#b9c0d8', '#b55cff'], ['#d8912e', '#fff0cc', '#ffd35a'], ['#3a1a1c', '#8a2a22', '#ff5a2a']] },
+  turtle: { name: 'Turtle', icon: '🐢', kind: 'hp', v: [4, 6, 9, 13, 17], text: v => `Your health is ${v}% higher.`, short: v => `+${v}% Health`,
+    names: ['Pond Turtle', 'Mossback Turtle', 'Amethyst Tortoise', 'Mountainshell Tortoise', 'Worldshell Tortoise'],
+    cols: [['#7a9a4a', '#6a4f2e', '#a3c644'], ['#5a8f7a', '#2f6f4a', '#58d0a0'], ['#8a86a8', '#5a3a8f', '#c58bff'], ['#c9a05a', '#8a6a2e', '#ffc84a'], ['#4a7f9a', '#1f3f6f', '#ff4a6a']] },
+  frog: { name: 'Frog', icon: '🐸', kind: 'regen', every: 6, v: [1.2, 1.6, 2.2, 3, 4], text: v => `Every 6 seconds you regain ${v}% of your health.`, short: v => `${v}% health every 6 s`,
+    names: ['Bog Frog', 'Azure Tree Frog', 'Nightglow Frog', 'Golden Toad', 'Crimson Elder Toad'],
+    cols: [['#5fae3a', '#e9f0c8', '#a8e03a'], ['#3a8fd6', '#ffd9a0', '#ff9a3a'], ['#5a3f9a', '#c9b0ff', '#7dffd0'], ['#e8b83a', '#fff2c4', '#ffe14a'], ['#b8283a', '#ffc9a8', '#ff5a4a']] },
+  slime: { name: 'Slime', icon: '🫧', kind: 'shield', every: 15, v: [4, 6, 9, 12, 16], text: v => `Every 15 seconds it wraps you in a shield worth ${v}% of your health.`, short: v => `${v}% shield every 15 s`,
+    names: ['Green Slime', 'Blue Slime', 'Void Slime', 'Royal Slime', 'Primordial Slime'],
+    cols: [['#63c94a', '#c8ffb0', '#8fe86a'], ['#3f9be8', '#bfe6ff', '#7fd0ff'], ['#6a35a8', '#d0a0ff', '#b55cff'], ['#f0b83a', '#fff2c4', '#ffd95a'], ['#e0305a', '#ffc0d0', '#ff5a8a']] },
+  bat: { name: 'Bat', icon: '🦇', kind: 'bite', every: 5, v: [20, 30, 40, 55, 70], text: v => `Every 5 seconds it bites the enemy for ${v}% of your damage and heals you for half of it.`, short: v => `bites for ${v}% damage every 5 s`,
+    names: ['Cave Bat', 'Frost Bat', 'Vampire Bat', 'Ember Bat', 'Bloodlord Bat'],
+    cols: [['#6a5a50', '#4a3f3a', '#ffe14a'], ['#7fa8c9', '#4a7396', '#bff0ff'], ['#54406e', '#33264a', '#ff4a6a'], ['#8a3a1c', '#e8702a', '#ffb02e'], ['#3a0f1c', '#a01c30', '#ff3b5c']] },
+  owl: { name: 'Owl', icon: '🦉', kind: 'xp', v: [5, 10, 15, 20, 30], text: v => `You get ${v}% more XP for beating a boss.`, short: v => `+${v}% XP`,
+    names: ['Barn Owl', 'Snowy Owl', 'Arcane Owl', 'Sunfeather Owl', 'All-Knowing Owl'],
+    cols: [['#8a6a4a', '#e9d9bd', '#e8a23a'], ['#e4e9ef', '#ffffff', '#8fd0ff'], ['#4a4aa8', '#b8c0ff', '#8f9bff'], ['#e0a02e', '#fff2c4', '#ffe58a'], ['#5a1f5f', '#ffb0e8', '#ff5fd0']] },
+  wisp: { name: 'Wisp', icon: '✨', kind: 'mend', every: 8, v: [45, 60, 80, 110, 140], text: v => `Every 8 seconds it heals the most hurt hero for ${v}% of your damage.`, short: v => `heals for ${v}% damage every 8 s`,
+    names: ['Flickering Wisp', 'River Wisp', 'Spirit Wisp', 'Radiant Wisp', 'Soulfire Wisp'],
+    cols: [['#8fe0a0', '#eafff0', '#7dff8a'], ['#6fc0ff', '#e8f6ff', '#5fb8ff'], ['#b58cff', '#f3eaff', '#b55cff'], ['#ffd95a', '#fffbe0', '#ffd35a'], ['#ff6a8a', '#ffe8ee', '#ff3b6c']] },
+  wolf: { name: 'Wolf', icon: '🐺', kind: 'howl', every: 16, v: [null, 3, 4, 6, 8], text: v => `Every 16 seconds it howls: the whole raid deals ${v}% more damage for 8 seconds.`, short: v => `raid deals +${v}% damage, half of the time`,
+    names: ['', 'Grey Wolf Pup', 'Shadow Wolf', 'Stormfang Wolf', 'Bloodmoon Wolf'],
+    cols: [null, ['#8a919c', '#e2e6ea', '#9fd0ff'], ['#3f3a5f', '#8f80c9', '#b58cff'], ['#c9d6e8', '#ffffff', '#ffd95a'], ['#4a1a24', '#b03a48', '#ff3b5c']] },
+  mimic: { name: 'Mimic', icon: '🪙', kind: 'gold', v: [null, 1, 2, 3, 5], text: v => `It finds ${v} gold for you every time you beat a boss.`, short: v => `${v} gold per boss beaten`,
+    names: ['', 'Coin Mimic', 'Gemtooth Mimic', 'Golden Mimic', 'Dragonhoard Mimic'],
+    cols: [null, ['#8a5a2e', '#b4bdc7', '#ffd95a'], ['#5f3a7a', '#d8b0ff', '#b55cff'], ['#c98a1f', '#ffe58a', '#ffd35a'], ['#6a1420', '#ffb84a', '#ff5a3a']] },
+  dragon: { name: 'Dragonling', icon: '🐲', kind: 'breath', every: 6, v: [null, null, 60, 80, 105], text: v => `Every 6 seconds it breathes fire for ${v}% of your damage.`, short: v => `breathes fire for ${v}% damage every 6 s`,
+    names: ['', '', 'Amethyst Dragonling', 'Emberwing Dragonling', 'Doomwing Dragonling'],
+    cols: [null, null, ['#8a52c9', '#e0c8ff', '#b55cff'], ['#e0641c', '#ffe0a0', '#ffb02e'], ['#3a1218', '#ff5a3a', '#ff3b3c']] },
+  phoenix: { name: 'Phoenix', icon: '🔥', kind: 'rebirth', v: [null, null, null, 40, 60], pvp: 15, text: v => `Once per boss fight, when you fall, it brings you back with ${v}% health. In duels and brawls: 15%.`, short: v => `back to life once with ${v}% health`,
+    names: ['', '', '', 'Phoenix Hatchling', 'Eternal Phoenix'],
+    cols: [null, null, null, ['#ff8a2a', '#ffe58a', '#ffb02e'], ['#ff3b5c', '#ffd0f0', '#ff5fd0']] },
+};
+const PET_KINDS = Object.keys(PET_DATA), PET_ILVL = { uncommon: 10, rare: 20, epic: 30, legendary: 45, mythic: 60 };
+const petsOf = rarity => PET_KINDS.filter(k => PET_DATA[k].v[RARITY_KEYS.indexOf(rarity)] != null);   // the kinds a rarity has
+// What a pet item does: { type, kind, v, every, pvp, text, short, col }, or null for anything that is not a pet.
+function petBuff(it) {
+  const P = it && it.slot === 'pet' && PET_DATA[it.type], i = P ? RARITY_KEYS.indexOf(it.rarity) : -1, v = P ? P.v[i] : null;
+  return v == null ? null : { type: it.type, kind: P.kind, v, every: P.every || 0, pvp: P.pvp || 0, text: P.text(v), short: P.short(v), col: P.cols[i][2] };
+}
+// The item itself. Its level depends on its rarity alone, as its buff does, so only a rarer pet replaces a worn one by
+// itself; between two of the same rarity the viewer chooses.
+function makePet(type, rarity) {
+  const P = PET_DATA[type], i = RARITY_KEYS.indexOf(rarity), n = PET_ILVL[rarity];
+  return { name: P.names[i], slot: 'pet', type, rarity, power: n, ilvl: n, stats: {}, classes: CLASS_KEYS.slice(), icon: P.icon, style: 0 };
+}
+
 // What a hero has in a slot before winning anything ('' = nothing at all).
 const STARTER = { sword: 'Wooden Sword', axe: 'Stone Hatchet', mace: 'Gnarled Club', dagger: 'Rusty Shiv', staff: 'Crooked Branch', bow: 'Twig Bow' };
 function starterName(d, slot) {
@@ -333,10 +398,9 @@ const FACES = ['Calm', 'Smile', 'Grin', 'Frown', 'Angry', 'Surprised', 'Smirk', 
 const FEATURE = { elf: 'Ears', goblin: 'Ears', orc: 'Tusks', troll: 'Tusks', minotaur: 'Horns' };
 const FEATURE_SIZES = [['Normal', 1], ['Small', 0.6], ['Large', 1.45]];
 const ACCESSORIES = ['None', 'Earring', 'Glasses', 'Flower', 'Scarf', 'Necklace', 'Feather', 'Monocle', 'Headband', 'Bow', 'Goggles', 'Bandana mask', 'Earmuffs'];
-// accent: war paint, tattoo, scarf, flower, feather, pendant, pet collar and the slime
+// accent: war paint, tattoo, scarf, flower, feather, pendant
 const ACCENTS = [['Red', '#c8322a'], ['Orange', '#e8862a'], ['Yellow', '#f0cf3a'], ['Green', '#3fae5a'], ['Teal', '#2bb3a3'], ['Blue', '#3f7fd6'],
   ['Purple', '#8b55c9'], ['Pink', '#ff7ab8'], ['White', '#f0ece2'], ['Black', '#2a2830'], ['Gold', '#e2b84a'], ['Lime', '#a8e03a']];
-const PETS = ['None', 'Cat', 'Dog', 'Owl', 'Slime', 'Bat', 'Rabbit', 'Frog', 'Dragonling'];
 // newer choices: the shape of the head and face, a streak in the hair, and what the starter clothes look like
 const HEAD_SIZES = [['Normal', 1], ['Small', 0.88], ['Large', 1.14]];
 const JAWS = ['Round', 'Square', 'Pointed', 'Chubby'];
@@ -347,12 +411,13 @@ const RAGS = [['Sackcloth', '#8c7656', '#5f4e38'], ['Grey', '#8a8a86', '#5c5c5a'
   ['Plum', '#7a5078', '#523452'], ['Charcoal', '#4a4640', '#2e2b27'], ['Bleached', '#d8cfb8', '#a89e86'], ['Mustard', '#b89a3a', '#7d6826'], ['Teal', '#4a8a80', '#305e56']];   // [name, cloth, shade]
 const RAG_STYLES = ['Tunic', 'Open vest', 'Sash', 'Striped', 'Patched', 'One shoulder'];
 const FEET = ['Bare', 'Sandals', 'Boots', 'Wraps'];
-// [field, number of choices] in the order they are packed into a look code. look.body (0 male, 1 female) is packed separately.
+// [field, number of choices] in the order they are packed into a look code. 'pet' is not used any more (pets are items
+// since Dec 2026, see PET_DATA); it keeps its place so that old look codes still mean the same. look.body (0 male, 1 female) is packed separately.
 // New fields go at the end, and 0 must be their plain default.
 const LOOK_FIELDS = [['skin', 8], ['hair', HAIR_STYLES.length], ['hairColor', HAIR_COLORS.length], ['beard', BEARDS.length],
   ['eyes', EYES.length], ['mark', MARKS.length], ['dye', DYES.length], ['helm', 2],
   ['build', BUILDS.length], ['height', HEIGHTS.length], ['face', FACES.length], ['feature', FEATURE_SIZES.length],
-  ['acc', ACCESSORIES.length], ['accent', ACCENTS.length], ['pet', PETS.length],
+  ['acc', ACCESSORIES.length], ['accent', ACCENTS.length], ['pet', 9],
   ['head', HEAD_SIZES.length], ['jaw', JAWS.length], ['eyeShape', EYE_SHAPES.length], ['brows', BROWS.length], ['nose', NOSES.length],
   ['streak', HAIR_COLORS.length + 1], ['rags', RAGS.length], ['ragStyle', RAG_STYLES.length], ['feet', FEET.length]];
 function defaultLook(race, body) {
@@ -365,6 +430,7 @@ function defaultLook(race, body) {
 function lookOf(d) {
   const L = d.look || {}, out = defaultLook(d.race, L.body === 1 ? 1 : 0);
   for (const [k, n] of LOOK_FIELDS) if (Number.isInteger(L[k]) && L[k] >= 0 && L[k] < n) out[k] = L[k];
+  out.pet = 0;
   return out;
 }
 // The look a hero gets when its race or body changes: every choice that still makes sense is kept.
@@ -690,78 +756,149 @@ function drawTrinket(x, y, o, t, seed) {
   glowOff(); ctx.restore();
 }
 
-// A small companion that follows the hero. x is where it stands; the owl hovers at shoulder height (shY).
-function drawPet(kind, x, t, seed, p, accent, shY) {
-  const hop = p.moving ? Math.abs(Math.sin(t * 9 + seed + 1)) * 3 : 0, blink = Math.sin(t * 1.3 + seed) > 0.97;
-  ctx.save(); ctx.translate(x, -hop); ctx.lineCap = 'round';
-  if (kind === 1) {          // cat
+// A pet beside its hero. it is the pet item, x where it stands (its near edge), shY the hero's shoulder height: the
+// flying ones hover there. It grows with its rarity (n = 1 uncommon … 5 mythic): rare pets wear a collar, epic ones
+// stand in a pool of light, legendary and mythic ones glow and shed sparks. p.petAct (1 → 0) is a leap as it acts.
+const PET_SIZE = [0, 1.15, 1.25, 1.38, 1.55, 1.72], PET_FLY = { owl: 4, bat: 6, dragon: 8, wisp: 8, phoenix: 4 };
+function drawPet(it, x, t, seed, p, shY) {
+  const P = it && PET_DATA[it.type], n = P ? RARITY_KEYS.indexOf(it.rarity) + 1 : 0, C = n ? P.cols[n - 1] : null; if (!C) return;
+  const [main, alt, glow] = C, kind = it.type, sc = PET_SIZE[n], fly = PET_FLY[kind], act = p.petAct || 0, ga = ctx.globalAlpha;
+  const hop = p.moving && !fly ? Math.abs(Math.sin(t * 9 + seed + 1)) * 3 : 0, blink = Math.sin(t * 1.3 + seed) > 0.97;
+  const dark = shade(main, -0.35), lite = shade(main, 0.35), eye = n >= 3 ? glow : '#1b1b1b';
+  const collar = (cx, cy, w) => { if (n < 2) return; ctx.fillStyle = n >= 4 ? GOLD : glow; ctx.fillRect(cx, cy, w, 1.6); ctx.fillStyle = n >= 4 ? glow : GOLD; circle(cx + w * 0.6, cy + 2, 1.2); };
+  ctx.save(); ctx.translate(x - 12.5 * sc, 0); ctx.scale(sc, sc);
+  if (n >= 3) {   // light on the ground
+    ctx.save(); ctx.globalAlpha = ga * (0.2 + 0.07 * Math.sin(t * 2.4 + seed)) * (n >= 4 ? 1.5 : 1); ctx.fillStyle = glow; oval(0, 0, 12 + n, 3); ctx.restore();
+  }
+  ctx.translate(Math.sin(act * Math.PI) * 4, -hop - Math.sin(act * Math.PI) * 9 + (fly ? shY / sc + fly + Math.sin(t * 2.4 + seed) * 2 : 0)); ctx.lineCap = 'round';
+  if (n >= 4) glowOn(glow, 7 + Math.sin(t * 3 + seed) * 2 + act * 10);
+  if (kind === 'cat') {
     const tail = Math.sin(t * 3 + seed) * 3;
-    ctx.strokeStyle = '#4a4a52'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(-6, -4); ctx.quadraticCurveTo(-12, -8, -10 + tail, -15); ctx.stroke();
-    ctx.fillStyle = '#4a4a52'; oval(0, -4.5, 7, 4.5); ctx.fillRect(-5, -3, 2.2, 3); ctx.fillRect(3, -3, 2.2, 3);
-    circle(6.5, -9.5, 4.3); poly([3.2, -12, 4, -16.5, 6.6, -13]); poly([7, -13.2, 9.6, -16.5, 10, -11.8]);
-    ctx.fillStyle = accent; ctx.fillRect(2.8, -6.6, 5.5, 1.5);
-    ctx.fillStyle = '#ffe14a'; if (!blink) { circle(5.6, -10, 1); circle(8.6, -10, 1); }
-  } else if (kind === 2) {   // dog
-    const wag = Math.sin(t * 9 + seed) * 2.5;
-    ctx.strokeStyle = '#a8703a'; ctx.lineWidth = 2.4; line([-7, -7, -10 + wag, -13]);
-    ctx.fillStyle = '#a8703a'; rr(-8, -10, 15, 7, 3); ctx.fill(); ctx.fillRect(-6.5, -4, 2.6, 4); ctx.fillRect(3, -4, 2.6, 4);
-    circle(8, -12, 4.8); ctx.fillStyle = '#e9d9bd'; rr(9.5, -12.5, 5.5, 4, 1.8); ctx.fill();
-    ctx.fillStyle = '#5a3a22'; oval(4.8, -11, 2, 4); circle(14.5, -12, 1.1);
-    ctx.fillStyle = accent; ctx.fillRect(4.6, -8.2, 5.5, 1.6);
-    ctx.fillStyle = '#1b1b1b'; if (!blink) circle(9.4, -13.4, 0.9);
-  } else if (kind === 3) {   // owl
-    const fl = Math.sin(t * 10 + seed) * 3;
-    ctx.translate(2, shY + 2 + Math.sin(t * 2.5 + seed) * 2.5 + hop);
-    ctx.fillStyle = '#6f5237'; poly([-4, -2, -13, -5 - fl, -5, 4]); poly([4, -2, 13, -5 - fl, 5, 4]);
-    ctx.fillStyle = '#8a6a4a'; oval(0, 0, 5.5, 7); poly([-4.5, -5, -4.8, -9.5, -1.5, -6.2]); poly([4.5, -5, 4.8, -9.5, 1.5, -6.2]);
-    ctx.fillStyle = '#e9d9bd'; oval(0.5, 2.5, 3.4, 3.6);
-    ctx.fillStyle = '#fff'; circle(-1.4, -2.4, 2.3); circle(3, -2.4, 2.3);
-    ctx.fillStyle = '#1b1b1b'; if (!blink) { circle(-0.9, -2.4, 1); circle(3.5, -2.4, 1); }
-    ctx.fillStyle = '#e8a23a'; poly([0, -0.8, 2, -0.8, 1.2, 1.4]);
-  } else if (kind === 4) {   // slime, in the accent colour
-    const sq = Math.sin(t * 4 + seed) * 0.9;
-    ctx.save(); ctx.globalAlpha *= 0.88; ctx.fillStyle = accent;
-    ctx.beginPath(); ctx.ellipse(0, 0, 8 + sq, 9 - sq, 0, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.restore();
-    ctx.fillStyle = 'rgba(255,255,255,.55)'; oval(-3.5, -5.5, 1.8, 1.2);
-    ctx.fillStyle = '#1b1b1b'; if (!blink) { circle(1, -3.6, 1.1); circle(5, -3.6, 1.1); }
-  } else if (kind === 5) {   // bat, flapping at shoulder height
-    const fl = Math.sin(t * 14 + seed) * 4;
-    ctx.translate(1, shY + 4 + Math.sin(t * 3 + seed) * 3 + hop);
-    ctx.fillStyle = '#3a3148'; poly([-3, -1, -14, -6 - fl, -11, 1, -7, -1 + fl * 0.3, -4, 3]); poly([3, -1, 14, -6 - fl, 11, 1, 7, -1 + fl * 0.3, 4, 3]);
-    ctx.fillStyle = '#4a4058'; oval(0, 0, 4.2, 5); poly([-3.6, -3.5, -3.2, -8.5, -0.8, -4.6]); poly([3.6, -3.5, 3.2, -8.5, 0.8, -4.6]);
-    ctx.fillStyle = accent; if (!blink) { circle(-1.5, -1.2, 1); circle(1.9, -1.2, 1); }
-    ctx.fillStyle = '#fff'; poly([-0.9, 1.6, -0.3, 3.4, 0.3, 1.6]); poly([0.5, 1.6, 1.1, 3.4, 1.7, 1.6]);
-  } else if (kind === 6) {   // rabbit
+    ctx.strokeStyle = main; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(-6, -4); ctx.quadraticCurveTo(-12, -8, -10 + tail, -15); ctx.stroke();
+    if (n >= 4) { ctx.fillStyle = alt; circle(-10 + tail, -15, 2.2); circle(6, -9.5, 6.4); }   // a lion's tuft and mane
+    ctx.fillStyle = main; oval(0, -4.5, 7, 4.5); ctx.fillRect(-5, -3, 2.4, 3); ctx.fillRect(3, -3, 2.4, 3); glowOff();
+    ctx.fillStyle = alt; oval(1, -2.6, 4, 1.8); if (n < 4) for (const s of [-3.5, -0.5, 2.5]) ctx.fillRect(s, -8.6, 1, 3);
+    ctx.fillStyle = main; circle(6.5, -9.5, 4.3); poly([3.2, -12, 4, -16.5, 6.6, -13]); poly([7, -13.2, 9.6, -16.5, 10, -11.8]);
+    ctx.fillStyle = alt; oval(8.6, -8, 2, 1.4); ctx.fillStyle = '#e8788a'; circle(10, -8.8, 0.6);
+    if (n === 5) { ctx.fillStyle = '#ffffff'; poly([7.6, -7.4, 8.1, -3.4, 8.7, -7.4]); poly([9.3, -7.4, 9.8, -3.8, 10.3, -7.6]); }
+    collar(2.8, -6.4, 5.2);
+    if (!blink) { ctx.fillStyle = glow; circle(5.6, -10.2, 1.1); circle(8.8, -10.2, 1.1); ctx.fillStyle = '#1b1b1b'; ctx.fillRect(5.5, -11, 0.5, 1.6); ctx.fillRect(8.7, -11, 0.5, 1.6); }
+  } else if (kind === 'dog' || kind === 'wolf') {
+    const wolf = kind === 'wolf', wag = Math.sin(t * (wolf ? 4 : 9) + seed) * 2.5, up = wolf && act > 0.15;   // the wolf throws its head back to howl
+    ctx.strokeStyle = main; ctx.lineWidth = wolf ? 3.6 : 2.6; line([-7, -7, wolf ? -13 : -10 + wag, wolf ? -5 + wag * 0.5 : -13]);
+    if (!wolf && n === 5) { ctx.fillStyle = glow; for (const [fx, fh] of [[-6, 4], [-3, 5.5], [0, 5], [3, 4]]) poly([fx - 1.6, -9.5, fx + Math.sin(t * 8 + fx) * 1.2, -9.5 - fh - Math.sin(t * 11 + fx) * 1.4, fx + 1.6, -9.5]); }
+    ctx.fillStyle = main; rr(-8, -10, 15, 7, 3); ctx.fill(); ctx.fillRect(-6.5, -4, 2.7, 4); ctx.fillRect(3, -4, 2.7, 4); glowOff();
+    ctx.fillStyle = alt; oval(0.5, -4.2, 5, 1.6); if (wolf) poly([3, -10.5, 8, -9, 5, -4]);
+    ctx.save(); ctx.translate(8, -12); if (up) ctx.rotate(-0.75);
+    ctx.fillStyle = main; circle(0, 0, 4.8);
+    if (wolf) { poly([-4, -2.6, -3.4, -9, 0, -4.2]); poly([0.4, -4.2, 3, -9, 4.2, -2.2]); }
+    ctx.fillStyle = alt; rr(1.5, -0.5, 6, 4, 1.8); ctx.fill();
+    if (!wolf) { ctx.fillStyle = dark; oval(-3.2, 1, 2, 4); }
+    ctx.fillStyle = '#1b1b1b'; circle(7, 0.1, 1.1); ctx.fillStyle = eye; if (!blink) circle(1.4, -1.5, 1);
+    ctx.restore(); collar(4.4, -8.2, 5.6);
+    if (!wolf && n >= 3) { ctx.fillStyle = METAL[4]; for (const s of [5, 7, 9]) poly([s - 0.8, -6.6, s, -4.4, s + 0.8, -6.6]); }   // spikes on its collar
+    if (up) { ctx.strokeStyle = glow; ctx.lineWidth = 1.2; for (const r of [5, 9, 13]) { ctx.globalAlpha = ga * act * (1 - r / 18); ctx.beginPath(); ctx.arc(13, -20, r, -1.5, 0.2); ctx.stroke(); } ctx.globalAlpha = ga; }
+  } else if (kind === 'rabbit') {
     const tw = Math.sin(t * 6 + seed) * 0.12;
-    ctx.fillStyle = '#e9e4da'; oval(0, -4.6, 6.5, 4.8); circle(-6.2, -4.6, 2.3); ctx.fillRect(-4.5, -2.5, 2.4, 2.6); ctx.fillRect(2.6, -2.5, 2.4, 2.6);
-    circle(6, -10.5, 4.2);
-    for (const [ex, rot] of [[4.6, -0.18 + tw], [7.6, 0.12 + tw]]) { ctx.save(); ctx.translate(ex, -13.5); ctx.rotate(rot); ctx.fillStyle = '#e9e4da'; oval(0, -5, 1.7, 5.4); ctx.fillStyle = '#f0b8c0'; oval(0, -5, 0.7, 3.6); ctx.restore(); }
-    ctx.fillStyle = accent; ctx.fillRect(3, -7.2, 5.6, 1.5);
-    ctx.fillStyle = '#1b1b1b'; if (!blink) circle(7.4, -11, 0.9);
-    ctx.fillStyle = '#f08a9a'; circle(10, -10, 0.8);
-  } else if (kind === 7) {   // frog
+    ctx.fillStyle = main; oval(0, -4.6, 6.5, 4.8); ctx.fillRect(-4.5, -2.5, 2.4, 2.6); ctx.fillRect(2.6, -2.5, 2.4, 2.6); circle(6, -10.5, 4.2); glowOff();
+    ctx.fillStyle = alt; circle(-6.4, -4.6, 2.4); oval(1.5, -2.8, 3.4, 1.8);
+    for (const [ex, rot] of [[4.6, -0.18 + tw - act * 0.5], [7.6, 0.12 + tw - act * 0.5]]) { ctx.save(); ctx.translate(ex, -13.5); ctx.rotate(rot); ctx.fillStyle = main; oval(0, -5, 1.8, 5.6); ctx.fillStyle = alt; oval(0, -5, 0.8, 3.8); if (n >= 4) { ctx.fillStyle = glow; circle(0, -10, 1.1); } ctx.restore(); }
+    collar(3, -7.2, 5.6);
+    if (n === 5) { ctx.strokeStyle = GOLD; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(-0.5, -5, 3.2, 0, TAU); ctx.stroke(); line([-0.5, -5, -0.5 + Math.cos(t * 2) * 2.4, -5 + Math.sin(t * 2) * 2.4]); line([-0.5, -5, -0.5, -7]); }   // a clock on its side
+    ctx.fillStyle = eye; if (!blink) circle(7.4, -11, 1); ctx.fillStyle = '#f08a9a'; circle(10, -10, 0.8);
+  } else if (kind === 'turtle') {
+    const peek = Math.sin(t * 1.6 + seed) * 0.8;
+    ctx.fillStyle = main; oval(-5.5, -1.6, 2.2, 1.8); oval(5, -1.6, 2.2, 1.8); poly([-8, -3, -12, -1.4, -8, -1]); oval(10.4 + peek, -5.6, 3.6, 3); ctx.fillRect(6, -5.6, 4 + peek, 3);
+    ctx.fillStyle = alt; ctx.beginPath(); ctx.ellipse(0, -2.4, 9, 9, 0, Math.PI, 0); ctx.closePath(); ctx.fill(); glowOff();
+    ctx.fillStyle = shade(alt, 0.3); poly([-3, -5, -1.6, -9, 1.6, -9, 3, -5, 0, -3.4]); poly([-7.4, -4, -5.8, -7.6, -3.8, -5, -5, -3]); poly([7.4, -4, 5.8, -7.6, 3.8, -5, 5, -3]);
+    ctx.fillStyle = shade(alt, -0.3); rr(-9.4, -3.6, 18.8, 1.8, 0.9); ctx.fill();
+    if (n === 2) { ctx.fillStyle = '#7fd43a'; for (const [mx, my] of [[-4, -10], [0, -11.4], [4, -10]]) circle(mx, my, 1.7); }   // moss
+    if (n >= 3) {   // crystals
+      ctx.fillStyle = glow; if (n >= 4) glowOn(glow, 6);
+      for (const [gx, gh] of [[-4.4, 4.5], [0, 7], [4.4, 4.5]]) { const gy = -10.4 + Math.abs(gx) * 0.35; poly([gx - 1.8, gy + 1, gx, gy - gh, gx + 1.8, gy + 1]); }
+      glowOff(); ctx.fillStyle = 'rgba(255,255,255,.6)'; poly([-0.8, -10.4, 0, -16.4, 0.1, -10.4]);
+    }
+    ctx.fillStyle = eye; if (!blink) circle(11.8 + peek, -6.4, 0.9);
+  } else if (kind === 'frog') {
     const br = Math.sin(t * 3 + seed) * 0.6;
-    ctx.fillStyle = '#4f9a34'; oval(-5.5, -1.6, 3.2, 1.9); oval(5.5, -1.6, 3.2, 1.9);
-    ctx.fillStyle = '#5fae3a'; oval(0, -4.4, 7.2, 4.6 + br * 0.4); circle(-3, -8.6, 2.7); circle(3.6, -8.6, 2.7);
-    ctx.fillStyle = '#e9f0c8'; oval(0.5, -2.6, 4.6, 2.2 + br);
-    ctx.fillStyle = '#fff'; circle(-3, -9, 1.8); circle(3.6, -9, 1.8);
-    ctx.fillStyle = '#1b1b1b'; if (!blink) { circle(-2.6, -9, 0.9); circle(4, -9, 0.9); }
-    ctx.fillStyle = accent; circle(-4.5, -4.5, 0.9); circle(-2.2, -6, 0.7); circle(5, -5, 0.8);
-  } else if (kind === 8) {   // dragonling, in the accent colour
+    ctx.fillStyle = dark; oval(-5.5, -1.6, 3.2, 1.9); oval(5.5, -1.6, 3.2, 1.9);
+    ctx.fillStyle = main; oval(0, -4.4, 7.2, 4.6 + br * 0.4); circle(-3, -8.6, 2.7); circle(3.6, -8.6, 2.7); glowOff();
+    ctx.fillStyle = alt; oval(0.5, -2.6, 4.6, 2.2 + br);
+    ctx.fillStyle = '#fff'; circle(-3, -9, 1.8); circle(3.6, -9, 1.8); ctx.fillStyle = '#1b1b1b'; if (!blink) { circle(-2.6, -9, 0.9); circle(4, -9, 0.9); }
+    ctx.fillStyle = n >= 2 ? glow : lite; circle(-4.8, -4.8, 0.9); circle(-1.6, -6.2, 0.8); circle(5.2, -5, 0.8);
+    if (n >= 4) { ctx.fillStyle = GOLD; poly([-3.4, -10.8, -3.8, -15, -1.6, -12.8, 0.3, -16, 2.2, -12.8, 4.4, -15, 4, -10.8]); ctx.fillStyle = glow; circle(0.3, -12.2, 0.9); }   // a crown
+  } else if (kind === 'slime') {
+    const sq = Math.sin(t * 4 + seed) * 0.9 - act * 2;
+    ctx.save(); ctx.globalAlpha *= 0.88; ctx.fillStyle = main; ctx.beginPath(); ctx.ellipse(0, 0, 8 + sq, 9 - sq, 0, Math.PI, 0); ctx.closePath(); ctx.fill(); glowOff();
+    if (n >= 3) { ctx.fillStyle = glow; for (let i = 0; i < 4; i++) circle(Math.sin(i * 2.4 + seed) * 4.6, -1.6 - ((t * 1.6 + i * 1.7) % 5), 0.8); }   // bubbles rising inside
+    ctx.restore();
+    ctx.fillStyle = alt; oval(-3.5, -5.5, 1.9, 1.3); ctx.fillStyle = '#1b1b1b'; if (!blink) { circle(1, -3.6, 1.1); circle(5, -3.6, 1.1); }
+    ctx.strokeStyle = '#1b1b1b'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.arc(3, -2.6, 1.2, 0.2, 2.9); ctx.stroke();
+    if (n >= 4) { const cy = -8.2 + sq; ctx.fillStyle = GOLD; poly([-4, cy, -4.6, cy - 5, -2, cy - 2.6, 0, cy - 6, 2, cy - 2.6, 4.6, cy - 5, 4, cy]); ctx.fillStyle = n === 5 ? '#ffffff' : '#e0305a'; circle(0, cy - 1.6, 1); }
+  } else if (kind === 'owl') {
+    const fl = Math.sin(t * 10 + seed) * 3;
+    if (n >= 4) { ctx.strokeStyle = glow; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(0.4, -12.5, 5, 1.7, 0, 0, TAU); ctx.stroke(); }   // a halo
+    ctx.fillStyle = dark; poly([-4, -2, -13, -5 - fl, -5, 4]); poly([4, -2, 13, -5 - fl, 5, 4]);
+    ctx.fillStyle = main; oval(0, 0, 5.5, 7); poly([-4.5, -5, -4.8, -9.5, -1.5, -6.2]); poly([4.5, -5, 4.8, -9.5, 1.5, -6.2]); glowOff();
+    ctx.fillStyle = alt; oval(0.5, 2.5, 3.4, 3.6); ctx.fillStyle = main; for (const [vx, vy] of [[-1, 1.6], [1.8, 1.6], [0.4, 3.6]]) poly([vx - 0.9, vy, vx, vy + 1.3, vx + 0.9, vy]);
+    ctx.fillStyle = n >= 3 ? glow : '#fff'; circle(-1.4, -2.4, 2.3); circle(3, -2.4, 2.3); ctx.fillStyle = '#1b1b1b'; if (!blink) { circle(-0.9, -2.4, 1); circle(3.5, -2.4, 1); }
+    ctx.fillStyle = '#e8a23a'; poly([0, -0.8, 2, -0.8, 1.2, 1.4]);
+    if (n === 5) { ctx.fillStyle = '#ffffff'; circle(0.8, -5.6, 1.5); ctx.fillStyle = glow; circle(0.8, -5.6, 0.8); }   // the third eye
+  } else if (kind === 'bat') {
+    const fl = Math.sin(t * 14 + seed) * 4;
+    ctx.fillStyle = alt; poly([-3, -1, -14, -6 - fl, -11, 1, -7, -1 + fl * 0.3, -4, 3]); poly([3, -1, 14, -6 - fl, 11, 1, 7, -1 + fl * 0.3, 4, 3]);
+    ctx.fillStyle = main; oval(0, 0, 4.4, 5.2); poly([-3.8, -3.5, -3.4, -9, -0.8, -4.6]); poly([3.8, -3.5, 3.4, -9, 0.8, -4.6]); glowOff();
+    ctx.strokeStyle = shade(alt, 0.25); ctx.lineWidth = 0.7; line([-3, -1, -13, -5.6 - fl]); line([3, -1, 13, -5.6 - fl]);
+    ctx.fillStyle = glow; if (!blink) { circle(-1.5, -1.2, 1.1); circle(1.9, -1.2, 1.1); }
+    ctx.fillStyle = '#fff'; poly([-1, 1.6, -0.3, 3.8, 0.4, 1.6]); poly([0.6, 1.6, 1.2, 3.8, 1.9, 1.6]);
+  } else if (kind === 'dragon') {
     const fl = Math.sin(t * 9 + seed) * 3.5;
-    ctx.translate(0, shY + 8 + Math.sin(t * 2.2 + seed) * 2.5 + hop);
-    ctx.fillStyle = shade(accent, -0.3); poly([-2, -3, -11, -11 - fl, -9, -1, -5, -2 + fl * 0.3]); poly([2, -3, 9, -12 - fl, 8, -2]);
-    ctx.strokeStyle = accent; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(-4, 2); ctx.quadraticCurveTo(-11, 5, -12, -1); ctx.stroke();
-    ctx.fillStyle = accent; oval(0, 0, 5.6, 4.6); circle(6, -4.6, 3.8); poly([8, -4.4, 12.6, -3.4, 8.4, -1.6]);
-    ctx.fillStyle = shade(accent, 0.45); oval(0.6, 1.6, 3.4, 2.2);
-    ctx.fillStyle = '#efe6cf'; poly([4.2, -7.4, 4.8, -11.2, 6.4, -7.8]); poly([6.8, -7.8, 8, -11, 8.8, -7.2]);
-    ctx.fillStyle = '#1b1b1b'; if (!blink) circle(7.2, -5.2, 0.9);
+    ctx.fillStyle = dark; poly([-2, -3, -12, -12 - fl, -10, -1, -5, -2 + fl * 0.3]); poly([2, -3, 10, -13 - fl, 8, -2]);
+    ctx.strokeStyle = main; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(-4, 2); ctx.quadraticCurveTo(-11, 5, -12, -1); ctx.stroke(); ctx.fillStyle = glow; poly([-14, -0.4, -12, -4.4, -10, -0.4]);
+    ctx.fillStyle = main; oval(0, 0, 5.8, 4.8); circle(6, -4.6, 4); poly([8, -4.6, 13, -3.4, 8.4, -1.4]); glowOff();
+    ctx.fillStyle = alt; oval(0.6, 1.6, 3.6, 2.4); ctx.fillStyle = GOLD; poly([4, -7.4, 4.4, -12, 6.4, -7.8]); poly([6.8, -7.8, 8.4, -11.6, 9, -7.2]);
+    if (n === 5) { ctx.fillStyle = glow; for (const s of [-4, -1, 2]) poly([s - 1.2, -4, s, -7.4, s + 1.2, -4]); }
+    ctx.fillStyle = n >= 4 ? '#fff6c2' : '#1b1b1b'; if (!blink) circle(7.2, -5.2, 1);
+    if (act > 0.2) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = ga * act; ctx.fillStyle = glow; poly([13, -3.2, 25, -7, 23, -2.6, 26, 1.5]); ctx.fillStyle = '#fff6c2'; poly([13, -3.2, 20, -4.6, 19, -1]); ctx.restore(); }
+  } else if (kind === 'wisp') {
+    const fl = Math.sin(t * 7 + seed), r = 4.6 + fl * 0.4 + act * 1.5;
+    ctx.save(); ctx.globalAlpha *= 0.35; ctx.fillStyle = main; circle(0, 0, r * 1.75); ctx.restore();
+    ctx.fillStyle = main; ctx.beginPath(); ctx.moveTo(-r, 0); ctx.quadraticCurveTo(-r * 0.9, -6, -2 + fl * 1.6, -12.5); ctx.quadraticCurveTo(1.4, -9, 1.8, -7); ctx.quadraticCurveTo(r * 1.1, -4, r, 0); ctx.arc(0, 0, r, 0, Math.PI); ctx.fill(); glowOff();
+    ctx.fillStyle = alt; oval(0.4, 0.4, r * 0.62, r * 0.7); ctx.fillStyle = '#2a2430'; if (!blink) { oval(-0.8, -0.2, 0.75, 1.15); oval(2.2, -0.2, 0.75, 1.15); }
+    const m = n >= 4 ? 3 : n >= 2 ? 2 : 1; ctx.fillStyle = alt; for (let i = 0; i < m; i++) { const a = t * 2 + seed + i * TAU / m; circle(Math.cos(a) * 9, Math.sin(a) * 3.4, 1.1); }
+  } else if (kind === 'mimic') {
+    const jaw = Math.max(0, Math.sin(t * 2.2 + seed)) * 2.4 + act * 5 + 1.4;
+    ctx.fillStyle = dark; rr(-8, -7.5, 16, 7.5, 1.5); ctx.fill(); ctx.fillStyle = main; rr(-7.4, -6.8, 14.8, 6, 1.2); ctx.fill(); glowOff();
+    ctx.fillStyle = '#2a0d12'; ctx.fillRect(-7.4, -7.5 - jaw, 14.8, jaw + 0.5); ctx.fillStyle = '#ffd95a'; for (const [gx, gy] of [[-4, -7.6], [0, -8.2], [4, -7.6]]) oval(gx, gy, 2.2, 1.1);
+    ctx.fillStyle = '#e8485a'; ctx.beginPath(); ctx.moveTo(1, -7.6); ctx.quadraticCurveTo(8, -9, 10 + Math.sin(t * 4), -4.6); ctx.quadraticCurveTo(8.4, -3, 7.6, -5.4); ctx.quadraticCurveTo(5, -7, 1, -6.6); ctx.fill();   // the tongue
+    ctx.save(); ctx.translate(-8, -7.5 - jaw); ctx.rotate(-0.06 * jaw);
+    ctx.fillStyle = dark; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -2.4); ctx.quadraticCurveTo(8, -8.6, 16, -2.4); ctx.lineTo(16, 0); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = main; ctx.beginPath(); ctx.moveTo(1, -0.8); ctx.lineTo(1, -2.4); ctx.quadraticCurveTo(8, -7.2, 15, -2.4); ctx.lineTo(15, -0.8); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fffbe8'; for (let i = 0; i < 5; i++) poly([1.4 + i * 2.8, 0, 2.8 + i * 2.8, 2.6, 4.2 + i * 2.8, 0]);
+    ctx.fillStyle = n >= 3 ? glow : '#ffe14a'; if (!blink) { circle(5.4, -3.2, 1.3); circle(10.6, -3.2, 1.3); ctx.fillStyle = '#1b1b1b'; circle(5.8, -3.2, 0.6); circle(11, -3.2, 0.6); }
+    ctx.restore();
+    ctx.fillStyle = alt; ctx.fillRect(-5.8, -6.8, 1.6, 6); ctx.fillRect(4.2, -6.8, 1.6, 6); ctx.fillStyle = glow; rr(-1.6, -6, 3.2, 3, 0.8); ctx.fill();
+  } else if (kind === 'phoenix') {
+    const fl = Math.sin(t * 8 + seed) * 4;
+    [shade(main, -0.25), main, alt].forEach((col, i) => { ctx.strokeStyle = col; ctx.lineWidth = 2.6 - i * 0.6; ctx.beginPath(); ctx.moveTo(-3, 2); ctx.quadraticCurveTo(-9, 4 + i, -13 + i * 2, 10 + Math.sin(t * 5 + i) * 2); ctx.stroke(); });   // the tail
+    ctx.fillStyle = shade(main, -0.2); poly([-1, -3, -9, -13 - fl, -13, -9 - fl, -11, -5 - fl * 0.5, -8, -2, -3, 3]); poly([2, -3, 8, -14 - fl, 12, -10 - fl, 10, -5 - fl * 0.5, 5, 2]);
+    ctx.fillStyle = alt; poly([-2, -2, -8.6, -9 - fl, -9.6, -5 - fl * 0.6, -4, 1.6]);
+    ctx.fillStyle = main; oval(0.5, 0, 4.8, 5.6); circle(4.6, -6, 3.6); glowOff(); ctx.fillStyle = alt; oval(1.6, 1.2, 2.8, 3.6);
+    ctx.fillStyle = glow; for (const [hx, hh] of [[2.6, 4], [4.4, 5.6], [6, 4]]) poly([hx - 1, -8.8, hx - 1.4 + Math.sin(t * 7 + hx), -8.8 - hh, hx + 1, -8.8]);   // the crest
+    ctx.fillStyle = '#ffe9a8'; poly([7.6, -6.6, 11.4, -5.2, 7.4, -4.2]); ctx.fillStyle = '#1b1b1b'; if (!blink) circle(5.6, -6.6, 0.9);
+  }
+  glowOff();
+  if (n >= 4) {   // sparks that circle a legendary and rise from a mythic
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = glow; const low = fly ? 4 : 0;
+    for (let i = 0; i < 4; i++) { const a = t * 1.7 + seed + i * TAU / 4; ctx.globalAlpha = ga * (0.45 + 0.4 * Math.sin(a * 2)); circle(Math.cos(a) * 12, low - 7 + Math.sin(a) * 3.2, 1.1); }
+    if (n === 5) for (let i = 0; i < 6; i++) { const k = (t * 0.7 + i / 6 + hash(i + 3)) % 1; ctx.globalAlpha = ga * Math.sin(k * Math.PI) * 0.9; circle((hash(i * 7 + 1) - 0.5) * 22 + Math.sin(t * 3 + i) * 1.4, low - k * 20, 1.3 - k * 0.6); }
+    ctx.restore();
   }
   ctx.restore();
 }
 
 // Draws a hero standing at (0,0) facing right. The caller positions, scales and flips the canvas.
-// pose: { t, moving, lunge, dead, seed }
+// pose: { t, moving, lunge, dead, seed, petAct, noPet }
 function drawHero(c, d, pose) {
   ctx = c;
   const p = pose || {}, t = p.t || 0, seed = p.seed || 0, lunge = p.lunge || 0;
@@ -792,7 +929,7 @@ function drawHero(c, d, pose) {
 
   // pose.only names one slot: just that item is drawn and nothing of the hero inside it (the loot window)
   const only = p.only || '', ga0 = ctx.globalAlpha, gate = part => { if (only) ctx.globalAlpha = part === only ? ga0 : 0; };
-  if (L.pet && !only) drawPet(L.pet, -bw / 2 - 17, t, seed, p, accent, shY);
+  if (gear.pet && !only && !p.noPet) drawPet(gear.pet, -bw / 2 - 5, t, seed, p, shY);   // its pet stands behind it
   ctx.save();
   if (p.dead) { ctx.translate(-14, -9); ctx.rotate(-Math.PI / 2); ctx.globalAlpha *= 0.6; }
   const bob = p.dead ? 0 : p.moving ? Math.abs(Math.sin(t * 9 + seed)) * 3 : Math.sin(t * 2 + seed);
@@ -1385,6 +1522,7 @@ function drawCat(c, d, pose) {
   const R = RACES[d.race], L = lookOf(d), K = CLASSES[d.cls];
   const k = 0.8 + 0.3 * R.h, fur = mix(HAIR_COLORS[L.hairColor][1], '#2a2432', 0.45), dark = shade(fur, -0.4), light = shade(fur, 0.3);
   const band = DYES[L.dye][1] || K.color, run = t * 13 + seed, gait = p.moving ? Math.sin(run) : 0, breathe = p.moving ? 0 : Math.sin(t * 2.4 + seed);
+  if (d.gear && d.gear.pet && !p.noPet) drawPet(d.gear.pet, -44 * k, t, seed, p, -46 * k);
   ctx.save(); ctx.scale(k, k);
   ctx.translate(lunge * 16, -Math.abs(gait) * 3 - lunge * 7); ctx.rotate(-lunge * 0.12);
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -1426,6 +1564,7 @@ function drawItem(c, it, cls, w, h, t) {
     if (it.slot === 'weapon') { cc.save(); cc.rotate(it.type === 'bow' ? 0.2 : 0.6); I.t = tt; I.seed = 1; drawWeapon(it.type, I.tier, K, I); cc.restore(); }
     else if (it.slot === 'trinket') drawTrinket(0, 0, I, tt, 1);
     else if (it.slot === 'ring') drawRing(I, tt, 1);
+    else if (it.slot === 'pet') drawPet(it, 0, tt, 1, {}, 0);
     else drawHero(cc, { race: 'human', cls, gear: { [it.slot]: it }, look: defaultLook('human', 0) }, { t: tt, seed: 1, only: it.slot });
   };
   const key = [it.slot, it.type, it.rarity, it.style, it.fx, cls].join('|');
@@ -1683,6 +1822,6 @@ const drawSkillIcon = (() => {
 
 window.ChatRaidArt = { sellPrice, buyPrice, goldOf, ITEM_SLOTS, slotsFor, SLOT_WEIGHT, HASTE_CAP, RINGS, CLOAKS, SKILLS, SKILL_UNLOCKS, skillStat, skillList, activeSkills, drawSkillIcon,
   RACES, RACE_KEYS, CLASSES, CLASS_KEYS, SLOTS, SLOT_NAMES, ICONS, RARITY, RARITY_KEYS, MAX_LEVEL, xpNeed, typeLabel, gearPower, itemLevel, heroItemLevel, itemKey, allItems, ownedCopy, itemsFor, itemReq, itemLines, fillTip, STATS, rollStats, itemStats, mainStat, statLine, statsOf, heroHeight, shade,
-  starterName, BODIES, HAIR_STYLES, HAIR_COLORS, BEARDS, EYES, MARKS, DYES, BUILDS, HEIGHTS, FACES, FEATURE, FEATURE_SIZES, ACCESSORIES, ACCENTS, PETS, HEAD_SIZES, JAWS, EYE_SHAPES, BROWS, NOSES, RAGS, RAG_STYLES, FEET,
+  starterName, BODIES, HAIR_STYLES, HAIR_COLORS, BEARDS, EYES, MARKS, DYES, BUILDS, HEIGHTS, FACES, FEATURE, FEATURE_SIZES, ACCESSORIES, ACCENTS, PET_DATA, PET_KINDS, petsOf, petBuff, makePet, HEAD_SIZES, JAWS, EYE_SHAPES, BROWS, NOSES, RAGS, RAG_STYLES, FEET,
   LOOK_FIELDS, defaultLook, lookOf, relook, encodeLook, decodeLook, drawHero, drawCat, drawItem, FX, TINTS, BASE_CRIT, CRIT_CAP, CRIT_MULT, WEAPON_NAMES, ARMOR_NAMES, TRINKETS };
 })();

@@ -94,8 +94,10 @@ const SAMPLE = {
     weapon: { name: "Gorvax's Kingsblade", slot: 'weapon', type: 'sword', rarity: 'legendary', power: 44, icon: '⚔️', style: 0, tint: 0, fx: 'fire', stats: { sta: 33, str: 67, crit: 8 } },
     head: { name: 'Emberforged Dreadhorn Helm', slot: 'head', type: 'plate', rarity: 'epic', power: 29, icon: '🪖', style: 1, tint: 0 },
     chest: { name: 'Battle Tabard of the Empty Throne', slot: 'chest', type: 'plate', rarity: 'rare', power: 21, icon: '🥋', style: 1, tint: 0 },
-    trinket: { name: 'Widowfang Star Charm', slot: 'trinket', type: 'trinket', rarity: 'epic', power: 27, icon: '💍', style: 0, tint: 3, stats: { sta: 34, str: 28, crit: 5 } } },
+    trinket: { name: 'Widowfang Star Charm', slot: 'trinket', type: 'trinket', rarity: 'epic', power: 27, icon: '💍', style: 0, tint: 3, stats: { sta: 34, str: 28, crit: 5 } },
+    pet: Object.assign(A.makePet('wolf', 'epic'), { id: 'p3wf' }) },
     bag: [
+      Object.assign(A.makePet('owl', 'uncommon'), { id: 'p7ow' }), Object.assign(A.makePet('dragon', 'legendary'), { id: 'p9dr' }),
       { id: 'k3f9', name: 'Molten Greatsword', slot: 'weapon', type: 'sword', rarity: 'epic', power: 27, icon: '⚔️', style: 0, tint: 2, stats: { sta: 20, str: 31 } },
       { id: 'w7pa', name: 'Ashen Cleaver', slot: 'weapon', type: 'axe', rarity: 'rare', power: 15, icon: '🪓', style: 0, tint: 1, stats: { sta: 12, str: 17 } },
       { id: 'm2xr', name: 'Scorched Warhelm', slot: 'head', type: 'plate', rarity: 'rare', power: 14, icon: '🪖', style: 0, tint: 4 }],
@@ -351,7 +353,7 @@ function showHero(login, slot, focus) {
   $('hsub').textContent = (list.length > 1 ? `Hero ${h.n + 1} · ` : '') + titleOf(d);
   $('hgold').textContent = `🪙 ${fmt(A.goldOf(chars[login]))} gold`;
   $('colL').textContent = ''; $('colR').textContent = '';
-  for (const s of ['head', 'shoulders', 'back', 'chest', 'gloves']) $('colL').appendChild(slotBox(d, s, () => openItemMenu(login, h.n, s)));
+  for (const s of ['head', 'shoulders', 'back', 'chest', 'gloves', 'pet']) $('colL').appendChild(slotBox(d, s, () => openItemMenu(login, h.n, s)));
   for (const s of ['weapon', 'belt', 'legs', 'ring1', 'ring2', 'trinket']) $('colR').appendChild(slotBox(d, s, () => openItemMenu(login, h.n, s)));
   const spare = (d.bag || []).length;
   $('gearhint').textContent = spare ? `Tap a gear slot to see what else this hero has: ${spare} more ${spare === 1 ? 'item' : 'items'} in the bag.` : 'Every item this hero wins is kept. Tap a gear slot to see what it has for it.';
@@ -412,7 +414,8 @@ function drawItemMenu() {
   const d = h.d, kind = slot.replace(/\d$/, ''), ring = kind === 'ring', all = A.itemsFor(d, slot), worn = d.gear[slot];
   const other = ring ? d.gear[slot === 'ring1' ? 'ring2' : 'ring1'] : null, own = !!auth && login === me;
   $('itmtitle').textContent = A.SLOT_NAMES[slot] + (ring ? ' ' + slot.slice(-1) : '') + ' · ' + all.length + (all.length === 1 ? ' item' : ' items');
-  $('itmhelp').textContent = !all.length ? 'Nothing for this slot yet. Every item this hero wins is kept here, and the best one is put on.'
+  $('itmhelp').textContent = !all.length && slot === 'pet' ? 'No pet yet. Pets are the rarest loot: any class can roll for one when a boss drops it, and each kind has its own buff.'
+    : !all.length ? 'Nothing for this slot yet. Every item this hero wins is kept here, and the best one is put on.'
     : all.length === 1 ? 'The only item this hero has for this slot. Every item it wins is kept here.'
     : 'Every item this hero has won for this slot. Tap one to see it' + (own ? ', wear it or sell it.' : '.');
   const grid = $('itmgrid'); grid.textContent = '';
@@ -435,7 +438,7 @@ function drawItemMenu() {
   A.fillTip($('itmtip'), A.itemLines(it, d.cls, d.level || 1));
   const diff = worn && it !== worn ? lv - A.itemLevel(worn) : 0;
   $('itmdiff').textContent = it === worn ? 'This is what the hero wears here.' : it === other ? 'Worn as the other ring. Putting it here swaps the two rings.'
-    : !worn ? 'This slot is empty.' : diff ? `Item level ${diff > 0 ? '+' + diff : '−' + -diff} against the worn ${worn.name}.` : `The same item level as the worn ${worn.name}.`;
+    : !worn ? 'This slot is empty.' : slot === 'pet' ? `Worn now: ${worn.name} (${A.statLine(worn, d.cls)}).` : diff ? `Item level ${diff > 0 ? '+' + diff : '−' + -diff} against the worn ${worn.name}.` : `The same item level as the worn ${worn.name}.`;
   $('itmdiff').className = 'df' + (diff > 0 ? ' up' : diff < 0 ? ' down' : '');
   if (low) { $('itmdiff').className = 'df down'; $('itmdiff').textContent = `This hero is level ${d.level || 1}. The item waits in the bag until level ${req}, and is then put on if it is the best.`; }
   if (it === worn || low || (it !== other && isSelling(it))) return;
@@ -671,7 +674,7 @@ function drawShopMenu() {
   const no = gone || shopNo(it, k), wait = !gone && isBuying(it);
   $('shmtitle').textContent = `Shop · ${price} gold`;
   A.fillTip($('shmtip'), A.itemLines(it, fits ? d.cls : it.classes[0], d ? d.level || 1 : 99));
-  const df = $('shmdiff'); df.className = 'df'; df.textContent = 'For: ' + it.classes.map(c => A.CLASSES[c].name).join(', ') + '.';
+  const df = $('shmdiff'); df.className = 'df'; df.textContent = it.classes.length === A.CLASS_KEYS.length ? 'For every class.' : 'For: ' + it.classes.map(c => A.CLASSES[c].name).join(', ') + '.';
   if (fits && !mine) {
     const low = (d.level || 1) < A.itemReq(it), w = worn(d, it), slots = A.slotsFor(it).length, weak = w.slice().sort((p, q) => A.itemLevel(p) - A.itemLevel(q))[0];
     const diff = weak && w.length === slots ? A.itemLevel(it) - A.itemLevel(weak) : 0;
@@ -794,6 +797,7 @@ function baseHero() {
 function gearSet(rarity, cls, style) {
   const g = {}, n = style || 0, fx = Object.keys(A.FX);
   if (A.RARITY[rarity]) for (const s of A.SLOTS) {
+    if (s === 'pet') { const kinds = A.petsOf(rarity); g.pet = A.makePet(kinds[((style || 0) * 4 + A.CLASS_KEYS.indexOf(cls)) % kinds.length], rarity); continue; }
     g[s] = { slot: s.replace(/\d$/, ''), rarity, power: 0, type: s === 'weapon' ? A.CLASSES[cls].weapons[0] : s, style: n };
     if (style !== undefined) { g[s].tint = (n * 3 + 1) % A.TINTS.length; g[s].fx = fx[(n * 2) % fx.length]; }
   }
@@ -928,9 +932,8 @@ function drawBuilder(focusKey) {
     stepper('Mark', A.MARKS, ...field('mark'));
     } else if (B.tab === 3) {
     stepper('Accessory', A.ACCESSORIES, ...field('acc'));
-    stepper('Pet', A.PETS, ...field('pet'));
     swatches('Accent', A.ACCENTS, ...field('accent'));
-    tip = 'Accent is the colour of face paint, tattoos, scarves, bows, headbands, pet collars, the slime and the dragonling.';
+    tip = 'Accent is the colour of face paint, tattoos, scarves, bows and headbands. Pets are loot now: they drop from bosses and have their own gear slot.';
     } else if (B.tab === 4) {
     stepper('Outfit', A.RAG_STYLES, ...field('ragStyle'));
     swatches('Cloth', A.RAGS.map(r => [r[0], r[1]]), ...field('rags'));
@@ -972,7 +975,7 @@ function randomise() {
   for (const [k, n] of A.LOOK_FIELDS) B.look[k] = pick(n);
   B.look.helm = 1;
   if (B.look.body === 1) B.look.beard = 0;
-  for (const [k, keep] of [['mark', 0.5], ['acc', 0.5], ['pet', 0.4], ['build', 0.5], ['height', 0.5], ['feature', 0.5], ['head', 0.4], ['streak', 0.3], ['jaw', 0.6], ['nose', 0.7], ['brows', 0.7]]) if (Math.random() > keep) B.look[k] = 0;
+  for (const [k, keep] of [['mark', 0.5], ['acc', 0.5], ['pet', 0], ['build', 0.5], ['height', 0.5], ['feature', 0.5], ['head', 0.4], ['streak', 0.3], ['jaw', 0.6], ['nose', 0.7], ['brows', 0.7]]) if (Math.random() > keep) B.look[k] = 0;
   drawBuilder();
 }
 async function copyCommand(inputId, buttonId) {
@@ -1163,8 +1166,8 @@ function paintHero(cv, d, ts) {
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
   if (!d) return;
   // tall heroes in big hats are drawn a little smaller so nothing is cut off
-  const s = Math.min(3, (cv.height - 44) / (A.heroHeight(d) + 32));
-  ctx.translate(cv.width / 2 - 8 + (A.lookOf(d).pet ? 8 * s : 0), cv.height - 34);
+  const pet = !!(d.gear && d.gear.pet), s = Math.min(pet ? 2.55 : 3, (cv.height - 44) / (A.heroHeight(d) + 32));   // room for its pet beside it
+  ctx.translate(cv.width / 2 - 8 + (pet ? 9 * s : 0), cv.height - 34);
   ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(0, 4, 26 * A.RACES[d.race].w * s, 14, 0, 0, Math.PI * 2); ctx.fill();
   ctx.scale(s, s);
   A.drawHero(ctx, d, { t: ts / 1000 });
