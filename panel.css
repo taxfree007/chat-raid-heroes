@@ -142,6 +142,8 @@ button:hover { background: var(--btn2); }
 .hgold { margin-top: 3px; text-align: center; color: #ffd95a; font-weight: 700; font-variant-numeric: tabular-nums; }
 .doll { display: grid; grid-template-columns: 50px 1fr 50px; gap: 6px; align-items: center; margin-top: 10px; }
 .col { display: flex; flex-direction: column; gap: 5px; }
+.dollm { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; }
+#colM .slot { border-width: 2px; }
 #portrait { width: 150px; height: 190px; justify-self: center; max-width: 100%;
   background: radial-gradient(ellipse at 50% 75%, rgba(255,255,255,.10), rgba(0,0,0,0) 65%); }
 .slot { position: relative; width: 50px; height: 50px; border: 2px solid var(--edge3); border-radius: 8px; background: var(--well);

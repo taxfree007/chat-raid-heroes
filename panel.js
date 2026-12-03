@@ -91,12 +91,13 @@ let channel = String(CFG.channel || '').toLowerCase().replace(/^#/, '');
 
 const SAMPLE = {
   thunk: { name: 'Thunk', gold: 23, race: 'orc', cls: 'warrior', level: 14, xp: 180, kills: 31, look: { hair: 3, hairColor: 7, mark: 2 }, gear: {
-    weapon: { name: "Gorvax's Kingsblade", slot: 'weapon', type: 'sword', rarity: 'legendary', power: 44, icon: '⚔️', style: 0, tint: 0, fx: 'fire', stats: { sta: 33, str: 67, crit: 8 } },
-    head: { name: 'Emberforged Dreadhorn Helm', slot: 'head', type: 'plate', rarity: 'epic', power: 29, icon: '🪖', style: 1, tint: 0 },
-    chest: { name: 'Battle Tabard of the Empty Throne', slot: 'chest', type: 'plate', rarity: 'rare', power: 21, icon: '🥋', style: 1, tint: 0 },
+    weapon: { name: "Gorvax's Kingsblade", slot: 'weapon', type: 'sword', rarity: 'legendary', power: 44, icon: '⚔️', style: 0, tint: 0, fx: 'fire', stats: { sta: 33, str: 67, crit: 8, cdmg: 18 } },
+    head: { name: 'Emberforged Dreadhorn Helm', slot: 'head', type: 'plate', rarity: 'epic', power: 29, icon: '🪖', style: 1, tint: 0, stats: { sta: 37, str: 30, armor: 4 } },
+    chest: { name: 'Battle Tabard of the Empty Throne', slot: 'chest', type: 'plate', rarity: 'rare', power: 21, icon: '🥋', style: 1, tint: 0, stats: { sta: 27, str: 21, armor: 3 } },
     trinket: { name: 'Widowfang Star Charm', slot: 'trinket', type: 'trinket', rarity: 'epic', power: 27, icon: '💍', style: 0, tint: 3, stats: { sta: 34, str: 28, crit: 5 } },
-    pet: Object.assign(A.makePet('wolf', 'epic'), { id: 'p3wf' }) },
+    pet: Object.assign(A.makePet('wolf', 'epic'), { id: 'p3wf' }), special: Object.assign(A.makeSpecial('battle', 'legendary'), { id: 's2bt' }) },
     bag: [
+      Object.assign(A.makeSpecial('fury', 'epic'), { id: 's5fu' }), Object.assign(A.makeSpecial('dread', 'epic'), { id: 's8dr' }),
       Object.assign(A.makePet('owl', 'uncommon'), { id: 'p7ow' }), Object.assign(A.makePet('dragon', 'legendary'), { id: 'p9dr' }),
       { id: 'k3f9', name: 'Molten Greatsword', slot: 'weapon', type: 'sword', rarity: 'epic', power: 27, icon: '⚔️', style: 0, tint: 2, stats: { sta: 20, str: 31 } },
       { id: 'w7pa', name: 'Ashen Cleaver', slot: 'weapon', type: 'axe', rarity: 'rare', power: 15, icon: '🪓', style: 0, tint: 1, stats: { sta: 12, str: 17 } },
@@ -108,14 +109,15 @@ const SAMPLE = {
   mirela: { name: 'Mirela', race: 'elf', cls: 'mage', level: 9, xp: 60, kills: 17, look: { body: 1, skin: 1, hair: 6, hairColor: 5, dye: 5 }, gear: {
     weapon: { name: 'Frostbound Moonstaff', slot: 'weapon', type: 'staff', rarity: 'epic', power: 26, icon: '🪄', style: 0, tint: 1 },
     chest: { name: 'Silkwoven Mantled Robe', slot: 'chest', type: 'cloth', rarity: 'uncommon', power: 11, icon: '🥋', style: 2, tint: 6 },
-    legs: { name: 'Layered Skirt of the Lich-Lord', slot: 'legs', type: 'cloth', rarity: 'rare', power: 17, icon: '👖', style: 2, tint: 6 } } },
+    legs: { name: 'Layered Skirt of the Lich-Lord', slot: 'legs', type: 'cloth', rarity: 'rare', power: 17, icon: '👖', style: 2, tint: 6 },
+    special: Object.assign(A.makeSpecial('frostel', 'epic'), { id: 's4fr' }) } },
   bryn: { name: 'Bryn', race: 'dwarf', cls: 'paladin', level: 5, xp: 90, kills: 8, look: { body: 1, hairColor: 3 }, gear: {
     head: { name: 'Ogrehide Greathelm', slot: 'head', type: 'plate', rarity: 'uncommon', power: 9, icon: '🪖' },
     weapon: { name: 'Brutal Morningstar', slot: 'weapon', type: 'mace', rarity: 'rare', power: 15, icon: '🔨', style: 3, tint: 3 } } },
   pip: { name: 'Pip', race: 'gnome', cls: 'rogue', level: 1, xp: 40, kills: 1, gear: {} },
 };
 const SAMPLE_SHOP = [
-  { id: 'q4mz', name: 'Gilded Greataxe', slot: 'weapon', type: 'axe', rarity: 'epic', power: 30, ilvl: 30, icon: '🪓', style: 0, tint: 3, stats: { sta: 21, str: 36, crit: 6 }, classes: ['warrior', 'shaman'] },
+  { id: 'q4mz', name: 'Gilded Greataxe', slot: 'weapon', type: 'axe', rarity: 'epic', power: 30, ilvl: 30, icon: '🪓', style: 0, tint: 3, stats: { sta: 21, str: 36, crit: 6, cdmg: 12 }, classes: ['warrior', 'shaman'] },
   { id: 'h8vt', name: 'Pawned Hood', slot: 'head', type: 'cloth', rarity: 'uncommon', power: 11, ilvl: 11, icon: '🪖', style: 0, tint: 2, stats: { sta: 10, int: 9 }, classes: ['priest', 'mage', 'warlock'] },
   { id: 'c2np', sold: 'Pip', login: 'pip' },
   { id: 'y7ks', name: 'Caravan Band', slot: 'ring', type: 'ring', rarity: 'rare', power: 8, ilvl: 16, icon: '💍', style: 0, tint: 1, stats: { sta: 6, str: 8 }, classes: ['warrior', 'paladin', 'shaman'] },
@@ -352,9 +354,10 @@ function showHero(login, slot, focus) {
   $('hname').textContent = d.name; $('hname').style.color = K.color;
   $('hsub').textContent = (list.length > 1 ? `Hero ${h.n + 1} · ` : '') + titleOf(d);
   $('hgold').textContent = `🪙 ${fmt(A.goldOf(chars[login]))} gold`;
-  $('colL').textContent = ''; $('colR').textContent = '';
+  $('colL').textContent = ''; $('colR').textContent = ''; $('colM').textContent = '';
   for (const s of ['head', 'shoulders', 'back', 'chest', 'gloves', 'pet']) $('colL').appendChild(slotBox(d, s, () => openItemMenu(login, h.n, s)));
   for (const s of ['weapon', 'belt', 'legs', 'ring1', 'ring2', 'trinket']) $('colR').appendChild(slotBox(d, s, () => openItemMenu(login, h.n, s)));
+  $('colM').appendChild(slotBox(d, 'special', () => openItemMenu(login, h.n, 'special')));   // the class's own slot, under the hero
   const spare = (d.bag || []).length;
   $('gearhint').textContent = spare ? `Tap a gear slot to see what else this hero has: ${spare} more ${spare === 1 ? 'item' : 'items'} in the bag.` : 'Every item this hero wins is kept. Tap a gear slot to see what it has for it.';
 
@@ -363,7 +366,7 @@ function showHero(login, slot, focus) {
   $('xptext').textContent = max ? 'Max level' : `${d.xp || 0} / ${need} XP to level ${d.level + 1}`;
 
   const stats = $('stats'); stats.textContent = '';
-  for (const [k, v] of [['Health', fmt(st.hp)], ['Damage', fmt(st.dmg)], ['Stamina', fmt(st.sta)], [A.STATS[st.stat], fmt(st.main)], ['Crit chance', st.critPct + '%'], ['Haste', st.hastePct + '%'], ['Item level', fmt(A.heroItemLevel(d))], ['Boss kills', fmt(d.kills || 0)], ['Duels won', fmt(d.duels || 0)], ['Brawls won', fmt(d.brawls || 0)]]) {
+  for (const [k, v] of [['Health', fmt(st.hp)], ['Damage', fmt(st.dmg)], ['Stamina', fmt(st.sta)], [A.STATS[st.stat], fmt(st.main)], ['Crit chance', st.critPct + '%'], ['Crit damage', st.critDmgPct + '%'], ['Haste', st.hastePct + '%'], ['Armour', st.armorPct + '%'], ['Item level', fmt(A.heroItemLevel(d))], ['Boss kills', fmt(d.kills || 0)], ['Duels won', fmt(d.duels || 0)], ['Brawls won', fmt(d.brawls || 0)]]) {
     const row = el('div'); row.appendChild(el('span', '', k)); row.appendChild(el('b', '', v)); stats.appendChild(row);
   }
   drawSkills(login, h, list.length);
@@ -415,6 +418,7 @@ function drawItemMenu() {
   const other = ring ? d.gear[slot === 'ring1' ? 'ring2' : 'ring1'] : null, own = !!auth && login === me;
   $('itmtitle').textContent = A.SLOT_NAMES[slot] + (ring ? ' ' + slot.slice(-1) : '') + ' · ' + all.length + (all.length === 1 ? ' item' : ' items');
   $('itmhelp').textContent = !all.length && slot === 'pet' ? 'No pet yet. Pets are the rarest loot: any class can roll for one when a boss drops it, and each kind has its own buff.'
+    : !all.length && slot === 'special' ? `No special item yet. Each class has its own: the ${A.CLASSES[d.cls].name} uses ${A.SPECIAL_CLASS[d.cls].many}. Now and then a boss drops one on top of its other loot.`
     : !all.length ? 'Nothing for this slot yet. Every item this hero wins is kept here, and the best one is put on.'
     : all.length === 1 ? 'The only item this hero has for this slot. Every item it wins is kept here.'
     : 'Every item this hero has won for this slot. Tap one to see it' + (own ? ', wear it or sell it.' : '.');
@@ -438,7 +442,7 @@ function drawItemMenu() {
   A.fillTip($('itmtip'), A.itemLines(it, d.cls, d.level || 1));
   const diff = worn && it !== worn ? lv - A.itemLevel(worn) : 0;
   $('itmdiff').textContent = it === worn ? 'This is what the hero wears here.' : it === other ? 'Worn as the other ring. Putting it here swaps the two rings.'
-    : !worn ? 'This slot is empty.' : slot === 'pet' ? `Worn now: ${worn.name} (${A.statLine(worn, d.cls)}).` : diff ? `Item level ${diff > 0 ? '+' + diff : '−' + -diff} against the worn ${worn.name}.` : `The same item level as the worn ${worn.name}.`;
+    : !worn ? 'This slot is empty.' : slot === 'pet' || slot === 'special' ? `Worn now: ${worn.name} (${A.statLine(worn, d.cls)}).` : diff ? `Item level ${diff > 0 ? '+' + diff : '−' + -diff} against the worn ${worn.name}.` : `The same item level as the worn ${worn.name}.`;
   $('itmdiff').className = 'df' + (diff > 0 ? ' up' : diff < 0 ? ' down' : '');
   if (low) { $('itmdiff').className = 'df down'; $('itmdiff').textContent = `This hero is level ${d.level || 1}. The item waits in the bag until level ${req}, and is then put on if it is the best.`; }
   if (it === worn || low || (it !== other && isSelling(it))) return;
@@ -798,6 +802,7 @@ function gearSet(rarity, cls, style) {
   const g = {}, n = style || 0, fx = Object.keys(A.FX);
   if (A.RARITY[rarity]) for (const s of A.SLOTS) {
     if (s === 'pet') { const kinds = A.petsOf(rarity); g.pet = A.makePet(kinds[((style || 0) * 4 + A.CLASS_KEYS.indexOf(cls)) % kinds.length], rarity); continue; }
+    if (s === 'special') { const kinds = A.specialsOf(cls); if (A.SPECIAL_RAR.includes(rarity)) g.special = A.makeSpecial(kinds[(style || 0) % kinds.length], rarity); continue; }
     g[s] = { slot: s.replace(/\d$/, ''), rarity, power: 0, type: s === 'weapon' ? A.CLASSES[cls].weapons[0] : s, style: n };
     if (style !== undefined) { g[s].tint = (n * 3 + 1) % A.TINTS.length; g[s].fx = fx[(n * 2) % fx.length]; }
   }
@@ -1166,8 +1171,9 @@ function paintHero(cv, d, ts) {
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
   if (!d) return;
   // tall heroes in big hats are drawn a little smaller so nothing is cut off
-  const pet = !!(d.gear && d.gear.pet), s = Math.min(pet ? 2.55 : 3, (cv.height - 44) / (A.heroHeight(d) + 32));   // room for its pet beside it
-  ctx.translate(cv.width / 2 - 8 + (pet ? 9 * s : 0), cv.height - 34);
+  const pet = !!(d.gear && d.gear.pet), big = !!(d.gear && d.gear.special) && !['warrior', 'paladin', 'rogue'].includes(d.cls);   // room beside it for its pet, or for what its special item is
+  const s = Math.min(big ? 2.3 : pet ? 2.55 : 3, (cv.height - 44) / (A.heroHeight(d) + (big && d.cls === 'priest' ? 44 : 32)));
+  ctx.translate(cv.width / 2 - 8 + (big ? (d.cls === 'priest' ? 10 : 22) * s : pet ? 9 * s : 0), cv.height - 34);
   ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(0, 4, 26 * A.RACES[d.race].w * s, 14, 0, 0, Math.PI * 2); ctx.fill();
   ctx.scale(s, s);
   A.drawHero(ctx, d, { t: ts / 1000 });
