@@ -1088,7 +1088,7 @@ async function post(text) {
 }
 function playMsg(text, bad) { const p = $('playmsg'); p.textContent = text; p.className = 'playmsg' + (bad ? ' bad' : ''); }
 // Sends one chat command as the logged-in viewer. forms are spellings the game treats alike: Twitch drops a
-// message that repeats the sender's last one within 30 seconds, so a repeat goes out in another spelling.
+// message that repeats one of the sender's within 30 seconds, so a repeat goes out in the next spelling, in order.
 async function say(forms, done) {
   forms = [].concat(forms);
   if (!auth) return playMsg('Log in with Twitch first.', true);
@@ -1097,12 +1097,14 @@ async function say(forms, done) {
   const last = sent[sent.length - 1];
   if (sending || (last && now - last.at < 1100)) return playMsg('Twitch allows one message a second. Press again.', true);
   if (sent.length >= 18) return playMsg('Twitch allows 20 messages in 30 seconds. Wait a few seconds.', true);
-  let text = forms.find(f => !last || f !== last.text);
+  const used = sent.map(m => m.text), from = forms.indexOf(used.filter(t => forms.includes(t)).pop()) + 1;
+  const turn = forms.slice(from).concat(forms.slice(0, from)), next = turn.filter(f => !used.includes(f)).concat(turn.filter(f => used.includes(f) && f !== last.text));
+  let text = next[0];
   if (!text) return playMsg('You sent exactly this a moment ago. Twitch does not post the same message twice within 30 seconds.', true);
   sending = true;
   try {
     let res = await post(text);
-    if (res.dup) { const other = forms.find(f => f !== text); if (other) { text = other; res = await post(text); } }   // the last one was typed in chat by hand
+    for (const other of next.slice(1, 3)) if (res.dup) { text = other; res = await post(text); }   // that one was typed in chat by hand
     if (res.ok) { sent.push({ text, at: Date.now() }); playMsg((auth && auth.mock ? 'Preview, not sent: ' : 'Sent ') + text); if (done) done(); }
     else playMsg(res.msg, true);
   } catch (e) { playMsg('Twitch could not be reached. Nothing was sent.', true); }
@@ -1116,7 +1118,7 @@ function sendBox(inputId, buttonId) { say($(inputId).value, () => { $(buttonId).
 // The play bar at the bottom of the page. Heroes fight on their own, so it only has what a viewer still decides:
 // joining, rolling for loot, leaving, the spotlight, duels and the brawl. A key press does the same as its button.
 const ACTS = {
-  roll: ['!roll', '!need'],
+  roll: ['!roll', '!roll1', '!roll2', '!roll3', '!roll4', '!roll5'],   // the game takes any number
   me: ['!me', '!stats', '!gear'], duel: ['!duel', '!accept'], brawl: ['!brawl', '!teamfight'], leave: ['!leave'], join: ['!join', '!play'],
 };
 const KEYS = { r: 'roll', j: 'join' };
@@ -1148,7 +1150,7 @@ function drawPlay() {
   const row = el('div', 'playrow');
   const grid = el('div', 'pgrid');
   grid.appendChild(btn('send', 'Join', 'Sends !join: your hero walks onto the screen and takes part in the next fight', ACTS.join));
-  grid.appendChild(btn('', 'Roll', 'Sends !roll: roll for the item on screen', ACTS.roll));
+  grid.appendChild(btn('', 'Roll', 'Sends !roll (then !roll1, !roll2 and so on, so Twitch posts every one): roll for the item on screen', ACTS.roll));
   grid.appendChild(btn('', 'Leave', 'Sends !leave: your hero walks off screen. Join brings it back', ACTS.leave));
   grid.appendChild(btn('', 'Spot my hero', 'Sends !me: a spotlight on your hero on stream, with your level, gear and skills', ACTS.me));
   grid.appendChild(btn('', 'Accept duel', 'Sends !duel: accept a challenge', ACTS.duel));
