@@ -36,13 +36,15 @@ const RACE_KEYS = Object.keys(RACES);
 // dmg the starting main stat. heal = chance that an action is a heal instead of an attack.
 // range 'melee' classes fight next to the boss and take its swings; 'ranged' classes stand back.
 // hybrid (the Druid): stands with the melee and claws in cat form, then takes its own shape again to heal and cast.
+// Each main stat has one armour type, shared by its three classes, so no class has armour drops to itself:
+// Strength plate, Agility leather, Intellect cloth.
 const CLASSES = {
   warrior: { stat: 'str', name: 'Warrior', color: '#d0453a', armor: 'plate',   range: 'melee',  tank: true, hp: 1700, dmg: 100, heal: 0,    weapons: ['sword', 'axe', 'mace'], ability: 'Cleave', skill: 'Shield Wall', skillText: 'Takes 60% less damage and holds the boss on you for 6 seconds.' },
   paladin: { stat: 'str', name: 'Paladin', color: '#f5c542', armor: 'plate',   range: 'melee',  tank: true, hp: 1600, dmg: 90,  heal: 0.25, weapons: ['mace', 'sword'],        ability: 'Holy Strike', skill: 'Lay on Hands', skillText: 'Heals the most hurt hero for 60% and makes them immune for 4 seconds.' },
-  hunter:  { stat: 'agi', name: 'Hunter',  color: '#4caf50', armor: 'mail',    range: 'ranged', hp: 1050, dmg: 130, heal: 0,    weapons: ['bow', 'axe'],           ability: 'Aimed Shot', skill: 'Rapid Fire', skillText: 'Looses six arrows in one second.' },
+  hunter:  { stat: 'agi', name: 'Hunter',  color: '#4caf50', armor: 'leather', range: 'ranged', hp: 1050, dmg: 130, heal: 0,    weapons: ['bow', 'axe'],           ability: 'Aimed Shot', skill: 'Rapid Fire', skillText: 'Looses six arrows in one second.' },
   rogue:   { stat: 'agi', name: 'Rogue',   color: '#8d7fa8', armor: 'leather', range: 'melee',  hp: 1000, dmg: 150, heal: 0,    weapons: ['dagger', 'sword'],      ability: 'Backstab', skill: 'Ambush', skillText: 'One huge stab, then dodges every swing for 5 seconds.' },
   priest:  { stat: 'int', name: 'Priest',  color: '#f2f2f2', armor: 'cloth',   range: 'ranged', hp: 900,  dmg: 90,  heal: 0.6,  weapons: ['staff', 'mace'],        ability: 'Smite', skill: 'Prayer of Healing', skillText: 'Heals every hero for 25% and cures poison.' },
-  shaman:  { stat: 'str', name: 'Shaman',  color: '#2bb3a3', armor: 'mail',    range: 'melee',  hp: 1300, dmg: 110, heal: 0.35, weapons: ['mace', 'axe'],          ability: 'Stormstrike', skill: 'Bloodlust', skillText: 'The whole raid attacks 50% faster for 7 seconds.' },
+  shaman:  { stat: 'str', name: 'Shaman',  color: '#2bb3a3', armor: 'plate',   range: 'melee',  hp: 1300, dmg: 110, heal: 0.35, weapons: ['mace', 'axe'],          ability: 'Stormstrike', skill: 'Bloodlust', skillText: 'The whole raid attacks 50% faster for 7 seconds.' },
   mage:    { stat: 'int', name: 'Mage',    color: '#4aa3ff', armor: 'cloth',   range: 'ranged', hp: 850,  dmg: 150, heal: 0,    weapons: ['staff', 'dagger'],      ability: 'Fireball', skill: 'Pyroblast', skillText: 'One enormous fireball.' },
   warlock: { stat: 'int', name: 'Warlock', color: '#a05cd6', armor: 'cloth',   range: 'ranged', hp: 900,  dmg: 140, heal: 0,    weapons: ['staff', 'dagger'],      ability: 'Shadow Bolt', skill: 'Curse of Doom', skillText: 'Burns the boss for 8 seconds and feeds you health.' },
   druid:   { stat: 'agi', name: 'Druid',   color: '#a3c644', armor: 'leather', range: 'melee',  hybrid: true, hp: 1200, dmg: 115, heal: 0.35, weapons: ['staff', 'mace'], ability: 'Shred', skill: 'Rebirth', skillText: 'Brings a fallen hero back to life. Nobody down: heals the three most hurt.' },
@@ -171,7 +173,7 @@ const ARMOR_NAMES = {
     belt:  [['Girdle', 'Studded Girdle', 'Pouched Girdle'], ['War Girdle', 'Champion Girdle', 'Siege Belt'], ['Titan Girdle', 'Girdle of Might', 'Kingsguard Belt']],
     chest: [['Breastplate', 'Battle Tabard', 'Mantled Cuirass'], ['Warplate', 'Crusader Tabard', 'Warlord Mantle'], ['Dragonplate', 'Oathkeeper Tabard', 'Winged Warplate']],
     legs:  [['Legplates', 'Tassets', 'Greaves'], ['Warlegs', 'War Tassets', 'Spiked Greaves'], ['Titan Legplates', 'Kingsguard Tassets', 'Titanstride Greaves']] },
-  mail: {
+  mail: {   // no class wears mail since Dec 2026: the names are kept to turn old pieces into plate or leather (reshapeArmor in game.js)
     head:  [['Coif', 'Pointed Helm', 'Wolf Pelt'], ['War Coif', 'Plumed Helm', 'Dire Wolf Headdress'], ['Skycaller Coif', 'Spire Helm', 'Alpha Headdress']],
     shoulders: [['Spaulders', 'Fanged Spaulders', 'Pelt Spaulders'], ['Scale Spaulders', 'Tusked Spaulders', 'Beastlord Mantle'], ['Dragonscale Spaulders', 'Wyrmfang Spaulders', 'Mantle of the Pack']],
     gloves: [['Chain Gloves', 'Studded Grips', 'Banded Grips'], ['Scale Gloves', 'Stormgrips', 'Beast Grips'], ['Dragonscale Grips', 'Skyfury Grips', 'Grips of the Wilds']],
