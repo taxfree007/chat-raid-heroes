@@ -58,15 +58,16 @@ const slotsFor = it => (it.slot === 'ring' ? ['ring1', 'ring2'] : [it.slot]);
 // Small pieces carry less than the big ones: an item's power is scaled by its slot.
 const SLOT_WEIGHT = { weapon: 1, head: 1, chest: 1, legs: 1, trinket: 1, shoulders: 0.75, back: 0.65, gloves: 0.65, belt: 0.6, ring: 0.5 };
 // tier decides how a worn piece is drawn: 0 is the starter rags every hero begins in
+// gold = what a hero gets for selling one (!sell).
 const RARITY = {
-  uncommon:  { name: 'Uncommon',  color: '#3fcf5a', power: [5, 9],   tier: 1 },
-  rare:      { name: 'Rare',      color: '#3d9bff', power: [10, 16], tier: 2 },
-  epic:      { name: 'Epic',      color: '#b55cff', power: [18, 26], tier: 3 },
+  uncommon:  { name: 'Uncommon',  color: '#3fcf5a', power: [5, 9],   tier: 1, gold: 1 },
+  rare:      { name: 'Rare',      color: '#3d9bff', power: [10, 16], tier: 2, gold: 3 },
+  epic:      { name: 'Epic',      color: '#b55cff', power: [18, 26], tier: 3, gold: 7 },
   // req = the hero level needed to wear it. A hero below it can still win the item: it waits in the bag.
   // Level 10 is about 12 Medium boss kills (1,800 XP), level 15 about 23 (3,675 XP).
-  legendary: { name: 'Legendary', color: '#ff9a2e', power: [32, 40], tier: 4, req: 10 },
+  legendary: { name: 'Legendary', color: '#ff9a2e', power: [32, 40], tier: 4, req: 10, gold: 12 },
   // Mythic items only drop from the Mythic boss. They are drawn like legendaries (tier 4) and always teach a skill.
-  mythic:    { name: 'Mythic',    color: '#ff3b5c', power: [46, 54], tier: 4, beam: 5, req: 15 },
+  mythic:    { name: 'Mythic',    color: '#ff3b5c', power: [46, 54], tier: 4, beam: 5, req: 15, gold: 20 },
 };
 const RARITY_KEYS = Object.keys(RARITY);
 const cap = s => s[0].toUpperCase() + s.slice(1);
@@ -104,6 +105,8 @@ function statLine(it, cls, short) {
   if (g.haste) out.push(`+${g.haste}% Haste`);
   return out.join(short ? ' ' : ' · ');
 }
+const sellPrice = it => (it && RARITY[it.rarity] && RARITY[it.rarity].gold) || 1;
+const goldOf = c => Math.max(0, Math.floor(+(c && c.gold)) || 0);   // a viewer's gold: one purse for all their heroes
 const itemReq = it => (it && RARITY[it.rarity] && RARITY[it.rarity].req) || 0;
 // An item described line by line, as the loot card and the hero page's item menu show it: { k: kind of line, text,
 // color, right, rcolor }. level (optional) is the hero looking at it; a level requirement it does not meet is marked.
@@ -1674,7 +1677,7 @@ const drawSkillIcon = (() => {
   };
 })();
 
-window.ChatRaidArt = { ITEM_SLOTS, slotsFor, SLOT_WEIGHT, HASTE_CAP, RINGS, CLOAKS, SKILLS, SKILL_UNLOCKS, skillStat, skillList, activeSkills, drawSkillIcon,
+window.ChatRaidArt = { sellPrice, goldOf, ITEM_SLOTS, slotsFor, SLOT_WEIGHT, HASTE_CAP, RINGS, CLOAKS, SKILLS, SKILL_UNLOCKS, skillStat, skillList, activeSkills, drawSkillIcon,
   RACES, RACE_KEYS, CLASSES, CLASS_KEYS, SLOTS, SLOT_NAMES, ICONS, RARITY, RARITY_KEYS, MAX_LEVEL, xpNeed, typeLabel, gearPower, itemLevel, heroItemLevel, itemKey, allItems, ownedCopy, itemsFor, itemReq, itemLines, fillTip, STATS, rollStats, itemStats, mainStat, statLine, statsOf, heroHeight, shade,
   starterName, BODIES, HAIR_STYLES, HAIR_COLORS, BEARDS, EYES, MARKS, DYES, BUILDS, HEIGHTS, FACES, FEATURE, FEATURE_SIZES, ACCESSORIES, ACCENTS, PETS, HEAD_SIZES, JAWS, EYE_SHAPES, BROWS, NOSES, RAGS, RAG_STYLES, FEET,
   LOOK_FIELDS, defaultLook, lookOf, relook, encodeLook, decodeLook, drawHero, drawCat, drawItem, FX, TINTS, BASE_CRIT, CRIT_CAP, CRIT_MULT, WEAPON_NAMES, ARMOR_NAMES, TRINKETS };

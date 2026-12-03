@@ -59,6 +59,7 @@
     <div id="hlist" class="heroes"></div>
     <div id="hname" class="hname"></div>
     <div id="hsub" class="hsub"></div>
+    <div id="hgold" class="hgold" title="Gold from sold items. All of a viewer's heroes share it."></div>
     <div id="hstate" class="hstate hidden"></div>
     <button id="joinbtn" type="button" class="wide send hidden" title="Sends !join: your hero walks onto the screen and takes part in the next fight">Join the battle</button>
     <div id="pick" class="pick hidden">
@@ -145,6 +146,15 @@
         <button id="itmsend" type="button" class="send hidden">Send</button>
       </div>
       <p id="itmwhen" class="dim"></p>
+    </div>
+    <div id="itmsell" class="pick hidden">
+      <label id="itmslabel" class="cmdlabel" for="itmscmd"></label>
+      <div id="itmsbox" class="cmd">
+        <input id="itmscmd" readonly spellcheck="false">
+        <button id="itmscopy" type="button">Copy</button>
+      </div>
+      <button id="itmsgo" type="button" class="wide sell hidden"></button>
+      <p id="itmsnote" class="dim" role="status"></p>
     </div>
   </div>
 </dialog>

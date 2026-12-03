@@ -87,7 +87,7 @@ let tw = null, me = '', meName = '', twId = '', loaded = false, offered = false;
 let channel = String(CFG.channel || '').toLowerCase().replace(/^#/, '');
 
 const SAMPLE = {
-  thunk: { name: 'Thunk', race: 'orc', cls: 'warrior', level: 14, xp: 180, kills: 31, look: { hair: 3, hairColor: 7, mark: 2 }, gear: {
+  thunk: { name: 'Thunk', gold: 23, race: 'orc', cls: 'warrior', level: 14, xp: 180, kills: 31, look: { hair: 3, hairColor: 7, mark: 2 }, gear: {
     weapon: { name: "Gorvax's Kingsblade", slot: 'weapon', type: 'sword', rarity: 'legendary', power: 44, icon: '⚔️', style: 0, tint: 0, fx: 'fire', stats: { sta: 33, str: 67, crit: 8 } },
     head: { name: 'Emberforged Dreadhorn Helm', slot: 'head', type: 'plate', rarity: 'epic', power: 29, icon: '🪖', style: 1, tint: 0 },
     chest: { name: 'Battle Tabard of the Empty Throne', slot: 'chest', type: 'plate', rarity: 'rare', power: 21, icon: '🥋', style: 1, tint: 0 },
@@ -195,6 +195,7 @@ async function load(fresh) {
   loaded = true;
   drawStats(); drawTrials();
   if (screen !== 'builder') render();
+  freshItemMenu();
 }
 
 function findHero(text) {
@@ -337,6 +338,7 @@ function showHero(login, slot, focus) {
 
   $('hname').textContent = d.name; $('hname').style.color = K.color;
   $('hsub').textContent = (list.length > 1 ? `Hero ${h.n + 1} · ` : '') + titleOf(d);
+  $('hgold').textContent = `🪙 ${fmt(A.goldOf(chars[login]))} gold`;
   $('colL').textContent = ''; $('colR').textContent = '';
   for (const s of ['head', 'shoulders', 'back', 'chest', 'gloves']) $('colL').appendChild(slotBox(d, s, () => openItemMenu(login, h.n, s)));
   for (const s of ['weapon', 'belt', 'legs', 'ring1', 'ring2', 'trinket']) $('colR').appendChild(slotBox(d, s, () => openItemMenu(login, h.n, s)));
@@ -364,6 +366,11 @@ function showHero(login, slot, focus) {
 // The item menu: every item the hero has for the slot that was tapped. The best is worn unless the viewer chose
 // another; tapping one shows it, and gives the chat command that puts it on, because only chat proves who is asking.
 let itOpen = null;   // { login, n, slot, item }
+// Items whose !sell went out from this page (id → when). The game confirms a sale with its next save; an item that is
+// still here after SELL_WAIT was not sold (the stream is offline, say) and can be sold again.
+const selling = new Map(), SELL_WAIT = 100000;
+const isSelling = it => !!it.id && Date.now() - (selling.get(it.id) || 0) < SELL_WAIT;
+let sellSure = '';   // the id of the Epic or better item whose Sell was pressed once
 function itemTile(it, cls) {
   const rar = A.RARITY[it.rarity], b = el('button', 'slot ' + cls); b.type = 'button';
   b.appendChild(el('div', 'ic', it.icon || A.ICONS[it.slot]));
@@ -373,12 +380,21 @@ function itemTile(it, cls) {
 }
 function openItemMenu(login, n, slot) {
   const h = heroesOf(login).find(x => x.n === n); if (!h) return;
-  itOpen = { login, n, slot, item: h.d.gear[slot] || A.itemsFor(h.d, slot)[0] || null };
+  itOpen = { login, n, slot, item: h.d.gear[slot] || A.itemsFor(h.d, slot)[0] || null }; sellSure = '';
   drawItemMenu(true);
   const dlg = $('itmenu');
   if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
   dlg.scrollTop = 0;
   const on = dlg.querySelector('.slot.on') || $('itmclose'); on.focus();
+}
+// New data arrived while the menu is open: show it, with the same item picked if the hero still has it.
+function freshItemMenu() {
+  if (!itOpen || !$('itmenu').open) return;
+  const h = heroesOf(itOpen.login).find(x => x.n === itOpen.n); if (!h) return $('itmenu').close();
+  const all = A.itemsFor(h.d, itOpen.slot), was = itOpen.item, inGrid = $('itmgrid').contains(document.activeElement);
+  itOpen.item = (was && all.find(x => (was.id ? x.id === was.id : A.itemKey(x) === A.itemKey(was)))) || h.d.gear[itOpen.slot] || all[0] || null;
+  drawItemMenu();
+  if (inGrid) ($('itmgrid').querySelector('.slot.on') || $('itmclose')).focus();
 }
 function drawItemMenu() {
   const { login, n, slot } = itOpen, list = heroesOf(login), h = list.find(x => x.n === n); if (!h) return;
@@ -387,21 +403,23 @@ function drawItemMenu() {
   $('itmtitle').textContent = A.SLOT_NAMES[slot] + (ring ? ' ' + slot.slice(-1) : '') + ' · ' + all.length + (all.length === 1 ? ' item' : ' items');
   $('itmhelp').textContent = !all.length ? 'Nothing for this slot yet. Every item this hero wins is kept here, and the best one is put on.'
     : all.length === 1 ? 'The only item this hero has for this slot. Every item it wins is kept here.'
-    : 'Every item this hero has won for this slot. Tap one to see it' + (own ? ' and to wear it.' : '.');
+    : 'Every item this hero has won for this slot. Tap one to see it' + (own ? ', wear it or sell it.' : '.');
   const grid = $('itmgrid'); grid.textContent = '';
   for (const it of all) {
-    const b = itemTile(it, (it === itOpen.item ? 'on' : '') + (it === worn ? ' worn' : ''));
+    const gone = it !== worn && it !== other && isSelling(it), b = itemTile(it, (it === itOpen.item ? 'on' : '') + (it === worn ? ' worn' : '') + (gone ? ' selling' : ''));
     b.setAttribute('aria-pressed', it === itOpen.item ? 'true' : 'false');
-    b.setAttribute('aria-label', `${it.name}, item level ${A.itemLevel(it)}${it === worn ? ', worn' : it === other ? ', worn as the other ring' : ''}`);
+    b.setAttribute('aria-label', `${it.name}, item level ${A.itemLevel(it)}${it === worn ? ', worn' : it === other ? ', worn as the other ring' : gone ? ', being sold' : ''}`);
     if (it === worn) b.appendChild(el('div', 'lb', 'Worn')); else if (it === other) b.appendChild(el('div', 'lb', 'Ring ' + (slot === 'ring1' ? 2 : 1)));
+    else if (gone) b.appendChild(el('div', 'lb', 'Selling'));
     else if ((d.level || 1) < A.itemReq(it)) b.appendChild(el('div', 'lb wait', 'Lv ' + A.itemReq(it)));
-    b.addEventListener('click', () => { itOpen.item = it; drawItemMenu(); const again = $('itmgrid').querySelector('.slot.on'); if (again) again.focus(); });
+    b.addEventListener('click', () => { itOpen.item = it; sellSure = ''; drawItemMenu(); const again = $('itmgrid').querySelector('.slot.on'); if (again) again.focus(); });
     grid.appendChild(b);
   }
   const it = itOpen.item;
   $('itmone').classList.toggle('hidden', !it);
-  $('itmpick').classList.add('hidden');
+  $('itmpick').classList.add('hidden'); $('itmsell').classList.add('hidden');
   if (!it) return;
+  if (it !== worn && it !== other) drawSell(it, d, own);
   const lv = A.itemLevel(it), req = A.itemReq(it), low = (d.level || 1) < req && it !== worn && it !== other;
   A.fillTip($('itmtip'), A.itemLines(it, d.cls, d.level || 1));
   const diff = worn && it !== worn ? lv - A.itemLevel(worn) : 0;
@@ -409,7 +427,7 @@ function drawItemMenu() {
     : !worn ? 'This slot is empty.' : diff ? `Item level ${diff > 0 ? '+' + diff : '−' + -diff} against the worn ${worn.name}.` : `The same item level as the worn ${worn.name}.`;
   $('itmdiff').className = 'df' + (diff > 0 ? ' up' : diff < 0 ? ' down' : '');
   if (low) { $('itmdiff').className = 'df down'; $('itmdiff').textContent = `This hero is level ${d.level || 1}. The item waits in the bag until level ${req}, and is then put on if it is the best.`; }
-  if (it === worn || low) return;
+  if (it === worn || low || (it !== other && isSelling(it))) return;
   $('itmpick').classList.remove('hidden');
   $('itmlabel').textContent = own ? 'To wear it, send this to stream chat' : `To wear it, paste this in stream chat as ${d.name}`;
   const ready = !!it.id;
@@ -418,6 +436,18 @@ function drawItemMenu() {
   $('itmcopy').textContent = 'Copy'; $('itmcopy').disabled = !ready;
   $('itmsend').textContent = 'Send'; $('itmsend').disabled = !ready; $('itmsend').classList.toggle('hidden', !own);
   $('itmwhen').textContent = 'Gear cannot be changed in the middle of a fight or a loot roll. This page shows the change a few seconds later.';
+}
+// Selling a spare item: one button for a logged-in owner, the command to paste for everyone else.
+function drawSell(it, d, own) {
+  const price = A.sellPrice(it), wait = isSelling(it), ready = !!it.id, go = $('itmsgo'), sure = sellSure === it.id && ready && !wait;
+  $('itmsell').classList.remove('hidden');
+  $('itmsbox').classList.toggle('hidden', own); go.classList.toggle('hidden', !own); $('itmslabel').classList.toggle('hidden', own);
+  $('itmslabel').textContent = `To sell it for ${price} gold, paste this in stream chat as ${d.name}`;
+  $('itmscmd').value = ready ? '!sell ' + it.id : ''; $('itmscmd').placeholder = ready ? '' : 'Ready after the game\'s next save';
+  $('itmscopy').textContent = 'Copy'; $('itmscopy').disabled = !ready;
+  go.disabled = !ready || wait; go.classList.toggle('sure', sure);
+  go.textContent = wait ? `Selling for ${price} gold…` : sure ? `Really sell it for ${price} gold?` : `Sell for ${price} gold`;
+  $('itmsnote').textContent = wait ? 'Sent. The gold shows here in a few seconds, if the game is running.' : sure ? 'Press again to sell. A sold item is gone for good.' : 'A sold item is gone for good.';
 }
 // A skill's picture on a canvas of its own, px wide on the page.
 function skillIcon(id, px) {
@@ -1075,8 +1105,15 @@ $('itmsend').addEventListener('click', () => { const v = $('itmcmd').value; if (
   $('itmenu').close(); refreshSoon();
   playMsg(auth && auth.mock ? 'Preview, not sent.' : 'Sent. The hero wears it here in a few seconds.');
 }); });
+$('itmscopy').addEventListener('click', () => copyCommand('itmscmd', 'itmscopy'));
+$('itmsgo').addEventListener('click', () => {   // Epic and better ask once more; the menu stays open, so several can be sold in a row
+  const it = itOpen && itOpen.item; if (!it || !it.id) return;
+  if ((A.RARITY[it.rarity] || {}).tier >= 3 && sellSure !== it.id) { sellSure = it.id; return drawItemMenu(); }
+  say(['!sell ' + it.id, '!vendor ' + it.id], () => { selling.set(it.id, Date.now()); sellSure = ''; refreshSoon(); if (itOpen) drawItemMenu(); })
+    .then(() => { if (!isSelling(it)) $('itmsnote').textContent = $('playmsg').textContent; });   // why it was not sent: the play bar is behind the menu
+});
 $('skmenu').addEventListener('click', e => { if (e.target === $('skmenu')) $('skmenu').close(); });   // a tap outside the sheet
-for (const id of ['bcmd', 'pcmd', 'skcmd', 'itmcmd']) $(id).addEventListener('focus', e => e.target.select());
+for (const id of ['bcmd', 'pcmd', 'skcmd', 'itmcmd', 'itmscmd']) $(id).addEventListener('focus', e => e.target.select());
 // The designer's Send goes back to the hero sheet once Twitch has taken the command. The sheet shows the change when
 // the game has uploaded it; a new hero is opened as soon as it arrives.
 $('bsend').addEventListener('click', () => say($('bcmd').value, () => {

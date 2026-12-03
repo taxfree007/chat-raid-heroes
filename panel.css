@@ -139,6 +139,7 @@ button:hover { background: var(--btn2); }
 /* character sheet */
 .hname { font: 700 24px var(--head); text-align: center; text-shadow: 0 2px 0 #000; overflow-wrap: anywhere; line-height: 1.15; }
 .hsub { text-align: center; color: var(--text2); margin-top: 2px; }
+.hgold { margin-top: 3px; text-align: center; color: #ffd95a; font-weight: 700; font-variant-numeric: tabular-nums; }
 .doll { display: grid; grid-template-columns: 50px 1fr 50px; gap: 6px; align-items: center; margin-top: 10px; }
 .col { display: flex; flex-direction: column; gap: 5px; }
 #portrait { width: 150px; height: 190px; justify-self: center; max-width: 100%;
@@ -178,7 +179,12 @@ button.slot:hover, button.slot:focus-visible { background: var(--tile3); filter:
 .hovtip .more { margin-top: 3px; color: var(--text3); }
 .itone .df { margin-top: 6px; font-size: 12.5px; color: var(--text2); }
 .itone .df.up { color: #7dff8a; } .itone .df.down { color: #ffb08a; }
-#itmpick button:disabled { opacity: .5; cursor: default; }
+#itmpick button:disabled, #itmsell button:disabled { opacity: .5; cursor: default; }
+.itgrid .slot.selling { opacity: .4; }
+.sell { margin-top: 0; background: #6b5012; border-color: #ffd95a; color: #fff3c9; font-weight: 700; }
+.sell:hover:not(:disabled) { background: #86661b; }
+.sell.sure { background: #8a2f22; border-color: #ff9a7a; }
+.sell.sure:hover { background: #a33a2b; }
 
 .xp { position: relative; height: 16px; margin-top: 10px; background: var(--well); border: 1px solid #000; border-radius: 4px; overflow: hidden; }
 .xp i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(#a56fe0, #6a3bb0); }
