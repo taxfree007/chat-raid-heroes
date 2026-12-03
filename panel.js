@@ -91,7 +91,7 @@ let channel = String(CFG.channel || '').toLowerCase().replace(/^#/, '');
 
 const SAMPLE = {
   thunk: { name: 'Thunk', gold: 23, race: 'orc', cls: 'warrior', level: 14, xp: 180, kills: 31, look: { hair: 3, hairColor: 7, mark: 2 }, gear: {
-    weapon: { name: "Gorvax's Kingsblade", slot: 'weapon', type: 'sword', rarity: 'legendary', power: 44, icon: '⚔️', style: 0, tint: 0, fx: 'fire', stats: { sta: 33, str: 67, crit: 8, cdmg: 18 } },
+    weapon: { name: "Gorvax's Kingsblade", slot: 'weapon', type: 'sword', rarity: 'legendary', power: 44, icon: '⚔️', style: 0, tint: 0, fx: 'fire', stats: { sta: 33, str: 67, crit: 8, cdmg: 18, speed: 9 } },
     head: { name: 'Emberforged Dreadhorn Helm', slot: 'head', type: 'plate', rarity: 'epic', power: 29, icon: '🪖', style: 1, tint: 0, stats: { sta: 37, str: 30, armor: 4 } },
     chest: { name: 'Battle Tabard of the Empty Throne', slot: 'chest', type: 'plate', rarity: 'rare', power: 21, icon: '🥋', style: 1, tint: 0, stats: { sta: 27, str: 21, armor: 3 } },
     trinket: { name: 'Widowfang Star Charm', slot: 'trinket', type: 'trinket', rarity: 'epic', power: 27, icon: '💍', style: 0, tint: 3, stats: { sta: 34, str: 28, crit: 5 } },
@@ -366,7 +366,7 @@ function showHero(login, slot, focus) {
   $('xptext').textContent = max ? 'Max level' : `${d.xp || 0} / ${need} XP to level ${d.level + 1}`;
 
   const stats = $('stats'); stats.textContent = '';
-  for (const [k, v] of [['Health', fmt(st.hp)], ['Damage', fmt(st.dmg)], ['Stamina', fmt(st.sta)], [A.STATS[st.stat], fmt(st.main)], ['Crit chance', st.critPct + '%'], ['Crit damage', st.critDmgPct + '%'], ['Haste', st.hastePct + '%'], ['Armour', st.armorPct + '%'], ['Item level', fmt(A.heroItemLevel(d))], ['Boss kills', fmt(d.kills || 0)], ['Duels won', fmt(d.duels || 0)], ['Brawls won', fmt(d.brawls || 0)]]) {
+  for (const [k, v] of [['Health', fmt(st.hp)], ['Damage', fmt(st.dmg)], ['Stamina', fmt(st.sta)], [A.STATS[st.stat], fmt(st.main)], ['Crit chance', st.critPct + '%'], ['Crit damage', st.critDmgPct + '%'], ...(st.speedName ? [[st.speedName[0] + st.speedName.slice(1).toLowerCase(), st.speedPct + '%']] : []), ['Haste', st.hastePct + '%'], ['Armour', st.armorPct + '%'], ['Item level', fmt(A.heroItemLevel(d))], ['Boss kills', fmt(d.kills || 0)], ['Duels won', fmt(d.duels || 0)], ['Brawls won', fmt(d.brawls || 0)]]) {
     const row = el('div'); row.appendChild(el('span', '', k)); row.appendChild(el('b', '', v)); stats.appendChild(row);
   }
   drawSkills(login, h, list.length);

@@ -92,12 +92,15 @@ const itemsFor = (d, slot) => { const kind = slot.replace(/\d$/, ''); return all
 // Item stats. Every item has Stamina plus one main stat; a class only gains from its own main stat.
 // 1 Stamina = 10 health, 1 point of the main stat = 1 damage (and healing).
 // Some items also have extra stats, all in %: 'crit' (chance of a critical hit), 'cdmg' (Crit Damage: what a critical hit
-// adds on top of CRIT_MULT), 'haste' (skills recharge faster) and, on Strength items only, 'armor' (less damage taken).
+// adds on top of CRIT_MULT), 'haste' (skills recharge faster), 'speed' (automatic attacks come faster: Attack Speed on
+// Strength and Agility items, Cast Speed on Intellect items) and, on Strength items only, 'armor' (less damage taken).
 const STATS = { sta: 'Stamina', str: 'Strength', agi: 'Agility', int: 'Intellect' };
 const STAT_SHORT = { sta: 'Sta', str: 'Str', agi: 'Agi', int: 'Int' };
 const BASE_CRIT = 10, CRIT_CAP = 60, CRIT_MULT = 2.5;   // every hero starts at 10% crit; gear can raise it to 60%
 const CDMG_CAP = 100;   // a critical hit does CRIT_MULT times the damage, and Crit Damage adds to that: 100% makes it 3.5 times
 const ARMOR_CAP = 40;   // Armour: each point is 1% less damage taken. Strength items carry it, so it belongs to the tanks and the Shaman
+const SPEED_CAP = 60;   // Attack Speed and Cast Speed: each point makes the automatic attacks (and a healer's automatic heals) come 1% faster
+const speedName = stat => (stat === 'int' ? 'Cast Speed' : 'Attack Speed');
 const HASTE_CAP = 50;   // Haste: each point makes skills recharge 1% faster, and some skills grow with it
 // share = the part of an item's power spent on Stamina; one power buys 3 Stamina or 2.4 of a main stat
 const rollStats = (power, stat, share, extra) => Object.assign({ sta: Math.round(power * share * 3), [stat]: Math.round(power * (1 - share) * 2.4) }, extra);
@@ -109,6 +112,7 @@ function statLine(it, cls, short) {
   const g = itemStats(it, cls), out = Object.keys(STATS).filter(k => g[k]).map(k => `+${g[k]} ${(short ? STAT_SHORT : STATS)[k]}`);
   if (g.crit) out.push(`+${g.crit}% Crit`);
   if (g.cdmg) out.push(`+${g.cdmg}% Crit ${short ? 'Dmg' : 'Damage'}`);
+  if (g.speed) out.push(`+${g.speed}% ${short ? (g.int ? 'Cast' : 'Atk') + ' Spd' : speedName(g.int ? 'int' : '')}`);
   if (g.haste) out.push(`+${g.haste}% Haste`);
   if (g.armor) out.push(`+${g.armor}% Armour`);
   return out.join(short ? ' ' : ' · ');
@@ -130,6 +134,7 @@ function itemLines(it, cls, level) {
   for (const s of Object.keys(STATS)) if (g[s]) out.push({ k: 'stat', text: `+${g[s]} ${STATS[s]}` });
   if (g.crit) out.push({ k: 'equip', text: `Equip: Increases your chance to crit by ${g.crit}%.` });
   if (g.cdmg) out.push({ k: 'equip', text: `Equip: Increases your critical damage by ${g.cdmg}%.` });
+  if (g.speed) out.push({ k: 'equip', text: g.int ? `Equip: You cast ${g.speed}% faster (Cast Speed).` : `Equip: You attack ${g.speed}% faster (Attack Speed).` });
   if (g.haste) out.push({ k: 'equip', text: `Equip: Skills recharge ${g.haste}% faster (Haste).` });
   if (g.armor) out.push({ k: 'equip', text: `Equip: You take ${g.armor}% less damage (Armour).` });
   if (it.skill) out.push({ k: 'equip', text: `Teaches whoever wins it a ${R ? R.name + ' ' : ''}skill.` });
@@ -150,11 +155,11 @@ function fillTip(box, lines) {   // writes those lines into an element
 // noPet = what the hero would have without its pet and its special item: a boss is sized by that, so both are a real advantage.
 function statsOf(d, noPet) {
   const K = CLASSES[d.cls], L = 1 + 0.06 * (d.level - 1);
-  let sta = Math.round(K.hp / 10 * L), main = Math.round(K.dmg * L), crit = BASE_CRIT, haste = 0, cdmg = 0, armor = 0;
-  for (const s of SLOTS) if (d.gear[s]) { const g = itemStats(d.gear[s], d.cls); sta += g.sta || 0; main += g[K.stat] || 0; crit += g.crit > 0 ? g.crit : 0; haste += g.haste > 0 ? g.haste : 0; cdmg += g.cdmg > 0 ? g.cdmg : 0; armor += g.armor > 0 ? g.armor : 0; }
+  let sta = Math.round(K.hp / 10 * L), main = Math.round(K.dmg * L), crit = BASE_CRIT, haste = 0, cdmg = 0, armor = 0, speed = 0;
+  for (const s of SLOTS) if (d.gear[s]) { const g = itemStats(d.gear[s], d.cls); sta += g.sta || 0; main += g[K.stat] || 0; crit += g.crit > 0 ? g.crit : 0; haste += g.haste > 0 ? g.haste : 0; cdmg += g.cdmg > 0 ? g.cdmg : 0; armor += g.armor > 0 ? g.armor : 0; speed += g.speed > 0 ? g.speed : 0; }
   const pet = noPet ? null : petBuff(d.gear.pet), sb = noPet ? null : specialBuff(d.gear.special), spec = sb && sb.cls === d.cls ? sb : null, up = kind => (pet && pet.kind === kind ? pet.v : 0);
-  crit = Math.min(CRIT_CAP, crit + up('crit')); haste = Math.min(HASTE_CAP, haste + up('haste') + (spec ? spec.haste : 0)); cdmg = Math.min(CDMG_CAP, cdmg); armor = Math.min(ARMOR_CAP, armor);
-  return { sta, main, stat: K.stat, pet, spec, hp: Math.round(sta * 10 * (1 + up('hp') / 100)), dmg: main, critPct: crit, crit: crit / 100, hastePct: haste, haste: haste / 100,
+  crit = Math.min(CRIT_CAP, crit + up('crit')); haste = Math.min(HASTE_CAP, haste + up('haste') + (spec ? spec.haste : 0)); cdmg = Math.min(CDMG_CAP, cdmg); armor = Math.min(ARMOR_CAP, armor); speed = Math.min(SPEED_CAP, speed);
+  return { sta, main, stat: K.stat, pet, spec, hp: Math.round(sta * 10 * (1 + up('hp') / 100)), dmg: main, critPct: crit, crit: crit / 100, hastePct: haste, haste: haste / 100, speedPct: speed, speed: speed / 100, speedName: speedName(K.stat),
     critMult: CRIT_MULT + cdmg / 100, critDmgPct: Math.round(CRIT_MULT * 100) + cdmg, armorPct: armor, armor: armor / 100 };   // critMult: what a critical hit multiplies damage by
 }
 const heroHeight = d => { const L = lookOf(d); return 46 * RACES[d.race].h * HEIGHTS[L.height][1] + RACES[d.race].head * 2 * HEAD_SIZES[L.head][1]; };
@@ -2376,5 +2381,5 @@ const drawSkillIcon = (() => {
 window.ChatRaidArt = { sellPrice, buyPrice, goldOf, ITEM_SLOTS, slotsFor, SLOT_WEIGHT, HASTE_CAP, RINGS, CLOAKS, SKILLS, SKILL_UNLOCKS, skillStat, skillList, activeSkills, drawSkillIcon,
   RACES, RACE_KEYS, CLASSES, CLASS_KEYS, SLOTS, SLOT_NAMES, ICONS, RARITY, RARITY_KEYS, MAX_LEVEL, xpNeed, typeLabel, gearPower, itemLevel, heroItemLevel, itemKey, allItems, ownedCopy, itemsFor, itemReq, itemLines, fillTip, STATS, rollStats, itemStats, mainStat, statLine, statsOf, heroHeight, shade,
   starterName, BODIES, HAIR_STYLES, HAIR_COLORS, BEARDS, EYES, MARKS, DYES, BUILDS, HEIGHTS, FACES, FEATURE, FEATURE_SIZES, ACCESSORIES, ACCENTS, PET_DATA, PET_KINDS, petsOf, petBuff, makePet, SPECIAL_CLASS, SPECIAL_DATA, SPECIAL_KINDS, SPECIAL_RAR, specialsOf, specialBuff, makeSpecial, drawCompanion: (c, it, t, seed, p) => { ctx = c; return drawCompanion(it, t, seed, p); }, HEAD_SIZES, JAWS, EYE_SHAPES, BROWS, NOSES, RAGS, RAG_STYLES, FEET,
-  LOOK_FIELDS, defaultLook, lookOf, relook, encodeLook, decodeLook, drawHero, drawCat, drawItem, FX, TINTS, BASE_CRIT, CRIT_CAP, CRIT_MULT, CDMG_CAP, ARMOR_CAP, WEAPON_NAMES, ARMOR_NAMES, TRINKETS };
+  LOOK_FIELDS, defaultLook, lookOf, relook, encodeLook, decodeLook, drawHero, drawCat, drawItem, FX, TINTS, BASE_CRIT, CRIT_CAP, CRIT_MULT, CDMG_CAP, ARMOR_CAP, SPEED_CAP, WEAPON_NAMES, ARMOR_NAMES, TRINKETS };
 })();
