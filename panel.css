@@ -181,6 +181,17 @@ button.slot:hover, button.slot:focus-visible { background: var(--tile3); filter:
 .itone .df.up { color: #7dff8a; } .itone .df.down { color: #ffb08a; }
 #itmpick button:disabled, #itmsell button:disabled { opacity: .5; cursor: default; }
 .itgrid .slot.selling { opacity: .4; }
+#shmgo:disabled { opacity: .5; cursor: default; }
+.itone.first { margin-top: 0; border-top: none; }
+/* the shop */
+.shopgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.shopitem { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.shopitem small { margin-top: 3px; color: #ffd95a; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.shopitem.gone small { color: var(--text3); font-weight: 400; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.shopitem .slot.no .ic { opacity: .45; }
+.shopitem .slot.selling { opacity: .4; }
+.shopgold { margin: 8px 0 0; font-size: 12.5px; color: var(--text2); }
+.shopgold b { color: #ffd95a; }
 .sell { margin-top: 0; background: #6b5012; border-color: #ffd95a; color: #fff3c9; font-weight: 700; }
 .sell:hover:not(:disabled) { background: #86661b; }
 .sell.sure { background: #8a2f22; border-color: #ff9a7a; }

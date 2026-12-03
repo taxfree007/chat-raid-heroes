@@ -79,6 +79,9 @@ let session = null;
 let brawl = null;
 // the strength trial, as the game last reported it: { at: when it was last called, minutes: rest between two, records: [the best tries] }
 let trial = null;
+// the shop, as the game last reported it: { at: when it was filled, minutes: how long that lasts, bag: spare items a
+// hero can hold for one slot, items: [an item, or { id, sold: who bought it, login }] }
+let shop = null;
 // the two skills ticked on the open hero's sheet (ids), and which hero they belong to
 let skPick = [], skKey = '';
 // Inside Twitch: the viewer's own login and display name once they have shared their identity with the panel.
@@ -109,6 +112,12 @@ const SAMPLE = {
     weapon: { name: 'Brutal Morningstar', slot: 'weapon', type: 'mace', rarity: 'rare', power: 15, icon: '🔨', style: 3, tint: 3 } } },
   pip: { name: 'Pip', race: 'gnome', cls: 'rogue', level: 1, xp: 40, kills: 1, gear: {} },
 };
+const SAMPLE_SHOP = [
+  { id: 'q4mz', name: 'Gilded Greataxe', slot: 'weapon', type: 'axe', rarity: 'epic', power: 30, ilvl: 30, icon: '🪓', style: 0, tint: 3, stats: { sta: 21, str: 36, crit: 6 }, classes: ['warrior', 'shaman'] },
+  { id: 'h8vt', name: 'Pawned Hood', slot: 'head', type: 'cloth', rarity: 'uncommon', power: 11, ilvl: 11, icon: '🪖', style: 0, tint: 2, stats: { sta: 10, int: 9 }, classes: ['priest', 'mage', 'warlock'] },
+  { id: 'c2np', sold: 'Pip', login: 'pip' },
+  { id: 'y7ks', name: 'Caravan Band', slot: 'ring', type: 'ring', rarity: 'rare', power: 8, ilvl: 16, icon: '💍', style: 0, tint: 1, stats: { sta: 6, str: 8 }, classes: ['warrior', 'paladin', 'shaman'] },
+];
 
 function repoName() {
   let repo = CFG.repo;
@@ -171,6 +180,7 @@ async function load(fresh) {
       session = j.session || null;
       brawl = j.brawl && typeof j.brawl === 'object' ? j.brawl : null;
       trial = j.trial && typeof j.trial === 'object' ? j.trial : null;
+      setShop(j.shop);
       note('');
     } else if (realTwitch) {   // a panel with no repo set has nothing to show; samples would look like real heroes
       setChars({});
@@ -186,6 +196,7 @@ async function load(fresh) {
         { might: 12, secs: 176.4, dmg: 418000, heroes: 14, mvp: 'Thunk', winner: 'Mirela', at: Date.now() - 86400e3 },
         { might: 9, secs: 131, dmg: 205000, heroes: 9, mvp: 'Mirela', winner: 'Pip', at: Date.now() - 3 * 86400e3 },
         { might: 5, secs: 68.2, dmg: 41000, heroes: 4, mvp: 'Bryn', winner: 'Bryn', at: Date.now() - 6 * 86400e3 }] };
+      setShop(has ? local.shop && Object.assign({ minutes: 30 }, local.shop) : { at: Date.now() - 11 * 60000, minutes: 30, items: SAMPLE_SHOP });
       session = has ? local.session || null : { started: Date.now() - 2400000, last: Date.now() - 60000, who: { thunk: 1, mirela: 1, pip: 1 } };
       note(has ? 'Preview: showing heroes saved in this browser.' : 'Preview: sample heroes. Real heroes appear once the online backup is set up.');
     }
@@ -193,9 +204,9 @@ async function load(fresh) {
     if (!Object.keys(chars).length) note('Hero data could not be loaded right now. It appears a few minutes after the first boss fight.');
   }
   loaded = true;
-  drawStats(); drawTrials();
+  drawStats(); drawTrials(); drawShop();
   if (screen !== 'builder') render();
-  freshItemMenu();
+  freshItemMenu(); freshShopMenu();
 }
 
 function findHero(text) {
@@ -217,7 +228,7 @@ function show(name) {
   $('design').classList.toggle('hidden', name === 'builder' || mine);
   $('mine').classList.toggle('hidden', !(tw || auth) || name === 'builder' || mine);
   $('mine').textContent = me ? (findHero(me) ? 'My hero' : 'Create my hero') : 'Show my hero';
-  drawPlay(); drawTops();
+  drawPlay(); drawTops(); drawShop();
 }
 
 // ───────────────────────── inside Twitch ─────────────────────────
@@ -587,6 +598,103 @@ function drawStats() {
   }
   $('side').classList.remove('hidden');
 }
+// ───────────────────────── the shop ─────────────────────────
+// The same few items for every viewer. The game fills the shop, sells each item once and says who bought it; the page
+// shows it and sends !buy <code>. Like everything here it is judged by the viewer's hero in play, because that is the
+// hero a bought item goes to: the logged-in viewer's, else the one whose name was searched for last.
+const buying = new Map();   // items whose !buy went out from this page (id → when)
+const isBuying = it => Date.now() - (buying.get(it.id) || 0) < SELL_WAIT;
+let shOpen = null;   // the item in the open shop window
+function setShop(s) { shop = s && s.at > 0 && s.minutes > 0 && Array.isArray(s.items) ? Object.assign({}, s, { items: s.items.filter(x => x && typeof x === 'object' && x.id && (x.sold || (A.RARITY[x.rarity] && Array.isArray(x.classes) && x.name)) ) }) : null; }
+const shopLeft = () => shop.at + shop.minutes * 60000 - Date.now();   // ms until the next items
+const shopShut = () => shopLeft() < -300000;   // the game fills it on time while it runs; well past that, it is not running
+const shopper = () => (me ? findHero(me) : remembered());
+const worn = (d, it) => A.slotsFor(it).map(s => d.gear[s]).filter(Boolean);
+// Why this viewer cannot buy the item, or ''.
+function shopNo(it, k) {
+  const d = chars[k]; if (!d) return '';
+  const price = A.buyPrice(it), gold = A.goldOf(d);
+  if (!it.classes.includes(d.cls)) {
+    const h = heroesOf(k).find(x => !x.on && it.classes.includes(x.d.cls));
+    return `A ${A.CLASSES[d.cls].name} can't use this.` + (h ? ` Hero ${h.n + 1}, the ${A.CLASSES[h.d.cls].name}, can: select that hero first.` : '');
+  }
+  const own = A.ownedCopy(d, it); if (own && A.itemLevel(own) >= A.itemLevel(it)) return 'This hero already has this item.';
+  if (gold < price) return `It costs ${price} gold and ${me ? 'you have' : d.name + ' has'} ${gold}.`;
+  if (shop.bag && (d.bag || []).filter(x => x && x.slot === it.slot).length >= shop.bag) return 'The bag is full for this slot. Sell a spare item first.';
+  return '';
+}
+function shopTime() {
+  const p = $('shopwhen'), m = Math.ceil(shopLeft() / 60000), left = shop.items.filter(x => !x.sold).length;
+  const text = shopShut() ? 'Closed while the game is not running. New items come with the next stream.'
+    : `${left ? 'The same for everyone, and the first to buy an item gets it.' : 'Sold out.'} ${m > 1 ? `New items in ${m} min.` : m === 1 ? 'New items in a minute.' : 'New items any moment now.'}`;
+  if (p.textContent !== text) p.textContent = text;
+}
+function drawShop() {
+  $('shop').classList.toggle('hidden', !shop); if (!shop) return;
+  shopTime();
+  const grid = $('shopgrid'), had = grid.contains(document.activeElement) ? document.activeElement.dataset.id : '', k = shopper(), d = chars[k];
+  grid.classList.toggle('hidden', shopShut()); grid.textContent = '';
+  for (const it of shop.items) {
+    const cell = el('div', 'shopitem' + (it.sold ? ' gone' : ''));
+    if (it.sold) {
+      const b = el('div', 'slot empty'); b.appendChild(el('div', 'ic', '🪙')); b.appendChild(el('div', 'lb', 'Sold')); b.title = 'Bought by ' + it.sold;
+      cell.appendChild(b); cell.appendChild(el('small', '', it.sold)).title = 'Bought by ' + it.sold;
+    } else {
+      const no = shopNo(it, k), b = itemTile(it, (no ? 'no' : '') + (isBuying(it) ? ' selling' : '')), price = A.buyPrice(it);
+      b.dataset.id = it.id; b.setAttribute('aria-haspopup', 'dialog');
+      b.appendChild(el('div', 'lb', it.slot === 'shoulders' ? 'Shoulder' : A.SLOT_NAMES[it.slot] || 'Ring'));
+      b.setAttribute('aria-label', `${it.name}, ${A.RARITY[it.rarity].name} ${A.typeLabel(it)}, item level ${A.itemLevel(it)}, ${price} gold${isBuying(it) ? ', being bought' : ''}`);
+      b.addEventListener('click', () => openShopMenu(it));
+      const cls = d && it.classes.includes(d.cls) ? d : { cls: it.classes[0], level: d ? d.level : 99 };
+      b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') showHover(b, it, cls); });
+      b.addEventListener('pointerleave', hideHover);
+      cell.appendChild(b); cell.appendChild(el('small', '', `${price} gold`));
+    }
+    grid.appendChild(cell);
+  }
+  if (had) { const b = [...grid.querySelectorAll('button')].find(x => x.dataset.id === had); if (b) b.focus(); }
+  const g = $('shopgold'); g.textContent = ''; g.classList.toggle('hidden', !d || shopShut());
+  if (d) { g.appendChild(document.createTextNode(me ? 'You have ' : d.name + ' has ')); g.appendChild(el('b', '', `${A.goldOf(d)} gold`)); g.appendChild(document.createTextNode('. Sell spare items from the gear slots for more.')); }
+}
+function openShopMenu(it) {
+  hideHover(); shOpen = it; drawShopMenu(); $('shmcopy').textContent = 'Copy';
+  const dlg = $('shmenu');
+  if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+  dlg.scrollTop = 0;
+}
+function freshShopMenu() { if (shOpen && $('shmenu').open) drawShopMenu(); }
+function drawShopMenu() {
+  const it = shOpen, now = shop && shop.items.find(x => x.id === it.id), k = shopper(), d = chars[k], own = !!auth, price = A.buyPrice(it), go = $('shmgo');
+  const fits = d && it.classes.includes(d.cls), mine = !!now && !!now.sold && now.login === k;
+  const gone = !now ? 'The shop has new items. This one is gone.' : mine ? `${me ? 'You' : now.sold} bought it. It is in the gear now.` : now.sold ? `Too late: ${now.sold} bought it.` : shopShut() ? 'The shop is closed while the game is not running.' : '';
+  if (gone) buying.delete(it.id);
+  const no = gone || shopNo(it, k), wait = !gone && isBuying(it);
+  $('shmtitle').textContent = `Shop · ${price} gold`;
+  A.fillTip($('shmtip'), A.itemLines(it, fits ? d.cls : it.classes[0], d ? d.level || 1 : 99));
+  const df = $('shmdiff'); df.className = 'df'; df.textContent = 'For: ' + it.classes.map(c => A.CLASSES[c].name).join(', ') + '.';
+  if (fits && !mine) {
+    const low = (d.level || 1) < A.itemReq(it), w = worn(d, it), slots = A.slotsFor(it).length, weak = w.slice().sort((p, q) => A.itemLevel(p) - A.itemLevel(q))[0];
+    const diff = weak && w.length === slots ? A.itemLevel(it) - A.itemLevel(weak) : 0;
+    df.textContent = low ? `${me ? 'Your' : d.name + '\'s'} hero is level ${d.level || 1}. It would wait in the bag until level ${A.itemReq(it)}.`
+      : w.length < slots ? 'This hero has nothing in that slot yet.' : diff ? `Item level ${diff > 0 ? '+' + diff : '−' + -diff} against the worn ${weak.name}.` : `The same item level as the worn ${weak.name}.`;
+    if (low || diff < 0) df.classList.add('down'); else if (diff > 0 || w.length < slots) df.classList.add('up');
+  }
+  $('shmbox').classList.toggle('hidden', own || !!gone); $('shmlabel').classList.toggle('hidden', own || !!gone); go.classList.toggle('hidden', !own || !!gone);
+  $('shmlabel').textContent = `To buy it for ${price} gold, paste this in stream chat`;
+  $('shmcmd').value = '!buy ' + it.id;
+  go.disabled = !!no || wait || !d;
+  go.textContent = wait ? `Buying for ${price} gold…` : `Buy for ${price} gold`;
+  $('shmnote').textContent = no || (own && !d ? 'Make a hero first: the item goes to the hero you play.'
+    : wait ? 'Sent. If you were first, it shows here in a few seconds.' : 'It goes to the hero you play. The first to buy it gets it.');
+}
+// the minutes tick down, and when the time is up the page asks for the new items
+let shopAsk = 0;
+setInterval(() => {
+  if (!shop) return;
+  const shut = $('shopgrid').classList.contains('hidden');
+  if (shut !== shopShut()) drawShop(); else shopTime();
+  if (shopLeft() < -8000 && !shopShut() && !document.hidden && Date.now() - shopAsk > 60000) { shopAsk = Date.now(); load(true); }
+}, 5000);
 // ───────────────────────── top list ─────────────────────────
 // The ten best players by what the buttons choose, and the rank of the viewer looking: the one logged in, else the
 // name they searched for last, else the hero that is open. A viewer with several heroes counts once: by their best
@@ -1043,7 +1151,7 @@ function drawPlay() {
   document.body.classList.remove('playmore');
 }
 document.addEventListener('keydown', e => {
-  if (!auth || !chars[me] || e.repeat || e.ctrlKey || e.altKey || e.metaKey || $('skmenu').open || $('itmenu').open) return;
+  if (!auth || !chars[me] || e.repeat || e.ctrlKey || e.altKey || e.metaKey || $('skmenu').open || $('itmenu').open || $('shmenu').open) return;
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
   const act = KEYS[e.key.toLowerCase()];
   if (act) { e.preventDefault(); say(ACTS[act]); }
@@ -1067,6 +1175,11 @@ function paintAll(ts) {
     const c = $('itmart').getContext('2d'), h = heroesOf(itOpen.login).find(x => x.n === itOpen.n);
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 176, 224);
     if (h) A.drawItem(c, itOpen.item, h.d.cls, 176, 224, ts / 1000);
+  }
+  if (shOpen && $('shmenu').open) {
+    const c = $('shmart').getContext('2d'), k = shopper(), d = chars[k];
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 176, 224);
+    A.drawItem(c, shOpen, d && shOpen.classes.includes(d.cls) ? d.cls : shOpen.classes[0], 176, 224, ts / 1000);
   }
   if (screen === 'hero') paintHero($('portrait'), shown, ts);
   else if (screen === 'builder') paintHero($('bportrait'), previewHero(), ts);
@@ -1112,8 +1225,16 @@ $('itmsgo').addEventListener('click', () => {   // Epic and better ask once more
   say(['!sell ' + it.id, '!vendor ' + it.id], () => { selling.set(it.id, Date.now()); sellSure = ''; refreshSoon(); if (itOpen) drawItemMenu(); })
     .then(() => { if (!isSelling(it)) $('itmsnote').textContent = $('playmsg').textContent; });   // why it was not sent: the play bar is behind the menu
 });
+$('shmclose').addEventListener('click', () => $('shmenu').close());
+$('shmenu').addEventListener('click', e => { if (e.target === $('shmenu')) $('shmenu').close(); });
+$('shmcopy').addEventListener('click', () => copyCommand('shmcmd', 'shmcopy'));
+$('shmgo').addEventListener('click', () => {
+  const it = shOpen; if (!it) return;
+  say(['!buy ' + it.id, '!purchase ' + it.id], () => { buying.set(it.id, Date.now()); refreshSoon(); drawShop(); drawShopMenu(); })
+    .then(() => { if (!isBuying(it)) $('shmnote').textContent = $('playmsg').textContent; });
+});
 $('skmenu').addEventListener('click', e => { if (e.target === $('skmenu')) $('skmenu').close(); });   // a tap outside the sheet
-for (const id of ['bcmd', 'pcmd', 'skcmd', 'itmcmd', 'itmscmd']) $(id).addEventListener('focus', e => e.target.select());
+for (const id of ['bcmd', 'pcmd', 'skcmd', 'itmcmd', 'itmscmd', 'shmcmd']) $(id).addEventListener('focus', e => e.target.select());
 // The designer's Send goes back to the hero sheet once Twitch has taken the command. The sheet shows the change when
 // the game has uploaded it; a new hero is opened as soon as it arrives.
 $('bsend').addEventListener('click', () => say($('bcmd').value, () => {
@@ -1133,7 +1254,7 @@ $('twout').addEventListener('click', logOut);
 if (canLogin) $('mine').addEventListener('click', () => { if (me) goMine(); });
 if (inTwitch) document.body.classList.add('ext');
 if (realTwitch && window.Twitch && window.Twitch.ext) hookTwitch(window.Twitch.ext);
-window.chatRaidPanel = { B, openBuilder, drawBuilder, hookTwitch, showHero, heroesOf };
+window.chatRaidPanel = { B, openBuilder, drawBuilder, hookTwitch, showHero, heroesOf, load };
 load(true);   // the newest data at once when the page opens
 setInterval(() => load(!document.hidden), 120000);   // every two minutes; the newest only while the page is in view (about 30 asks an hour)
 signIn().then(() => { drawPlay(); if (auth && loaded && screen !== 'builder') { current = ''; render(); } });

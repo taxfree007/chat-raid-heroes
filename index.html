@@ -102,6 +102,12 @@
 <aside id="side" class="side hidden" aria-label="Statistics">
   <section id="stmade" class="card"></section>
   <section id="stnow" class="card"></section>
+  <section id="shop" class="card hidden" aria-label="Shop">
+    <h2>Shop</h2>
+    <p id="shopwhen" class="dim"></p>
+    <div id="shopgrid" class="shopgrid"></div>
+    <p id="shopgold" class="shopgold hidden"></p>
+  </section>
 </aside>
 </div>
 
@@ -155,6 +161,31 @@
       </div>
       <button id="itmsgo" type="button" class="wide sell hidden"></button>
       <p id="itmsnote" class="dim" role="status"></p>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="shmenu" class="sheet" aria-labelledby="shmtitle">
+  <div class="sheetin">
+    <div class="sheethead">
+      <h2 id="shmtitle"></h2>
+      <button id="shmclose" type="button">Close</button>
+    </div>
+    <div class="itone first">
+      <canvas id="shmart" width="176" height="224" aria-hidden="true"></canvas>
+      <div>
+        <div id="shmtip" class="tip"></div>
+        <div id="shmdiff" class="df"></div>
+      </div>
+    </div>
+    <div class="pick">
+      <label id="shmlabel" class="cmdlabel" for="shmcmd"></label>
+      <div id="shmbox" class="cmd">
+        <input id="shmcmd" readonly spellcheck="false">
+        <button id="shmcopy" type="button">Copy</button>
+      </div>
+      <button id="shmgo" type="button" class="wide sell hidden"></button>
+      <p id="shmnote" class="dim" role="status"></p>
     </div>
   </div>
 </dialog>
