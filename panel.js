@@ -477,9 +477,11 @@ function skillIcon(id, px) {
 // The hero's two skill slots. Tapping one opens the skill menu for that slot. A changed pick gives a command under
 // the slots that sets it in chat, because only chat proves who is asking.
 let skOpen = null;   // what the slots show: { login, h, count }
+let skAct = '';      // the two in use when they were last drawn
 function drawSkills(login, h, count) {
   const d = h.d, key = login + ':' + h.n, all = A.skillList(d), act = A.activeSkills(d).map(S => S.id), K = A.CLASSES[d.cls];
-  if (skKey !== key) { skKey = key; skPick = act.slice(); }
+  if (skKey !== key || skPick.join() === skAct) { skKey = key; skPick = act.slice(); }   // another hero, or nothing was changed here: show what is in use now
+  skAct = act.join();
   skPick = skPick.filter(id => all.some(S => S.id === id && S.open));
   for (const id of act) if (skPick.length < 2 && !skPick.includes(id)) skPick.push(id);
   skOpen = { login, h, count };
@@ -494,7 +496,7 @@ function drawSkills(login, h, count) {
     box.appendChild(b);
   });
   const same = skPick[0] === act[0] && skPick[1] === act[1], nums = skPick.map(id => all.find(S => S.id === id).n);
-  $('skhint').textContent = same ? 'The hero uses both on its own when they are ready, sooner at a higher level. Tap a slot to read the skills and change it.'
+  $('skhint').textContent = same ? (A.autoSkills(d) ? 'The game picked these two, and picks again when a better skill unlocks. ' : '') + 'The hero uses both on its own when they are ready, sooner at a higher level. Tap a slot to read the skills and change it.'
     : `Paste this in stream chat as ${d.name} to use these two. It cannot be changed in the middle of a fight.`;
   $('skpick').classList.toggle('hidden', same);
   if (!same) { $('skcmd').value = '!skills ' + nums.join(' ') + (h.on || count < 2 ? '' : ' hero' + (h.n + 1)); $('skcopy').textContent = 'Copy'; $('sksend').textContent = 'Send'; }

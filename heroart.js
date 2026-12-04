@@ -487,11 +487,18 @@ function skillList(d) {
     return Object.assign({ n: i + 1, open, need: typeof u === 'number' ? (u > 1 ? 'Level ' + u : '') : u === 'mythic' ? 'Win a Mythic item' : 'Win a Legendary skill item' }, S);
   });
 }
-// The two skills in use. A pick that is not unlocked any more (the item was replaced) falls back to the first open ones.
+// The two skills in use. A pick that is not unlocked any more (the item was replaced) falls back to the automatic ones.
+// A hero whose viewer never chose uses the first two of AUTO_SKILLS that are unlocked, so new skills come into use by themselves.
+const AUTO_SKILLS = {   // what helps a whole raid most, measured with chatRaid's simulations; healers keep something that heals or protects while that costs little
+  warrior: ['bladestorm', 'mortal', 'wall'], paladin: ['hammer', 'hands', 'crusader'], hunter: ['wyrm', 'rapid', 'volley', 'aimed'],
+  rogue: ['dance', 'deathmark', 'ambush', 'sinister'], priest: ['hymn', 'smite', 'prayer'], shaman: ['lust', 'stormcaller', 'bolt'],
+  mage: ['warp', 'meteor', 'missiles', 'pyro', 'frost'], warlock: ['cataclysm', 'doom', 'chaos', 'sbolt'], druid: ['treants', 'bite', 'moonfire', 'rejuv', 'shred', 'rebirth'],
+};
+const autoSkills = d => !(Array.isArray(d.skills) && d.skills.length);   // true: nobody chose, the game does
 function activeSkills(d) {
   const list = skillList(d), out = [];
   for (const id of Array.isArray(d.skills) ? d.skills : []) { const S = list.find(x => x.id === id && x.open); if (S && !out.includes(S) && out.length < 2) out.push(S); }
-  for (const S of list) if (out.length < 2 && S.open && !out.includes(S)) out.push(S);
+  for (const S of AUTO_SKILLS[d.cls].map(id => list.find(x => x.id === id)).concat(list)) if (out.length < 2 && S.open && !out.includes(S)) out.push(S);
   return out;
 }
 
@@ -2378,7 +2385,7 @@ const drawSkillIcon = (() => {
   };
 })();
 
-window.ChatRaidArt = { sellPrice, buyPrice, goldOf, ITEM_SLOTS, slotsFor, SLOT_WEIGHT, HASTE_CAP, RINGS, CLOAKS, SKILLS, SKILL_UNLOCKS, skillStat, skillList, activeSkills, drawSkillIcon,
+window.ChatRaidArt = { sellPrice, buyPrice, goldOf, ITEM_SLOTS, slotsFor, SLOT_WEIGHT, HASTE_CAP, RINGS, CLOAKS, SKILLS, SKILL_UNLOCKS, skillStat, skillList, activeSkills, autoSkills, drawSkillIcon,
   RACES, RACE_KEYS, CLASSES, CLASS_KEYS, SLOTS, SLOT_NAMES, ICONS, RARITY, RARITY_KEYS, MAX_LEVEL, xpNeed, typeLabel, gearPower, itemLevel, heroItemLevel, itemKey, allItems, ownedCopy, itemsFor, itemReq, itemLines, fillTip, STATS, rollStats, itemStats, mainStat, statLine, statsOf, heroHeight, shade,
   starterName, BODIES, HAIR_STYLES, HAIR_COLORS, BEARDS, EYES, MARKS, DYES, BUILDS, HEIGHTS, FACES, FEATURE, FEATURE_SIZES, ACCESSORIES, ACCENTS, PET_DATA, PET_KINDS, petsOf, petBuff, makePet, SPECIAL_CLASS, SPECIAL_DATA, SPECIAL_KINDS, SPECIAL_RAR, specialsOf, specialBuff, makeSpecial, drawCompanion: (c, it, t, seed, p) => { ctx = c; return drawCompanion(it, t, seed, p); }, HEAD_SIZES, JAWS, EYE_SHAPES, BROWS, NOSES, RAGS, RAG_STYLES, FEET,
   LOOK_FIELDS, defaultLook, lookOf, relook, encodeLook, decodeLook, drawHero, drawCat, drawItem, FX, TINTS, BASE_CRIT, CRIT_CAP, CRIT_MULT, CDMG_CAP, ARMOR_CAP, SPEED_CAP, WEAPON_NAMES, ARMOR_NAMES, TRINKETS };
