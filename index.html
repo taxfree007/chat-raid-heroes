@@ -59,7 +59,7 @@
     <div id="hlist" class="heroes"></div>
     <div id="hname" class="hname"></div>
     <div id="hsub" class="hsub"></div>
-    <div id="hgold" class="hgold" title="Gold from sold items. All of a viewer's heroes share it."></div>
+    <div id="hgold" class="hgold" title="Gold from sold items, ambushes and daily quests. All of a viewer's heroes share it."></div>
     <div id="hstate" class="hstate hidden"></div>
     <button id="joinbtn" type="button" class="wide send hidden" title="Sends !join: your hero walks onto the screen and takes part in the next fight">Join the battle</button>
     <div id="pick" class="pick hidden">
@@ -103,6 +103,12 @@
   <section id="trialrec" class="card hidden"></section>
 </aside>
 <aside id="side" class="side hidden" aria-label="Statistics">
+  <section id="quests" class="card hidden" aria-label="Daily quests">
+    <h2>Daily quests</h2>
+    <p id="qwhen" class="dim"></p>
+    <div id="qlist"></div>
+    <p id="qnote" class="dim"></p>
+  </section>
   <section id="stmade" class="card"></section>
   <section id="stnow" class="card"></section>
   <section id="shop" class="card hidden" aria-label="Shop">

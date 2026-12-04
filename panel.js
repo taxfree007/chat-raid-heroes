@@ -82,6 +82,9 @@ let trial = null;
 // the shop, as the game last reported it: { at: when it was filled, minutes: how long that lasts, bag: spare items a
 // hero can hold for one slot, items: [an item, or { id, sold: who bought it, login }] }
 let shop = null;
+// the daily quests, as the game last reported them: { at, until: when new ones come, items: how many rewards in 100 are
+// items, list: [{ id, n, text }] }. How far a viewer is stands in their record: quest: { at, n: [...] }
+let quests = null;
 // the two skills ticked on the open hero's sheet (ids), and which hero they belong to
 let skPick = [], skKey = '';
 // Inside Twitch: the viewer's own login and display name once they have shared their identity with the panel.
@@ -184,7 +187,7 @@ async function load(fresh) {
       session = j.session || null;
       brawl = j.brawl && typeof j.brawl === 'object' ? j.brawl : null;
       trial = j.trial && typeof j.trial === 'object' ? j.trial : null;
-      setShop(j.shop);
+      setShop(j.shop); setQuests(j.quests);
       note('');
     } else if (realTwitch) {   // a panel with no repo set has nothing to show; samples would look like real heroes
       setChars({});
@@ -201,6 +204,8 @@ async function load(fresh) {
         { might: 9, secs: 131, dmg: 205000, heroes: 9, mvp: 'Mirela', winner: 'Pip', at: Date.now() - 3 * 86400e3 },
         { might: 5, secs: 68.2, dmg: 41000, heroes: 4, mvp: 'Bryn', winner: 'Bryn', at: Date.now() - 6 * 86400e3 }] };
       setShop(has ? local.shop && Object.assign({ minutes: 30 }, local.shop) : { at: Date.now() - 11 * 60000, minutes: 30, items: SAMPLE_SHOP });
+      setQuests(has ? local.quests && Object.assign({ items: 35 }, local.quests) : { at: 1, until: Date.now() + 5.4 * 3600e3, items: 35, list: [{ id: 'chat', n: 10, text: 'Chat 10 times' }, { id: 'boss', n: 3, text: 'Beat 3 bosses' }, { id: 'ambush', n: 2, text: 'Beat 2 ambushes' }] });
+      if (!has && chars.thunk) chars.thunk.quest = { at: 1, n: [10, 1, 0] };
       session = has ? local.session || null : { started: Date.now() - 2400000, last: Date.now() - 60000, who: { thunk: 1, mirela: 1, pip: 1 } };
       note(has ? 'Preview: showing heroes saved in this browser.' : 'Preview: sample heroes. Real heroes appear once the online backup is set up.');
     }
@@ -208,7 +213,7 @@ async function load(fresh) {
     if (!Object.keys(chars).length) note('Hero data could not be loaded right now. It appears a few minutes after the first boss fight.');
   }
   loaded = true;
-  drawStats(); drawTrials(); drawShop();
+  drawStats(); drawTrials(); drawShop(); drawQuests();
   if (screen !== 'builder') render();
   freshItemMenu(); freshShopMenu();
 }
@@ -232,7 +237,7 @@ function show(name) {
   $('design').classList.toggle('hidden', name === 'builder' || mine);
   $('mine').classList.toggle('hidden', !(tw || auth) || name === 'builder' || mine);
   $('mine').textContent = me ? (findHero(me) ? 'My hero' : 'Create my hero') : 'Show my hero';
-  drawPlay(); drawTops(); drawShop();
+  drawPlay(); drawTops(); drawShop(); drawQuests();
 }
 
 // ───────────────────────── inside Twitch ─────────────────────────
@@ -607,6 +612,27 @@ function drawStats() {
   }
   $('side').classList.remove('hidden');
 }
+// ───────────────────────── daily quests ─────────────────────────
+// The same for every viewer. The bars show how far the viewer looking at the page is: the one logged in, else the one
+// whose name was searched for last.
+function setQuests(q) { quests = q && q.until > 0 && Array.isArray(q.list) ? Object.assign({}, q, { list: q.list.filter(x => x && typeof x.text === 'string' && x.n > 0) }) : null; }
+function drawQuests() {
+  const on = !!quests && quests.list.length > 0, box = $('qlist'); $('quests').classList.toggle('hidden', !on); if (!on) return;
+  const d = chars[shopper()], left = quests.until - Date.now(), p = d && d.quest && d.quest.at === quests.at && Array.isArray(d.quest.n) ? d.quest.n : [], m = Math.ceil(left / 60000);
+  const item = Math.max(0, Math.min(100, +quests.items || 0)), what = item >= 100 ? 'an item' : item > 0 ? 'gold or an item' : 'gold';
+  box.textContent = ''; box.classList.toggle('hidden', left <= 0);
+  $('qwhen').textContent = left <= 0 ? 'New quests come when the game runs next.' : `Each one you finish gives a random reward: ${what}. New quests in ${m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`}.`;
+  let done = 0;
+  quests.list.forEach((q, i) => {
+    const n = Math.max(0, Math.min(q.n, Math.floor(+p[i]) || 0)), full = d && n >= q.n, row = el('div', 'quest' + (full ? ' done' : '')), top = el('div'); if (full) done++;
+    top.appendChild(el('span', '', q.text)); if (d) top.appendChild(el('b', '', full ? '✔ Done' : `${n} / ${q.n}`)); row.appendChild(top);
+    if (d) { const bar = el('span', 'qb'), f = el('i'); f.style.width = 100 * n / q.n + '%'; bar.appendChild(f); row.appendChild(bar); }
+    box.appendChild(row);
+  });
+  const name = me ? 'You are' : d ? d.name + ' is' : '', note = left <= 0 ? '' : !d ? 'Find your name at the top to see how far you are.' : done === quests.list.length ? `${name} done for today.` : 'Progress shows here a few minutes late. In chat, !quests shows it at once.';
+  $('qnote').textContent = note; $('qnote').classList.toggle('hidden', !note);
+}
+setInterval(drawQuests, 30000);
 // ───────────────────────── the shop ─────────────────────────
 // The same few items for every viewer. The game fills the shop, sells each item once and says who bought it; the page
 // shows it and sends !buy <code>. Like everything here it is judged by the viewer's hero in play, because that is the

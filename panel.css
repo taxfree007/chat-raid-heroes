@@ -185,6 +185,14 @@ button.slot:hover, button.slot:focus-visible { background: var(--tile3); filter:
 .itgrid .slot.selling { opacity: .4; }
 #shmgo:disabled { opacity: .5; cursor: default; }
 .itone.first { margin-top: 0; border-top: none; }
+/* daily quests */
+.quest { padding: 6px 0; border-top: 1px solid rgba(var(--edge-rgb),.2); font-size: 13.5px; }
+.quest div { display: flex; justify-content: space-between; gap: 10px; }
+.quest b { color: var(--gold); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.quest .qb { display: block; height: 6px; margin-top: 4px; background: var(--well); border: 1px solid #000; border-radius: 3px; overflow: hidden; }
+.quest .qb i { display: block; height: 100%; background: var(--gold); }
+.quest.done { color: var(--text2); } .quest.done b { color: #7dff8a; } .quest.done .qb i { background: #3fcf5a; }
+.side #qnote { margin: 8px 0 0; }
 /* the shop */
 .shopgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .shopitem { display: flex; flex-direction: column; align-items: center; min-width: 0; }
