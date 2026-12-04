@@ -449,12 +449,12 @@ const SKILLS = {
     SK('link', 'Spirit Link', 32, 'sta', 'heal', 'Shares health across the raid: everyone is set to the raid\'s average, then healed for 15% of your health.'),
   ],
   mage: [
-    SK('pyro', 'Pyroblast', 12, 'main', 'dmg', 'One enormous fireball for 5 times your damage.'),
+    SK('pyro', 'Pyroblast', 12, 'main', 'dmg', 'One enormous fireball for 4.5 times your damage.'),
     SK('frost', 'Frostbolt', 8, 'main', 'dmg', 'Hits for 2.4 times your damage and chills the boss: its swings do 25% less for 5 seconds.'),
     SK('missiles', 'Arcane Missiles', 10, 'haste', 'dmg', 'Five missiles in a row. Haste adds more.'),
     SK('barrier', 'Ice Barrier', 14, 'main', 'def', 'Shields you against damage for 10 seconds.'),
     SK('combust', 'Combustion', 20, 'crit', 'buff', '50% more crit chance for 10 seconds.'),
-    SK('meteor', 'Meteor', 22, 'main', 'dmg', 'Two seconds later a meteor lands for 11 times your damage.'),
+    SK('meteor', 'Meteor', 22, 'main', 'dmg', 'Two seconds later a meteor lands for 9 times your damage.'),
     SK('warp', 'Time Warp', 40, 'haste', 'buff', 'Every other hero\'s skills are ready at once, and the raid attacks 50% faster for 5 seconds.'),
   ],
   warlock: [
