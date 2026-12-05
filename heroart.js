@@ -2385,8 +2385,135 @@ const drawSkillIcon = (() => {
   };
 })();
 
+// ───────────────────────── mounts ─────────────────────────
+// Bought with gold in the game (!mount buy <name>) and ridden between fights; the hero page shows them too.
+// cost: the list price in gold (the game's mountCost setting scales it). speed: how much faster the rider moves.
+// legH, bx, bh: leg length, half body length and half body height, in hero sizes. fly: how high it hovers.
+const MOUNTS = {
+  pony:     { name: 'Shaggy Pony',      cost: 100,  kind: 'horse',   speed: 1.5, keys: ['pony'], legH: 18, bx: 24, bh: 12, c: { body: '#8a5a34', dark: '#6a4024', belly: '#b07a4e', mane: '#3a2414', hoof: '#2a1c12' } },
+  wolf:     { name: 'Dire Wolf',        cost: 200,  kind: 'wolf',    speed: 1.7, keys: ['wolf'], legH: 18, bx: 26, bh: 11, c: { body: '#7a7f88', dark: '#565a62', belly: '#a9aeb6', mane: '#4a4e56', hoof: '#2a2c30' } },
+  ram:      { name: 'Mountain Ram',     cost: 200,  kind: 'ram',     speed: 1.5, keys: ['ram', 'goat'], legH: 16, bx: 24, bh: 14, c: { body: '#e8e0cc', dark: '#8a7a64', belly: '#f6f0e0', mane: '#d8ceb6', hoof: '#3a3028', horn: '#b09a6e' } },
+  raptor:   { name: 'Swift Raptor',     cost: 300,  kind: 'raptor',  speed: 2.0, keys: ['raptor', 'dino'], legH: 26, bx: 22, bh: 11, c: { body: '#4f9a45', dark: '#357030', belly: '#c8d890', mane: '#e05a2a', hoof: '#2a2a20' } },
+  warhorse: { name: 'Armored Warhorse', cost: 450,  kind: 'horse',   speed: 1.8, keys: ['warhorse', 'horse', 'steed'], armor: true, legH: 25, bx: 30, bh: 14, c: { body: '#3a3036', dark: '#241e22', belly: '#4a4046', mane: '#141012', hoof: '#0c0a0c' } },
+  sabercat: { name: 'Frost Sabercat',   cost: 600,  kind: 'cat',     speed: 1.9, keys: ['sabercat', 'saber', 'tiger', 'cat'], legH: 18, bx: 30, bh: 12, c: { body: '#e8f2fa', dark: '#9ab8d0', belly: '#ffffff', mane: '#5a7fa0', hoof: '#3a4a5a' } },
+  gryphon:  { name: 'Gryphon',          cost: 800,  kind: 'gryphon', speed: 2.0, keys: ['gryphon', 'griffin'], fly: 16, wing: true, legH: 18, bx: 28, bh: 13, c: { body: '#c08a4a', dark: '#8a5e30', belly: '#e0b47a', mane: '#f6f2ea', hoof: '#e8b440', wing: '#a8743e' } },
+  drake:    { name: 'Ember Drake',      cost: 1000, kind: 'drake',   speed: 2.2, keys: ['drake', 'dragon'], fly: 22, wing: true, legH: 20, bx: 34, bh: 15, c: { body: '#c0302a', dark: '#8a1e1a', belly: '#f0a050', mane: '#ffd24a', hoof: '#3a1410', wing: '#9a2420', glow: '#ff8a2a' } },
+};
+const MOUNT_IDS = Object.keys(MOUNTS); for (const k of MOUNT_IDS) MOUNTS[k].id = k;
+const mountRaise = (M, d) => M.legH + 2 * M.bh - 2 - 16 * RACES[d.race].h * ([1, 0.9, 1.1, 0.82, 1.18][lookOf(d).height] || 1);   // the hero's hips on its back
+// A mount, in the hero's own drawing space: facing right, feet at 0,0, in hero sizes. layer 'back' is what is behind the
+// rider (far legs, tail, far wing), 'front' covers the rider's legs (body, near legs, saddle, neck and head).
+function drawMount(M, layer, t, mv, seed, trim) {
+  const c = M.c, k = M.kind, fly = !!M.fly, run = mv && !fly, ph = t * 9 * Math.min(1.3, M.speed / 1.6) + seed * 7;
+  const L = M.legH, bx = M.bx, bh = M.bh, by = -(L + bh) - (run ? Math.abs(Math.sin(ph)) * 2 : Math.sin(t * 2 + seed) * 0.6), top = by - bh;
+  const biped = k === 'raptor', lw = (biped ? 7 : 5) * Math.max(1, bx / 28);
+  const seg = (x1, y1, x2, y2) => { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); };
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const leg = (x, off, col, w, tuck) => {   // from the hip down: thigh and shin, swinging when it walks, folded up in flight
+    const len = (L + bh * 0.6) / 2, hy = by + bh * 0.4;
+    const a1 = fly ? tuck * 0.9 : run ? Math.sin(ph + off) * 0.5 : 0, a2 = fly ? -tuck * 0.7 : a1 - (run ? Math.max(0, Math.sin(ph + off + 1.6)) * 0.9 * tuck : 0);
+    const kx = x + Math.sin(a1) * len, ky = hy + Math.cos(a1) * len, fx = kx + Math.sin(a2) * len, fy = ky + Math.cos(a2) * len;
+    ctx.strokeStyle = col; ctx.lineWidth = w; seg(x, hy, kx, ky); seg(kx, ky, fx, fy); ctx.fillStyle = c.hoof; circle(fx + 1, fy - 1, w * 0.55);
+  };
+  const tw = Math.sin(t * 3 + seed) * 0.15 + (run ? Math.sin(ph) * 0.1 : 0);
+  const wing = far => {
+    const f = Math.sin(t * (mv ? 8 : 2.5) + seed), col = far ? shade(c.wing, -0.3) : c.wing;
+    ctx.save(); ctx.translate(-bx * 0.1 + (far ? 5 : 0), top + 4); ctx.rotate(-f * 0.4 - (far ? 0.2 : 0));
+    if (k === 'drake') { ctx.fillStyle = col; poly([0, 0, -8, -40, -26, -46, -24, -32, -38, -30, -31, -17, -42, -11, -28, -3, -32, 6]); ctx.strokeStyle = shade(c.wing, -0.45); ctx.lineWidth = 2; seg(0, 0, -26, -46); seg(0, 0, -38, -30); seg(0, 0, -42, -11); }
+    else for (let i = 0; i < 4; i++) { ctx.fillStyle = i % 2 ? col : (far ? shade(c.belly, -0.3) : c.belly); poly([0, 0, -6 - i * 9, -42 + i * 9, -15 - i * 9, -36 + i * 10, -4, 4]); }
+    ctx.restore();
+  };
+  if (layer === 'back') {
+    if (biped) leg(-bx * 0.1 + 3, Math.PI, c.dark, lw, -1); else { leg(bx * 0.55 + 3, Math.PI, c.dark, lw, 1); leg(-bx * 0.55 + 3, 0, c.dark, lw, -1); }
+    ctx.save(); ctx.translate(-bx * 0.9, by - bh * 0.3); ctx.rotate(tw);   // the tail
+    if (k === 'horse') { ctx.fillStyle = c.mane; poly([0, -3, -12, 2, -16, 22, -10, 26, -6, 10, 2, 4]); }
+    else if (k === 'wolf') { ctx.rotate(-0.5); ctx.fillStyle = c.dark; oval(-12, 0, 13, 5.5); ctx.fillStyle = c.belly; oval(-21, 0, 5, 3.5); }
+    else if (k === 'ram') { ctx.fillStyle = c.belly; circle(-2, 0, 4.5); }
+    else if (k === 'raptor') { ctx.fillStyle = c.body; poly([4, -6, -36, -8, -44, -6, 4, 6]); ctx.fillStyle = c.belly; poly([4, 2, -38, -5, 4, 6]); }
+    else if (k === 'cat' || k === 'gryphon') { ctx.strokeStyle = c.body; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(-18, 2, -22, -16); ctx.stroke(); ctx.fillStyle = k === 'cat' ? c.mane : c.dark; oval(-22, -17, 3.5, 4.5); }
+    else if (k === 'drake') { ctx.fillStyle = c.body; poly([4, -7, -24, -2, -46, -12, -50, -10, -26, 6, 4, 7]); ctx.fillStyle = c.mane; poly([-46, -12, -58, -18, -54, -6, -50, -10]); }
+    ctx.restore();
+    if (M.wing) { wing(true); wing(false); }   // both wings behind the rider
+    return;
+  }
+  ctx.fillStyle = c.body;   // the body
+  if (biped) { ctx.save(); ctx.translate(0, by); ctx.rotate(-0.12); oval(0, 0, bx, bh); ctx.fillStyle = c.belly; oval(2, bh * 0.45, bx * 0.75, bh * 0.42); ctx.restore(); }
+  else { oval(0, by, bx, bh); ctx.fillStyle = c.belly; oval(0, by + bh * 0.5, bx * 0.78, bh * 0.42); }
+  ctx.fillStyle = 'rgba(255,255,255,.12)'; oval(-bx * 0.1, by - bh * 0.5, bx * 0.7, bh * 0.32);
+  if (k === 'ram') { ctx.fillStyle = c.belly; for (let i = 0; i < 6; i++) circle(-bx * 0.8 + i * bx * 0.32, top + 3 + (i % 2) * 2, 6); }
+  if (k === 'cat') { ctx.strokeStyle = c.mane; ctx.lineWidth = 2.5; for (const x of [-20, -10, 12, 22]) { ctx.beginPath(); ctx.moveTo(x, top + 2); ctx.quadraticCurveTo(x - 4, by - 2, x + 1, by + 4); ctx.stroke(); } }
+  if (k === 'drake') { ctx.fillStyle = c.mane; for (let i = 0; i < 3; i++) { const x = -bx * 0.85 + i * 9; poly([x, top + 3, x + 4, top - 6, x + 8, top + 3]); } }
+  if (biped) leg(-bx * 0.1, 0, c.body, lw, -1); else { leg(bx * 0.55, 0, c.body, lw, 1); leg(-bx * 0.55, Math.PI, c.body, lw, -1); }
+  if (M.armor) { ctx.fillStyle = shade(trim, -0.15); rr(-bx * 0.95, by - bh * 0.25, bx * 1.9, bh * 1.05, 5); ctx.fill(); ctx.fillStyle = '#e6c35a'; ctx.fillRect(-bx * 0.95, by + bh * 0.72, bx * 1.9, 2.5); }
+  ctx.fillStyle = trim; rr(-12, top - 1, 24, bh + 5, 3); ctx.fill(); ctx.fillStyle = shade(trim, -0.35); ctx.fillRect(-12, top + bh + 2, 24, 2.5);   // the saddle cloth
+  ctx.fillStyle = '#5a3a22'; rr(-11, top - 4, 22, 6, 3); ctx.fill();
+  const bob = run ? Math.sin(ph * 2) * 1.5 : 0, dark = '#16100e';
+  if (k === 'horse') {
+    const hx = bx + 8, hy = top - 14 + bob;
+    ctx.fillStyle = c.body; poly([bx * 0.45, top + 4, bx * 0.95, by + 2, hx + 2, hy + 4, hx - 4, hy - 6]);
+    ctx.fillStyle = c.mane; poly([bx * 0.4, top + 3, hx - 6, hy - 8, hx - 3, hy - 4, bx * 0.5, top + 7]);
+    ctx.save(); ctx.translate(hx + 3, hy + 1); ctx.rotate(0.55); ctx.fillStyle = c.body; oval(0, 0, 13, 6.5); ctx.fillStyle = c.dark; oval(9, 1, 5, 4.5); if (M.armor) { ctx.fillStyle = '#aab4c0'; rr(-7, -6.5, 14, 5, 2); ctx.fill(); } ctx.restore();
+    ctx.fillStyle = c.body; poly([hx - 4, hy - 5, hx - 2, hy - 14, hx + 1, hy - 5]);
+    ctx.fillStyle = dark; circle(hx + 2, hy - 1, 1.6);
+    if (M.armor) { ctx.fillStyle = '#aab4c0'; poly([bx * 0.55, top + 7, bx * 0.98, by + 4, bx * 1.08, by - 5, bx * 0.72, top + 3]); ctx.fillStyle = '#e6c35a'; circle(bx * 0.85, by - 1, 2.2); }
+  } else if (k === 'wolf') {
+    const hx = bx + 6, hy = top - 4 + bob;
+    ctx.fillStyle = c.mane; poly([bx * 0.3, top + 2, hx - 2, hy - 6, hx + 4, hy + 8, bx * 0.7, by + 4]);
+    ctx.fillStyle = c.body; circle(hx, hy, 9); rr(hx + 2, hy - 1, 14, 8, 3); ctx.fill();
+    ctx.fillStyle = dark; circle(hx + 16, hy + 1, 2.2);
+    ctx.fillStyle = c.body; poly([hx - 6, hy - 5, hx - 4, hy - 17, hx + 1, hy - 7]); poly([hx - 1, hy - 7, hx + 3, hy - 18, hx + 5, hy - 6]);
+    glowOn('#ffd24a', 6); ctx.fillStyle = '#ffd24a'; circle(hx + 4, hy - 2, 1.8); glowOff();
+  } else if (k === 'ram') {
+    const hx = bx + 5, hy = top - 2 + bob;
+    ctx.fillStyle = c.belly; circle(bx * 0.75, top + 2, 8);   // the wool of its neck
+    ctx.strokeStyle = c.horn; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(hx - 3, hy - 1, 7.5, -Math.PI * 0.9, Math.PI * 0.75); ctx.stroke(); ctx.lineWidth = 3.5; ctx.beginPath(); ctx.arc(hx - 3, hy - 1, 3.2, Math.PI * 0.75, Math.PI * 1.9); ctx.stroke();
+    ctx.save(); ctx.translate(hx + 7, hy + 3); ctx.rotate(0.5); ctx.fillStyle = c.dark; oval(0, 0, 11, 7); ctx.fillStyle = shade(c.dark, -0.3); oval(8, 1, 3, 3); ctx.restore();
+    ctx.fillStyle = dark; circle(hx + 5, hy, 1.7);
+    ctx.fillStyle = c.belly; circle(hx, hy - 7, 4.5);
+  } else if (k === 'raptor') {
+    const hx = bx + 12, hy = top - 16 + bob * 1.4;
+    ctx.strokeStyle = c.body; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(bx * 0.6, by - 2); ctx.quadraticCurveTo(bx + 4, top - 2, hx - 2, hy + 2); ctx.stroke();
+    ctx.save(); ctx.translate(hx + 4, hy); ctx.rotate(0.15); ctx.fillStyle = c.body; rr(-8, -6, 22, 10, 4); ctx.fill(); ctx.fillStyle = c.belly; rr(-4, 1, 17, 4, 2); ctx.fill(); ctx.restore();
+    ctx.fillStyle = c.mane; poly([hx - 8, hy - 4, hx - 14, hy - 14, hx - 4, hy - 6, hx - 6, hy - 16, hx + 2, hy - 5]);
+    ctx.fillStyle = '#ffd24a'; circle(hx + 4, hy - 2, 1.8); ctx.fillStyle = dark; circle(hx + 4.5, hy - 2, 0.9);
+    ctx.strokeStyle = c.dark; ctx.lineWidth = 3; seg(bx * 0.6, by + 2, bx * 0.8, by + 8); seg(bx * 0.8, by + 8, bx * 0.95, by + 6);
+  } else if (k === 'cat') {
+    const hx = bx + 6, hy = top - 3 + bob;
+    ctx.fillStyle = c.body; poly([bx * 0.5, top + 3, hx - 4, hy - 6, hx + 2, hy + 8, bx * 0.85, by + 5]);
+    circle(hx, hy, 10); ctx.fillStyle = c.belly; oval(hx + 7, hy + 3, 6, 4.5);
+    ctx.fillStyle = c.body; poly([hx - 8, hy - 4, hx - 6, hy - 15, hx - 1, hy - 8]); poly([hx - 1, hy - 8, hx + 3, hy - 16, hx + 6, hy - 6]);
+    ctx.fillStyle = '#ffffff'; poly([hx + 6, hy + 5, hx + 8, hy + 17, hx + 9.5, hy + 5]); poly([hx + 9.5, hy + 5, hx + 11, hy + 15, hx + 12.5, hy + 5]);
+    ctx.strokeStyle = c.mane; ctx.lineWidth = 2; seg(hx - 4, hy - 2, hx + 1, hy - 5); seg(hx - 7, hy + 2, hx - 2, hy + 1);
+    glowOn('#7ad8ff', 6); ctx.fillStyle = '#7ad8ff'; circle(hx + 4, hy - 2, 1.9); glowOff();
+    ctx.fillStyle = '#2a2a30'; circle(hx + 13, hy + 1, 1.8);
+  } else if (k === 'gryphon') {
+    const hx = bx + 6, hy = top - 10 + Math.sin(t * 2 + seed);
+    ctx.fillStyle = c.mane; poly([bx * 0.4, top + 3, hx - 6, hy - 6, hx + 4, hy + 8, bx * 0.85, by + 4]); circle(hx, hy, 9.5);
+    ctx.fillStyle = c.hoof; poly([hx + 7, hy - 4, hx + 18, hy + 1, hx + 13, hy + 7, hx + 8, hy + 4]);
+    ctx.fillStyle = dark; circle(hx + 3, hy - 2, 1.8);
+    ctx.fillStyle = c.mane; poly([hx - 8, hy - 2, hx - 15, hy - 10, hx - 5, hy - 7]);
+  } else if (k === 'drake') {
+    const hx = bx + 14, hy = top - 18 + Math.sin(t * 2 + seed) * 1.5;
+    ctx.strokeStyle = c.body; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(bx * 0.5, by - 4); ctx.quadraticCurveTo(bx + 6, top - 4, hx - 4, hy + 2); ctx.stroke();
+    ctx.save(); ctx.translate(hx + 2, hy); ctx.rotate(0.2); ctx.fillStyle = c.body; rr(-9, -7, 24, 12, 4); ctx.fill(); ctx.fillStyle = c.belly; rr(-4, 2, 19, 3.5, 2); ctx.fill(); ctx.restore();
+    ctx.fillStyle = c.mane; poly([hx - 6, hy - 4, hx - 18, hy - 14, hx - 2, hy - 7]); poly([hx - 2, hy - 6, hx - 10, hy - 18, hx + 2, hy - 7]);
+    glowOn(c.glow, 10); ctx.fillStyle = '#ffe27a'; circle(hx + 4, hy - 2, 2); glowOff();
+    for (let i = 0; i < 3; i++) { const p = (t * 0.8 + i / 3 + seed) % 1; ctx.save(); ctx.globalAlpha *= 1 - p; ctx.fillStyle = c.glow; circle(hx + 19 + p * 10, hy - p * 14, 2.4 * (1 - p) + 0.5); ctx.restore(); }
+  }
+}
+// A hero in the saddle, feet of the mount at 0,0 (the hero page; the game does the same in drawActor, with more on top).
+function drawMounted(c, d, M, pose = {}) {
+  const t = pose.t || 0, seed = pose.seed || 0, up = mountRaise(M, d), trim = CLASSES[d.cls].color;
+  c.save(); ctx = c;
+  if (M.fly) c.translate(0, -M.fly - Math.sin(t * 2.5 + seed) * 3);
+  drawMount(M, 'back', t, !!pose.moving, seed, trim); c.translate(0, -up);
+  drawHero(c, d, Object.assign({}, pose, { moving: false }));
+  ctx = c; c.translate(0, up); drawMount(M, 'front', t, !!pose.moving, seed, trim);
+  c.restore();
+}
+
 window.ChatRaidArt = { sellPrice, buyPrice, goldOf, ITEM_SLOTS, slotsFor, SLOT_WEIGHT, HASTE_CAP, RINGS, CLOAKS, SKILLS, SKILL_UNLOCKS, skillStat, skillList, activeSkills, autoSkills, drawSkillIcon,
   RACES, RACE_KEYS, CLASSES, CLASS_KEYS, SLOTS, SLOT_NAMES, ICONS, RARITY, RARITY_KEYS, MAX_LEVEL, xpNeed, typeLabel, gearPower, itemLevel, heroItemLevel, itemKey, allItems, ownedCopy, itemsFor, itemReq, itemLines, fillTip, STATS, rollStats, itemStats, mainStat, statLine, statsOf, heroHeight, shade,
   starterName, BODIES, HAIR_STYLES, HAIR_COLORS, BEARDS, EYES, MARKS, DYES, BUILDS, HEIGHTS, FACES, FEATURE, FEATURE_SIZES, ACCESSORIES, ACCENTS, PET_DATA, PET_KINDS, petsOf, petBuff, makePet, SPECIAL_CLASS, SPECIAL_DATA, SPECIAL_KINDS, SPECIAL_RAR, specialsOf, specialBuff, makeSpecial, drawCompanion: (c, it, t, seed, p) => { ctx = c; return drawCompanion(it, t, seed, p); }, HEAD_SIZES, JAWS, EYE_SHAPES, BROWS, NOSES, RAGS, RAG_STYLES, FEET,
-  LOOK_FIELDS, defaultLook, lookOf, relook, encodeLook, decodeLook, drawHero, drawCat, drawItem, FX, TINTS, BASE_CRIT, CRIT_CAP, CRIT_MULT, CDMG_CAP, ARMOR_CAP, SPEED_CAP, WEAPON_NAMES, ARMOR_NAMES, TRINKETS };
+  LOOK_FIELDS, defaultLook, lookOf, relook, encodeLook, decodeLook, drawHero, drawCat, drawItem, MOUNTS, MOUNT_IDS, mountRaise, drawMount: (c, ...a) => { ctx = c; return drawMount(...a); }, drawMounted, FX, TINTS, BASE_CRIT, CRIT_CAP, CRIT_MULT, CDMG_CAP, ARMOR_CAP, SPEED_CAP, WEAPON_NAMES, ARMOR_NAMES, TRINKETS };
 })();

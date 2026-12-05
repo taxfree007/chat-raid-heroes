@@ -217,6 +217,16 @@ button.slot:hover, button.slot:focus-visible { background: var(--tile3); filter:
 
 
 /* skills: two square slots; a tap opens the skill menu for that slot */
+.mounts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-top: 6px; }
+.mtile { position: relative; color: inherit; padding: 3px 1px 4px; }
+.mtile canvas { width: 70px; height: 48px; }
+.mtile.off canvas { opacity: .4; filter: grayscale(.7); }
+.mtile.sel { border-color: var(--text2); }
+.mtile b { font-size: 11px; overflow-wrap: anywhere; }
+.mtile small { font-size: 10.5px; }
+.mtile small.own { color: #7dff8a; }
+.mtile small.cost { color: #ffd95a; }
+.mtile .tag { position: absolute; top: 2px; left: 2px; padding: 0 5px; border-radius: 7px; background: #2f7d3a; color: #fff; font-size: 10px; font-weight: 700; }
 .skslots { display: flex; justify-content: center; gap: 14px; margin-top: 6px; }
 .skslot { display: flex; flex-direction: column; align-items: center; width: 132px; padding: 4px 2px 4px; background: none; border: none; border-radius: 8px;
   color: inherit; text-align: center; line-height: 1.25; }

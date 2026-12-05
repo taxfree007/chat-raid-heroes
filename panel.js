@@ -72,7 +72,8 @@ const inTwitch = realTwitch || new URLSearchParams(location.search).has('ext');
 const forceLocal = new URLSearchParams(location.search).has('preview');   // ?preview: heroes saved in this browser, or samples
 
 // current: the viewer whose heroes are open; curSlot: which of their heroes is shown; shown: that hero's record
-let chars = {}, current = '', curSlot = -1, shown = null, screen = 'roster', maxHeroes = 5;
+let chars = {}, current = '', curSlot = -1, shown = null, shownRide = null, screen = 'roster', maxHeroes = 5;
+let mountCost = 100;   // the game's mountCost setting: every mount's price, in % of its list price
 // who has played in the current stream session, as the game recorded it: { started, last, who: { login: 1 } }
 let session = null;
 // the brawl, as the game last reported it: { at: when the last one ended, minutes: rest between two, players: heroes needed }
@@ -93,7 +94,7 @@ let tw = null, me = '', meName = '', twId = '', loaded = false, offered = false;
 let channel = String(CFG.channel || '').toLowerCase().replace(/^#/, '');
 
 const SAMPLE = {
-  thunk: { name: 'Thunk', gold: 23, race: 'orc', cls: 'warrior', level: 14, xp: 180, kills: 31, look: { hair: 3, hairColor: 7, mark: 2 }, gear: {
+  thunk: { name: 'Thunk', gold: 23, mounts: ['pony', 'gryphon'], mount: 'gryphon', race: 'orc', cls: 'warrior', level: 14, xp: 180, kills: 31, look: { hair: 3, hairColor: 7, mark: 2 }, gear: {
     weapon: { name: "Gorvax's Kingsblade", slot: 'weapon', type: 'sword', rarity: 'legendary', power: 44, icon: '⚔️', style: 0, tint: 0, fx: 'fire', stats: { sta: 33, str: 67, crit: 8, cdmg: 18, speed: 9 } },
     head: { name: 'Emberforged Dreadhorn Helm', slot: 'head', type: 'plate', rarity: 'epic', power: 29, icon: '🪖', style: 1, tint: 0, stats: { sta: 37, str: 30, armor: 4 } },
     chest: { name: 'Battle Tabard of the Empty Throne', slot: 'chest', type: 'plate', rarity: 'rare', power: 21, icon: '🥋', style: 1, tint: 0, stats: { sta: 27, str: 21, armor: 3 } },
@@ -184,6 +185,7 @@ async function load(fresh) {
       setChars(j.chars);
       if (!CFG.channel && j.channel && String(j.channel).toLowerCase() !== channel) { channel = String(j.channel).toLowerCase().replace(/^#/, ''); roomId = ''; }
       if (j.maxHeroes >= 1) maxHeroes = Math.min(9, Math.floor(j.maxHeroes));
+      mountCost = +j.mountCost > 0 ? +j.mountCost : 100;
       session = j.session || null;
       brawl = j.brawl && typeof j.brawl === 'object' ? j.brawl : null;
       trial = j.trial && typeof j.trial === 'object' ? j.trial : null;
@@ -320,7 +322,7 @@ function showHero(login, slot, focus) {
   hideHover();   // the slots are drawn again
   const list = heroesOf(login); if (!list.length) return showRoster();
   const h = list.find(x => x.n === slot) || list.find(x => x.on), d = h.d, inPlay = list.find(x => x.on);
-  current = login; curSlot = h.n; shown = d;
+  current = login; curSlot = h.n; shown = d; shownRide = rideOf(login);
   const K = A.CLASSES[d.cls], st = A.statsOf(d);
 
   // every hero this viewer has; the one in play is marked Selected, and only one can be
@@ -375,8 +377,9 @@ function showHero(login, slot, focus) {
     const row = el('div'); row.appendChild(el('span', '', k)); row.appendChild(el('b', '', v)); stats.appendChild(row);
   }
   drawSkills(login, h, list.length);
+  drawMounts(login, d);
   const own = !!auth && login === me, foe = !!auth && !!chars[me] && login !== me;   // logged in: your own commands can be sent from here
-  $('psend').classList.toggle('hidden', !own); $('sksend').classList.toggle('hidden', !own);
+  $('psend').classList.toggle('hidden', !own); $('sksend').classList.toggle('hidden', !own); $('msend').classList.toggle('hidden', !own);
   $('psend').textContent = 'Send';
   $('joinbtn').classList.toggle('hidden', !(own && h.on));   // the hero in play can walk onto the stream from here
   $('duel').classList.toggle('hidden', !foe);
@@ -505,6 +508,46 @@ function drawSkills(login, h, count) {
     : `Paste this in stream chat as ${d.name} to use these two. It cannot be changed in the middle of a fight.`;
   $('skpick').classList.toggle('hidden', same);
   if (!same) { $('skcmd').value = '!skills ' + nums.join(' ') + (h.on || count < 2 ? '' : ' hero' + (h.n + 1)); $('skcopy').textContent = 'Copy'; $('sksend').textContent = 'Send'; }
+}
+// Mounts belong to the viewer, like the gold: the record of the hero in play holds them, and every hero of theirs
+// rides the one picked (d.mount) between fights. Tapping a mount gives the chat command for it.
+const mountsOf = login => { const c = chars[login]; return Array.isArray(c && c.mounts) ? c.mounts.filter(k => A.MOUNTS[k]) : []; };
+const rideOf = login => { const c = chars[login], id = c && c.mount; return id && A.MOUNTS[id] && mountsOf(login).includes(id) ? A.MOUNTS[id] : null; };
+const mountPrice = M => Math.max(1, Math.round(M.cost * mountCost / 100));
+let mPick = '', mKey = '';   // the mount tapped here, and whose list it was
+function mountArt(M, trim) {
+  const cv = document.createElement('canvas'), w = 140, h = 96; cv.width = w; cv.height = h; cv.setAttribute('aria-hidden', 'true');
+  const ctx = cv.getContext('2d'); ctx.translate(w / 2 - 2, h - 6); ctx.scale(0.8, 0.8);
+  A.drawMount(ctx, M, 'back', 0, false, 1, trim); A.drawMount(ctx, M, 'front', 0, false, 1, trim);
+  return cv;
+}
+function drawMounts(login, d) {
+  if (mKey !== login) { mKey = login; mPick = ''; }
+  const own = mountsOf(login), ride = rideOf(login), c = chars[login], who = c.name, gold = A.goldOf(c), trim = A.CLASSES[d.cls].color;
+  const box = $('mounts'); box.textContent = '';
+  for (const id of A.MOUNT_IDS) {
+    const M = A.MOUNTS[id], has = own.includes(id), on = ride === M;
+    const b = el('button', 'tile mtile' + (on ? ' on' : '') + (has ? '' : ' off') + (mPick === id ? ' sel' : '')); b.type = 'button';
+    b.setAttribute('aria-pressed', mPick === id ? 'true' : 'false');
+    b.setAttribute('aria-label', `${M.name}${M.fly ? ', flies' : ''}: ${on ? 'riding it' : has ? 'owned' : fmt(mountPrice(M)) + ' gold'}`);
+    b.title = M.name + (M.fly ? ' (flies)' : '');
+    b.appendChild(mountArt(M, trim));
+    b.appendChild(el('b', '', M.name));
+    b.appendChild(on ? el('small', 'own', 'Riding') : has ? el('small', 'own', 'Owned') : el('small', 'cost', `🪙 ${fmt(mountPrice(M))}`));
+    b.addEventListener('click', () => { mPick = mPick === id ? '' : id; drawMounts(login, d); const again = $('mounts').children[A.MOUNT_IDS.indexOf(id)]; if (again) again.focus(); });
+    box.appendChild(b);
+  }
+  const M = mPick && A.MOUNTS[mPick], has = M && own.includes(mPick), price = M ? mountPrice(M) : 0;
+  let cmd = '', text;
+  if (!M) text = ride ? `${who} rides the ${ride.name} between fights, on every hero. Tap a mount for its chat command.`
+    : own.length ? `${who} walks for now. Tap a mount to ride it between fights.` : 'Mounts are bought with gold and ridden between fights, by all of a viewer\'s heroes. Tap one to see how to get it.';
+  else if (ride === M) { cmd = '!mount off'; text = `Paste this in stream chat as ${who} to walk instead of riding the ${M.name}.`; }
+  else if (has) { cmd = '!mount ' + M.keys[0]; text = `Paste this in stream chat as ${who} to ride the ${M.name} between fights.`; }
+  else if (gold >= price) { cmd = '!mount buy ' + M.keys[0]; text = `The ${M.name} costs ${fmt(price)} gold and ${who} has ${fmt(gold)}. Paste this in stream chat as ${who} to buy it and ride it straight away.`; }
+  else text = `The ${M.name} costs ${fmt(price)} gold and ${who} has ${fmt(gold)}. Gold comes from selling items, ambushes and daily quests.`;
+  $('mhint').textContent = text;
+  $('mpick').classList.toggle('hidden', !cmd);
+  if (cmd && $('mcmd').value !== cmd) { $('mcmd').value = cmd; $('mcopy').textContent = 'Copy'; $('msend').textContent = 'Send'; }
 }
 // The skill menu: all seven skills of the class, to read and to put in the slot that was tapped.
 function openSkillMenu(slot) {
@@ -1196,10 +1239,19 @@ document.addEventListener('keydown', e => {
 });
 
 // ───────────────────────── animated portraits ─────────────────────────
-function paintHero(cv, d, ts) {
+function paintHero(cv, d, ts, M) {
   const ctx = cv.getContext('2d');
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
   if (!d) return;
+  if (M) {   // in the saddle: the mount sets the size
+    const tall = A.mountRaise(M, d) + A.heroHeight(d) + (M.fly || 0) + 26, wide = 2 * M.bx + ({ drake: 110, raptor: 82 }[M.kind] || 56);   // tail to snout
+    const s = Math.min(2.6, (cv.height - 40) / tall, (cv.width - 12) / wide);
+    ctx.translate(cv.width / 2, cv.height - 30);
+    ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(0, 4, (M.bx + 14) * s, 12, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.scale(s, s);
+    A.drawMounted(ctx, d, M, { t: ts / 1000, noPet: true });
+    return;
+  }
   // tall heroes in big hats are drawn a little smaller so nothing is cut off
   const pet = !!(d.gear && d.gear.pet), big = !!(d.gear && d.gear.special) && !['warrior', 'paladin', 'rogue'].includes(d.cls);   // room beside it for its pet, or for what its special item is
   const s = Math.min(big ? 2.3 : pet ? 2.55 : 3, (cv.height - 44) / (A.heroHeight(d) + (big && d.cls === 'priest' ? 44 : 32)));
@@ -1220,7 +1272,7 @@ function paintAll(ts) {
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 176, 224);
     A.drawItem(c, shOpen, d && shOpen.classes.includes(d.cls) ? d.cls : shOpen.classes[0], 176, 224, ts / 1000);
   }
-  if (screen === 'hero') paintHero($('portrait'), shown, ts);
+  if (screen === 'hero') paintHero($('portrait'), shown, ts, shownRide);
   else if (screen === 'builder') paintHero($('bportrait'), previewHero(), ts);
 }
 function paint(ts) { paintAll(ts); requestAnimationFrame(paint); }
@@ -1249,6 +1301,7 @@ $('breset').addEventListener('click', () => { const d = baseHero(); if (d) { B.r
 $('bcopy').addEventListener('click', () => copyCommand('bcmd', 'bcopy'));
 $('pcopy').addEventListener('click', () => copyCommand('pcmd', 'pcopy'));
 $('skcopy').addEventListener('click', () => copyCommand('skcmd', 'skcopy'));
+$('mcopy').addEventListener('click', () => copyCommand('mcmd', 'mcopy'));
 $('skmclose').addEventListener('click', () => $('skmenu').close());
 $('itmclose').addEventListener('click', () => $('itmenu').close());
 $('itmenu').addEventListener('click', e => { if (e.target === $('itmenu')) $('itmenu').close(); });   // a tap outside the sheet
@@ -1286,6 +1339,7 @@ $('bsend').addEventListener('click', () => say($('bcmd').value, () => {
 }));
 $('psend').addEventListener('click', () => sendBox('pcmd', 'psend'));
 $('sksend').addEventListener('click', () => sendBox('skcmd', 'sksend'));
+$('msend').addEventListener('click', () => sendBox('mcmd', 'msend'));
 $('joinbtn').addEventListener('click', () => say(ACTS.join));
 $('duel').addEventListener('click', () => say(['!duel ' + current, '!challenge ' + current]));
 $('twlogin').addEventListener('click', logIn);
