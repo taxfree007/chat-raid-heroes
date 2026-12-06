@@ -98,7 +98,7 @@ const STATS = { sta: 'Stamina', str: 'Strength', agi: 'Agility', int: 'Intellect
 const STAT_SHORT = { sta: 'Sta', str: 'Str', agi: 'Agi', int: 'Int' };
 const BASE_CRIT = 10, CRIT_CAP = 60, CRIT_MULT = 2.5;   // every hero starts at 10% crit; gear can raise it to 60%
 const CDMG_CAP = 100;   // a critical hit does CRIT_MULT times the damage, and Crit Damage adds to that: 100% makes it 3.5 times
-const ARMOR_CAP = 40;   // Armour: each point is 1% less damage taken. Strength items carry it, so it belongs to the tanks and the Shaman
+const ARMOR_CAP = 30;   // Armour: each point is 1% less damage taken. Strength items carry it, so it belongs to the tanks and the Shaman
 const SPEED_CAP = 60;   // Attack Speed and Cast Speed: each point makes the automatic attacks (and a healer's automatic heals) come 1% faster
 const speedName = stat => (stat === 'int' ? 'Cast Speed' : 'Attack Speed');
 const HASTE_CAP = 50;   // Haste: each point makes skills recharge 1% faster, and some skills grow with it
