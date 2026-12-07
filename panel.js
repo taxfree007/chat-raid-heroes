@@ -461,7 +461,7 @@ function drawItemMenu() {
   $('itmcmd').placeholder = ready ? '' : 'Ready after the game\'s next save';
   $('itmcopy').textContent = 'Copy'; $('itmcopy').disabled = !ready;
   $('itmsend').textContent = 'Send'; $('itmsend').disabled = !ready; $('itmsend').classList.toggle('hidden', !own);
-  $('itmwhen').textContent = 'Gear cannot be changed in the middle of a fight or a loot roll. This page shows the change a few seconds later.';
+  $('itmwhen').textContent = 'Sent in the middle of a fight or a loot roll, it is put on as soon as that is over (in a dungeon, before the next room). This page shows the change a few seconds later.';
 }
 // Selling a spare item: one button for a logged-in owner, the command to paste for everyone else.
 function drawSell(it, d, own) {
