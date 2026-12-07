@@ -277,14 +277,17 @@ const titleOf = d => `Level ${d.level} ${A.RACES[d.race].name} ${A.CLASSES[d.cls
 // Hovering a gear slot with the mouse, or reaching it with the keyboard, shows the item in it: its picture and the
 // same lines as the loot card. On a touch screen a tap opens the item menu, which shows the same.
 let hov = null;   // { it, cls } while the box is up
-const hovBox = el('div', 'hovtip hidden'), hovArt = document.createElement('canvas'), hovTip = el('div', 'tip');
+// A Unique or an elemental Mythic wears its aura on the tooltip box (hovFx, over the text), not behind the little picture.
+const hovBox = el('div', 'hovtip hidden'), hovArt = document.createElement('canvas'), hovTip = el('div', 'tip'), hovWrap = el('div', 'tipwrap'), hovFx = document.createElement('canvas');
 hovArt.width = 176; hovArt.height = 224; hovBox.setAttribute('aria-hidden', 'true');   // the slot's own label already says it all
-hovBox.appendChild(hovArt); hovBox.appendChild(hovTip); document.body.appendChild(hovBox);
+hovWrap.appendChild(hovTip); hovWrap.appendChild(hovFx); hovBox.appendChild(hovArt); hovBox.appendChild(hovWrap); document.body.appendChild(hovBox);
 function showHover(box, it, d, spare) {
   hov = { it, cls: d.cls };
   A.fillTip(hovTip, A.itemLines(it, d.cls, d.level || 1));
   if (spare) hovTip.appendChild(el('div', 'tl more', `+${spare} more in the bag: click to choose`));
   hovBox.classList.remove('hidden');
+  hov.fx = A.hasAura(it); hovFx.classList.toggle('hidden', !hov.fx);
+  if (hov.fx) { const k = devicePixelRatio || 1; hov.fw = hovTip.offsetWidth; hov.fh = hovTip.offsetHeight; hovFx.width = Math.round(hov.fw * k); hovFx.height = Math.round(hov.fh * k); hov.k = k; }
   const r = box.getBoundingClientRect(), w = hovBox.offsetWidth, h = hovBox.offsetHeight, gap = 8;
   let x = r.right + gap;                                   // beside the slot: to its right, else to its left
   if (x + w > innerWidth - 4) x = r.left - gap - w;
@@ -1261,7 +1264,11 @@ function paintHero(cv, d, ts, M) {
   A.drawHero(ctx, d, { t: ts / 1000 });
 }
 function paintAll(ts) {
-  if (hov) { const c = hovArt.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 176, 224); A.drawItem(c, hov.it, hov.cls, 176, 224, ts / 1000); }
+  if (hov) {
+    const c = hovArt.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 176, 224); A.drawItem(c, hov.it, hov.cls, 176, 224, ts / 1000, hov.fx);
+    if (hov.fx) { const f = hovFx.getContext('2d'); f.setTransform(1, 0, 0, 1, 0, 0); f.clearRect(0, 0, hovFx.width, hovFx.height); f.setTransform(hov.k, 0, 0, hov.k, 0, 0);
+      f.globalAlpha = 0.3; A.itemAura(f, hov.it, hov.fw, hov.fh, ts / 1000, true); f.globalAlpha = 0.8; A.itemAura(f, hov.it, hov.fw, hov.fh, ts / 1000, false); }   // a faint glow under the text, the frame and sparks brighter
+  }
   if (itOpen && itOpen.item && $('itmenu').open) {
     const c = $('itmart').getContext('2d'), h = heroesOf(itOpen.login).find(x => x.n === itOpen.n);
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 176, 224);

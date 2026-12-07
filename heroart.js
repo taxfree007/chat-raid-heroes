@@ -2293,7 +2293,7 @@ function mythicAura(c, it, w, h, t, back) {
   }
   c.restore();
 }
-function drawItem(c, it, cls, w, h, t) {
+function drawItem(c, it, cls, w, h, t, bare) {   // bare: without the Unique or Mythic aura (itemAura draws it elsewhere)
   const I = itemLook(it), K = CLASSES[cls];
   const paint = (cc, tt) => {
     ctx = cc;
@@ -2319,12 +2319,19 @@ function drawItem(c, it, cls, w, h, t) {
     fits.set(key, f);
   }
   const pad = Math.min(w, h) * 0.13, k = Math.min((w - pad * 2) / f.w, (h - pad * 2) / f.h, w / 16);
-  const uq = it.rarity === 'unique', aura = (it.rarity === 'mythic' || uq) && FX[it.fx];   // a Mythic of an element wears it, and so does a Unique
+  const uq = !bare && it.rarity === 'unique', aura = !bare && (it.rarity === 'mythic' || uq) && FX[it.fx];   // a Mythic of an element wears it, and so does a Unique
   if (uq) uniqueAura(c, w, h, t || 0, true);
   if (aura) mythicAura(c, it, w, h, t || 0, true);
   c.save(); c.translate(w / 2, h / 2); c.scale(k, k); c.translate(-f.cx, -f.cy); paint(c, t); c.restore();
   if (aura) mythicAura(c, it, w, h, t || 0, false);
   if (uq) uniqueAura(c, w, h, t || 0, false);
+}
+// The same aura on its own, for any box (the hero page puts it on an item's tooltip): back = the layer under the item.
+const hasAura = it => !!it && (it.rarity === 'unique' || (it.rarity === 'mythic' && !!FX[it.fx]));
+function itemAura(c, it, w, h, t, back) {
+  const uq = it.rarity === 'unique', aura = (it.rarity === 'mythic' || uq) && FX[it.fx];
+  if (back) { if (uq) uniqueAura(c, w, h, t || 0, true); if (aura) mythicAura(c, it, w, h, t || 0, true); }
+  else { if (aura) mythicAura(c, it, w, h, t || 0, false); if (uq) uniqueAura(c, w, h, t || 0, false); }
 }
 
 // ───────────────────────── skill icons ─────────────────────────
@@ -2692,5 +2699,5 @@ function drawMounted(c, d, M, pose = {}) {
 window.ChatRaidArt = { sellPrice, buyPrice, goldOf, ITEM_SLOTS, slotsFor, SLOT_WEIGHT, HASTE_CAP, RINGS, CLOAKS, SKILLS, SKILL_UNLOCKS, skillStat, skillList, activeSkills, autoSkills, drawSkillIcon,
   RACES, RACE_KEYS, CLASSES, CLASS_KEYS, SLOTS, SLOT_NAMES, ICONS, RARITY, RARITY_KEYS, MAX_LEVEL, xpNeed, typeLabel, gearPower, itemLevel, heroItemLevel, itemKey, allItems, ownedCopy, itemsFor, itemReq, itemLines, fillTip, STATS, rollStats, itemStats, mainStat, statLine, statsOf, heroHeight, shade,
   starterName, BODIES, HAIR_STYLES, HAIR_COLORS, BEARDS, EYES, MARKS, DYES, BUILDS, HEIGHTS, FACES, FEATURE, FEATURE_SIZES, ACCESSORIES, ACCENTS, PET_DATA, PET_KINDS, petsOf, petBuff, makePet, SPECIAL_CLASS, SPECIAL_DATA, SPECIAL_KINDS, SPECIAL_RAR, specialsOf, specialBuff, makeSpecial, drawCompanion: (c, it, t, seed, p) => { ctx = c; return drawCompanion(it, t, seed, p); }, HEAD_SIZES, JAWS, EYE_SHAPES, BROWS, NOSES, RAGS, RAG_STYLES, FEET,
-  LOOK_FIELDS, defaultLook, lookOf, relook, encodeLook, decodeLook, drawHero, drawCat, drawItem, UNIQUES, MOUNTS, MOUNT_IDS, mountRaise, drawMount: (c, ...a) => { ctx = c; return drawMount(...a); }, drawMounted, FX, TINTS, BASE_CRIT, CRIT_CAP, CRIT_MULT, CDMG_CAP, ARMOR_CAP, SPEED_CAP, WEAPON_NAMES, ARMOR_NAMES, TRINKETS };
+  LOOK_FIELDS, defaultLook, lookOf, relook, encodeLook, decodeLook, drawHero, drawCat, drawItem, itemAura, hasAura, UNIQUES, MOUNTS, MOUNT_IDS, mountRaise, drawMount: (c, ...a) => { ctx = c; return drawMount(...a); }, drawMounted, FX, TINTS, BASE_CRIT, CRIT_CAP, CRIT_MULT, CDMG_CAP, ARMOR_CAP, SPEED_CAP, WEAPON_NAMES, ARMOR_NAMES, TRINKETS };
 })();
