@@ -505,7 +505,7 @@ function drawSkills(login, h, count) {
   });
   const same = skPick[0] === act[0] && skPick[1] === act[1], nums = skPick.map(id => all.find(S => S.id === id).n);
   $('skhint').textContent = same ? (A.autoSkills(d) ? 'The game picked these two, and picks again when a better skill unlocks. ' : '') + 'The hero uses both on its own when they are ready, sooner at a higher level. Tap a slot to read the skills and change it.'
-    : `Paste this in stream chat as ${d.name} to use these two. It cannot be changed in the middle of a fight.`;
+    : `Paste this in stream chat as ${d.name} to use these two. Sent in the middle of a fight, it takes effect as soon as the fight is over (in a dungeon, before the next room).`;
   $('skpick').classList.toggle('hidden', same);
   if (!same) { $('skcmd').value = '!skills ' + nums.join(' ') + (h.on || count < 2 ? '' : ' hero' + (h.n + 1)); $('skcopy').textContent = 'Copy'; $('sksend').textContent = 'Send'; }
 }
