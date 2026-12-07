@@ -70,8 +70,41 @@ const RARITY = {
   legendary: { name: 'Legendary', color: '#ff9a2e', power: [32, 40], tier: 4, req: 10, gold: 12 },
   // Mythic items only drop from the Mythic boss. They are drawn like legendaries (tier 4) and always teach a skill.
   mythic:    { name: 'Mythic',    color: '#ff3b5c', power: [46, 54], tier: 4, beam: 5, req: 15, gold: 20 },
+  // Unique items are one of a kind and made by hand (UNIQUES below): only a Mythic boss drops them, now and then.
+  unique:    { name: 'Unique',    color: '#2ff5c4', power: [56, 62], tier: 4, beam: 5, req: 15, gold: 40 },
 };
 const RARITY_KEYS = Object.keys(RARITY);
+// Unique items: one of a kind, a level above Mythic, with an effect no other item has (proc, read in act() in game.js).
+// Only a Mythic boss drops them (UNIQUE_DROP in game.js). Each has a fixed name, look (style, tint), element and the
+// extra stats it always carries besides Crit. Three helmets, one for each armour type (slot 'head', the default), and
+// one weapon for each class (slot 'weapon', cls: only that class can use it).
+const UNIQUES = {
+  echo:  { name: 'Warcrown of the Second Blow', armor: 'plate', icon: '👑', style: 0, tint: 3, fx: 'thunder', extra: ['cdmg', 'armor'], proc: 'double', chance: 25, word: 'Double Strike!',
+    text: v => `${v}% chance that an attack strikes twice.` },
+  chain: { name: 'Mask of the Endless Hunt', armor: 'leather', icon: '🎭', style: 0, tint: 0, fx: 'blood', extra: ['cdmg', 'speed'], proc: 'chain', chance: 40, word: 'Chain Strike',
+    text: v => `Every critical hit has a ${v}% chance to strike again at once, and that strike can do the same (up to 5 in a row).` },
+  twin:  { name: 'Crown of the Twin Moons', armor: 'cloth', icon: '🌙', style: 1, tint: 4, fx: 'arcane', extra: ['haste', 'speed'], proc: 'twice', chance: 25, word: 'Double Cast!',
+    text: v => `${v}% chance that a spell or a heal is cast twice.` },
+  // the weapons: one for each class, and only that class can wield it
+  gravecleaver: { name: 'Gravecleaver', slot: 'weapon', cls: 'warrior', type: 'axe', style: 1, tint: 0, fx: 'blood', extra: ['cdmg', 'armor'], proc: 'execute', chance: 30, word: 'Execute!',
+    text: v => `Hits on a boss under ${v}% health do double damage.` },
+  dawnoath: { name: "Lightbearer's Oath", slot: 'weapon', cls: 'paladin', type: 'mace', style: 1, tint: 3, fx: 'holy', extra: ['cdmg', 'armor'], proc: 'mend', chance: 50, word: 'Holy Echo',
+    text: v => `Every attack also heals the most hurt hero for ${v}% of its damage.` },
+  stormstring: { name: 'Stormstring', slot: 'weapon', cls: 'hunter', type: 'bow', style: 0, tint: 1, fx: 'thunder', extra: ['cdmg', 'speed'], proc: 'volley', chance: 20, word: 'Volley!',
+    text: v => `${v}% chance that an attack looses three arrows at once.` },
+  whisperfang: { name: 'Whisperfang', slot: 'weapon', cls: 'rogue', type: 'dagger', style: 1, tint: 7, fx: 'shadow', extra: ['cdmg', 'speed'], proc: 'ambush', chance: 25, word: 'From the Shadows!',
+    text: v => `${v}% chance that an attack is a critical hit that does half as much again.` },
+  thousandprayers: { name: 'Staff of a Thousand Prayers', slot: 'weapon', cls: 'priest', type: 'staff', style: 1, tint: 6, fx: 'holy', extra: ['haste', 'speed'], proc: 'renew', chance: 20, word: 'Renewal!',
+    text: v => `${v}% chance that a heal also heals every hero for half as much.` },
+  thundermaw: { name: 'Thundermaw', slot: 'weapon', cls: 'shaman', type: 'axe', style: 0, tint: 5, fx: 'thunder', extra: ['cdmg', 'armor'], proc: 'lightning', chance: 20, word: 'Chain Lightning!',
+    text: v => `${v}% chance that an attack calls down lightning that strikes the boss three more times at half strength.` },
+  cinderstar: { name: 'Cinderstar', slot: 'weapon', cls: 'mage', type: 'staff', style: 0, tint: 0, fx: 'fire', extra: ['cdmg', 'speed'], proc: 'ignite', chance: 100, word: 'Ignite!',
+    text: () => 'Every critical hit sets the boss on fire: it burns for 4 seconds, 40% of your damage each second.' },
+  doomwhisper: { name: 'Doomwhisper', slot: 'weapon', cls: 'warlock', type: 'dagger', style: 0, tint: 4, fx: 'shadow', extra: ['haste', 'speed'], proc: 'doom', chance: 20, word: 'Doom Mark!',
+    text: v => `${v}% chance that an attack marks the boss: it takes 15% more damage from everyone for 5 seconds.` },
+  rootsong: { name: 'Rootsong', slot: 'weapon', cls: 'druid', type: 'staff', style: 1, tint: 2, fx: 'venom', extra: ['haste', 'cdmg'], proc: 'grove', chance: 12, word: 'Treant!',
+    text: v => `${v}% chance with every attack or heal to call a treant that fights and heals beside you for 8 seconds (one at a time).` },
+};
 const cap = s => s[0].toUpperCase() + s.slice(1);
 const typeLabel = it => it.slot === 'weapon' ? cap(it.type) : it.slot === 'trinket' ? 'Trinket' : it.slot === 'pet' ? 'Pet' : it.slot === 'special' ? (SPECIAL_DATA[it.type] ? SPECIAL_CLASS[SPECIAL_DATA[it.type].cls].word : 'Special') : it.slot === 'ring' ? 'Ring' : it.slot === 'back' ? 'Cloak' : `${cap(it.type)} ${cap(it.slot)}`;
 const MAX_LEVEL = 60;
@@ -126,7 +159,7 @@ const itemReq = it => (it && RARITY[it.rarity] && RARITY[it.rarity].req) || 0;
 // color, right, rcolor }. level (optional) is the hero looking at it; a level requirement it does not meet is marked.
 function itemLines(it, cls, level) {
   const R = RARITY[it.rarity], g = itemStats(it, cls), out = [];
-  out.push({ k: 'name', text: it.name, color: R ? R.color : '' });
+  out.push({ k: it.rarity === 'unique' ? 'name uq' : 'name', text: it.name, color: R ? R.color : '' });   // a Unique's name runs in every colour (CSS .uq)
   out.push({ k: 'ilvl', text: 'Item Level ' + itemLevel(it), right: R ? R.name : '', rcolor: R ? R.color : '' });
   out.push({ k: 'kind', text: SLOT_NAMES[it.slot] || cap(it.slot), right: it.slot === 'back' ? 'Cloak' : it.slot === 'ring' || it.slot === 'trinket' ? '' : it.slot === 'pet' ? (PET_DATA[it.type] || { name: '' }).name : it.slot === 'special' ? typeLabel(it) : cap(it.type) });
   const B = it.slot === 'pet' ? petBuff(it) : it.slot === 'special' ? specialBuff(it) : null;
@@ -137,7 +170,8 @@ function itemLines(it, cls, level) {
   if (g.speed) out.push({ k: 'equip', text: g.int ? `Equip: You cast ${g.speed}% faster (Cast Speed).` : `Equip: You attack ${g.speed}% faster (Attack Speed).` });
   if (g.haste) out.push({ k: 'equip', text: `Equip: Skills recharge ${g.haste}% faster (Haste).` });
   if (g.armor) out.push({ k: 'equip', text: `Equip: You take ${g.armor}% less damage (Armour).` });
-  if (it.skill) out.push({ k: 'equip', text: `Teaches whoever wins it a ${R ? R.name + ' ' : ''}skill.` });
+  const U = it.rarity === 'unique' && UNIQUES[it.unique]; if (U) out.push({ k: 'unique', text: 'Unique: ' + U.text(U.chance), color: R.color });
+  if (it.skill) out.push({ k: 'equip', text: `Teaches whoever wins it a ${it.rarity === 'unique' ? 'Mythic ' : R ? R.name + ' ' : ''}skill.` });
   if (it.fx && FX[it.fx]) out.push({ k: 'fx', text: 'Element: ' + cap(it.fx), color: FX[it.fx] });
   const req = itemReq(it);
   if (req) out.push({ k: 'req' + (level && level < req ? ' no' : ''), text: 'Requires Level ' + req });
@@ -481,7 +515,7 @@ const skillStat = (S, cls) => (S.stat === 'main' ? STATS[CLASSES[cls].stat] : S.
 // A hero's seven skills with n (1–7), open (can it be used now) and need (what unlocks it).
 function skillList(d) {
   const worn = SLOTS.map(s => d.gear && d.gear[s]).filter(it => it && it.skill);
-  const L = d.learned || {}, leg = !!L.legendary || worn.length > 0, myth = !!L.mythic || worn.some(it => it.rarity === 'mythic');   // learned for good when the item was won
+  const L = d.learned || {}, leg = !!L.legendary || worn.length > 0, myth = !!L.mythic || worn.some(it => it.rarity === 'mythic' || it.rarity === 'unique');   // learned for good when the item was won
   return SKILLS[d.cls].map((S, i) => {
     const u = SKILL_UNLOCKS[i], open = typeof u === 'number' ? (d.level || 1) >= u : u === 'mythic' ? myth : leg;
     return Object.assign({ n: i + 1, open, need: typeof u === 'number' ? (u > 1 ? 'Level ' + u : '') : u === 'mythic' ? 'Win a Mythic item' : 'Win a Legendary skill item' }, S);
@@ -2121,6 +2155,144 @@ function drawCat(c, d, pose) {
   }
   ctx.restore();
 }
+// A Unique item's picture: a wheel of every colour turning slowly behind it, a frame of running colour, and sparks of
+// every colour going round it. Its element (mythicAura) is drawn as well, between the two layers.
+function uniqueAura(c, w, h, t, back) {
+  const cx = w / 2, cy = h / 2, u = Math.min(w / 176, h / 224), hue = k => `hsl(${((k % 360) + 360) % 360},100%,62%)`;
+  c.save(); c.beginPath(); c.rect(0, 0, w, h); c.clip(); c.globalCompositeOperation = 'lighter'; c.lineCap = 'round';
+  if (back) {
+    const R = Math.max(w, h) * 0.75;
+    for (let i = 0; i < 24; i++) {   // the colour wheel
+      const a0 = t * 0.5 + i * TAU / 24; c.fillStyle = `hsla(${(i * 15 + t * 40) % 360},100%,60%,0.13)`;
+      c.beginPath(); c.moveTo(cx, cy); c.arc(cx, cy, R, a0, a0 + TAU / 24 + 0.01); c.closePath(); c.fill();
+    }
+    const g = c.createRadialGradient(cx, cy, 0, cx, cy, Math.min(w, h) * 0.6); g.addColorStop(0, 'rgba(255,255,255,0.26)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = g; c.fillRect(0, 0, w, h);
+    c.restore(); return;
+  }
+  const lw = 4 * u, x0 = lw / 2, y0 = lw / 2, x1 = w - lw / 2, y1 = h - lw / 2, P = 2 * (x1 - x0 + y1 - y0);
+  const at = s => { let d = (((s % 1) + 1) % 1) * P; const a = x1 - x0, b = y1 - y0; if (d < a) return [x0 + d, y0]; d -= a; if (d < b) return [x1, y0 + d]; d -= b; if (d < a) return [x1 - d, y1]; d -= a; return [x0, y1 - d]; };
+  const N = 64; c.lineWidth = lw; c.shadowBlur = 8 * u;
+  for (let i = 0; i < N; i++) {   // the frame: colour running round it
+    const col = hue(i / N * 720 - t * 160), [ax, ay] = at(i / N), [bx, by] = at((i + 1.05) / N);
+    c.strokeStyle = col; c.shadowColor = col; c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.stroke();
+  }
+  c.shadowBlur = 0;
+  for (let i = 0; i < 12; i++) {   // sparks of every colour on an oval round the item
+    const a = t * 0.9 + i * TAU / 12, x = cx + Math.cos(a) * w * 0.4, y = cy + Math.sin(a) * h * 0.36, f = 0.5 + 0.5 * Math.sin(t * 4 + i * 1.7), s = (1.5 + 3.5 * f) * u, k = s * 0.3;
+    c.fillStyle = hue(i * 30 + t * 90); c.globalAlpha = 0.5 + 0.5 * f;
+    c.beginPath(); c.moveTo(x, y - s); c.lineTo(x + k, y - k); c.lineTo(x + s, y); c.lineTo(x + k, y + k); c.lineTo(x, y + s); c.lineTo(x - k, y + k); c.lineTo(x - s, y); c.lineTo(x - k, y - k); c.closePath(); c.fill();
+  }
+  c.restore();
+}
+// A Mythic item of an element wears it, wherever its picture is drawn (the inspect window, the loot window, the panel):
+// a red Mythic halo behind it, so it still reads as Mythic, and the element at work around it, bigger than a
+// Legendary's sparkles: flames, snow and ice, lightning, bubbles, smoke, light, a rune circle or blood.
+// back = the layer behind the item, otherwise the one in front of it. w × h is the picture's box.
+function mythicAura(c, it, w, h, t, back) {
+  const col = FX[it.fx], el = it.fx, u = Math.min(w / 176, h / 224), cx = w / 2, cy = h / 2, fr = n => n - Math.floor(n);
+  const rgba = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${Math.max(0, Math.min(1, a))})`;
+  const dot = (x, y, r) => { c.beginPath(); c.arc(x, y, Math.max(0.1, r), 0, TAU); c.fill(); };
+  const red = (RARITY[it.rarity] || RARITY.mythic).color;   // the halo: Mythic red, or a Unique's own colour
+  c.save(); c.beginPath(); c.rect(0, 0, w, h); c.clip(); c.lineCap = 'round'; c.lineJoin = 'round';   // never past the picture's box
+  if (back) {
+    const p = 0.8 + 0.2 * Math.sin(t * 2.2), g = c.createRadialGradient(cx, cy, 0, cx, cy, Math.max(w, h) * 0.62);
+    g.addColorStop(0, rgba(col, 0.34 * p)); g.addColorStop(0.55, rgba(red, 0.2 * p)); g.addColorStop(1, rgba(red, 0));
+    c.fillStyle = g; c.fillRect(0, 0, w, h);
+    c.globalCompositeOperation = 'lighter';
+    if (el === 'holy') {   // slow rays turning behind it
+      c.fillStyle = rgba('#fff2b0', 0.13);
+      for (let i = 0; i < 12; i++) { const a = t * 0.25 + i * TAU / 12, r = Math.max(w, h) * 0.7; c.beginPath(); c.moveTo(cx, cy); c.arc(cx, cy, r, a - 0.09, a + 0.09); c.closePath(); c.fill(); }
+    } else if (el === 'arcane') {   // a rune circle, turning
+      for (const [R, sp, n] of [[0.42, 0.35, 12], [0.3, -0.55, 8]]) {
+        const r = Math.min(w, h) * R; c.strokeStyle = rgba(col, 0.5); c.lineWidth = 1.6 * u; c.beginPath(); c.arc(cx, cy, r, 0, TAU); c.stroke();
+        for (let i = 0; i < n; i++) { const a = t * sp + i * TAU / n, x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r, k = 3.2 * u; c.fillStyle = rgba(i % 3 ? col : '#ffffff', 0.8); c.beginPath(); c.moveTo(x, y - k * 1.4); c.lineTo(x + k, y); c.lineTo(x, y + k * 1.4); c.lineTo(x - k, y); c.closePath(); c.fill(); }
+      }
+    } else if (el === 'fire' || el === 'venom' || el === 'blood') {   // a glow rising from the bottom
+      const g2 = c.createLinearGradient(0, h, 0, h * 0.45); g2.addColorStop(0, rgba(col, 0.45 + 0.1 * Math.sin(t * 7))); g2.addColorStop(1, rgba(col, 0));
+      c.fillStyle = g2; c.fillRect(0, h * 0.45, w, h * 0.55);
+    } else if (el === 'frost') {   // frosted corners
+      for (const [x, y] of [[0, 0], [w, 0], [0, h], [w, h]]) { const g2 = c.createRadialGradient(x, y, 0, x, y, 70 * u); g2.addColorStop(0, rgba('#e8fbff', 0.4)); g2.addColorStop(1, rgba(col, 0)); c.fillStyle = g2; c.fillRect(0, 0, w, h); }
+    } else if (el === 'thunder') {   // the sky flickers now and then
+      const k = Math.floor(t * 8); if (hash(k * 0.71) < 0.25) { c.fillStyle = rgba(col, 0.22); c.fillRect(0, 0, w, h); }
+    } else if (el === 'shadow') {   // dark smoke curling round
+      for (let i = 0; i < 6; i++) { const a = t * 0.5 + i * TAU / 6, r = Math.min(w, h) * (0.3 + 0.06 * Math.sin(t + i)); c.fillStyle = rgba(col, 0.12); dot(cx + Math.cos(a) * r, cy + Math.sin(a) * r * 1.2, 26 * u); }
+    }
+    c.restore(); return;
+  }
+  c.globalCompositeOperation = 'lighter';
+  if (el === 'fire') {
+    for (let i = 0; i < 7; i++) {   // flames licking up from the bottom
+      const x = w * (i + 0.5) / 7, fh = (22 + 10 * Math.sin(t * 7 + i * 2.1) + 6 * Math.sin(t * 11.3 + i)) * u, fw = 9 * u;
+      const g = c.createLinearGradient(0, h, 0, h - fh); g.addColorStop(0, rgba('#fff0b0', 0.9)); g.addColorStop(0.45, rgba(col, 0.75)); g.addColorStop(1, rgba('#ff2a1a', 0));
+      c.fillStyle = g; c.beginPath(); c.moveTo(x - fw, h); c.quadraticCurveTo(x - fw * 0.8, h - fh * 0.5, x + Math.sin(t * 5 + i) * 3 * u, h - fh); c.quadraticCurveTo(x + fw * 0.8, h - fh * 0.5, x + fw, h); c.closePath(); c.fill();
+    }
+    for (let i = 0; i < 16; i++) {   // embers rising
+      const ph = fr(t * (0.45 + 0.3 * hash(i + 1)) + hash(i + 3)), x = w * (0.08 + 0.84 * hash(i + 7)) + Math.sin(t * 3 + i) * 5 * u, y = h * (0.97 - 0.8 * ph);
+      c.fillStyle = rgba(ph < 0.3 ? '#fff0b0' : ph < 0.65 ? col : '#ff3b2a', Math.sin(ph * Math.PI)); dot(x, y, (1 - ph) * 3.6 * u + 0.6 * u);
+    }
+  } else if (el === 'frost') {
+    c.strokeStyle = rgba('#e8fbff', 0.75); c.fillStyle = rgba('#e8fbff', 0.5);
+    for (const [x, y, sx, sy] of [[0, 0, 1, 1], [w, 0, -1, 1], [0, h, 1, -1], [w, h, -1, -1]]) {   // ice growing in from the corners
+      const sh = 0.55 + 0.45 * Math.sin(t * 1.5 + x * 0.01 + y * 0.02);
+      for (let j = 0; j < 4; j++) { const a = (j + 0.5) / 4 * Math.PI / 2, L = (20 + 14 * hash(j + x + y * 0.3)) * u, ex = x + sx * Math.cos(a) * L, ey = y + sy * Math.sin(a) * L, nx = -Math.sin(a) * 3 * u, ny = Math.cos(a) * 3 * u;
+        c.globalAlpha = sh; c.beginPath(); c.moveTo(x + sx * nx, y - sy * ny); c.lineTo(ex, ey); c.lineTo(x - sx * nx, y + sy * ny); c.closePath(); c.fill(); }
+    }
+    c.globalAlpha = 1; c.lineWidth = 1.2 * u;
+    for (let i = 0; i < 10; i++) {   // snowflakes drifting down
+      const ph = fr(t * (0.12 + 0.08 * hash(i + 2)) + hash(i + 5)), x = w * hash(i + 9) + Math.sin(t * 1.3 + i * 2) * 8 * u, y = h * (ph * 1.1 - 0.05), k = (2.5 + 2 * hash(i + 4)) * u, a0 = t * 0.6 + i;
+      c.strokeStyle = rgba('#ffffff', 0.85 * Math.sin(ph * Math.PI)); c.beginPath();
+      for (let j = 0; j < 3; j++) { const a = a0 + j * Math.PI / 3; c.moveTo(x - Math.cos(a) * k, y - Math.sin(a) * k); c.lineTo(x + Math.cos(a) * k, y + Math.sin(a) * k); }
+      c.stroke();
+    }
+  } else if (el === 'thunder') {
+    const k = Math.floor(t * 8);
+    for (let j = 0; j < 2; j++) if (hash(k * 1.3 + j * 7) < 0.7) {   // a bolt from the edge towards the item, a new one 8 times a second
+      const side = Math.floor(hash(k + j * 3) * 4), q = hash(k * 2.1 + j); let x = [q * w, w, q * w, 0][side], y = [0, q * h, h, q * h][side];
+      const tx = cx + (hash(k + j + 0.5) - 0.5) * w * 0.3, ty = cy + (hash(k + j + 0.9) - 0.5) * h * 0.3, pts = [[x, y]];
+      for (let i = 1; i <= 5; i++) { const f = i / 5 * 0.6; pts.push([x + (tx - x) * f + (hash(k * 3 + i + j * 11) - 0.5) * 22 * u, y + (ty - y) * f + (hash(k * 5 + i + j * 13) - 0.5) * 22 * u]); }
+      for (const [lw, cc] of [[5 * u, rgba(col, 0.5)], [1.8 * u, '#ffffff']]) { c.strokeStyle = cc; c.lineWidth = lw; c.beginPath(); for (const [px, py] of pts) c.lineTo(px, py); c.stroke(); }
+    }
+    for (let i = 0; i < 10; i++) { const a = hash(k * 0.3 + i) * TAU, r = Math.min(w, h) * (0.25 + 0.2 * hash(i + k)); c.fillStyle = rgba(i % 2 ? '#ffffff' : col, 0.8); dot(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 1.4 * u); }   // sparks
+  } else if (el === 'venom') {
+    c.lineWidth = 1.4 * u;
+    for (let i = 0; i < 11; i++) {   // bubbles rising, popping at the top
+      const ph = fr(t * (0.25 + 0.2 * hash(i + 1)) + hash(i + 6)), x = w * (0.1 + 0.8 * hash(i + 8)) + Math.sin(t * 2 + i) * 4 * u, y = h * (1.0 - 0.85 * ph), r = (2.5 + 3.5 * hash(i + 3)) * u;
+      if (ph > 0.92) { const k = (ph - 0.92) / 0.08; c.strokeStyle = rgba(col, 1 - k); c.beginPath(); c.arc(x, y, r * (1 + k * 1.5), 0, TAU); c.stroke(); continue; }
+      c.strokeStyle = rgba(col, 0.85); c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke(); c.fillStyle = rgba('#eaffd8', 0.7); dot(x - r * 0.35, y - r * 0.35, r * 0.28);
+    }
+    for (let i = 0; i < 5; i++) {   // drips from the top
+      const ph = fr(t * 0.35 + hash(i + 11)), x = w * (0.15 + 0.7 * hash(i + 13)), L = Math.min(1, ph * 3) * 12 * u, y = ph < 0.33 ? 0 : (ph - 0.33) * (ph - 0.33) * h * 2.4;
+      c.fillStyle = rgba(col, 0.8 * (1 - ph * 0.6)); c.beginPath(); c.ellipse(x, y + L / 2, 2.4 * u, L / 2 + 1.5 * u, 0, 0, TAU); c.fill();
+    }
+  } else if (el === 'shadow') {
+    for (let i = 0; i < 12; i++) {   // wisps of smoke spiralling up
+      const ph = fr(t * (0.18 + 0.1 * hash(i + 2)) + hash(i + 4)), a = ph * TAU * 1.2 + i, r = Math.min(w, h) * (0.42 - 0.18 * ph);
+      c.fillStyle = rgba(col, 0.32 * Math.sin(ph * Math.PI)); dot(cx + Math.cos(a) * r, h * (0.95 - 0.85 * ph), (5 + 9 * ph) * u);
+    }
+    for (let i = 0; i < 6; i++) { const a = -t * 0.9 + i * TAU / 6, r = Math.min(w, h) * 0.36; c.fillStyle = rgba('#e6c8ff', 0.6 + 0.3 * Math.sin(t * 3 + i)); dot(cx + Math.cos(a) * r, cy + Math.sin(a) * r * 1.25, 1.6 * u); }   // motes going round
+  } else if (el === 'holy') {
+    c.fillStyle = '#fffbe0';
+    for (let i = 0; i < 12; i++) {   // stars twinkling in place
+      const x = w * (0.08 + 0.84 * hash(i + 21)), y = h * (0.06 + 0.88 * hash(i + 31)), f = Math.max(0, Math.sin(t * (1.6 + hash(i)) + i * 2.3)), s = (1.5 + 4.5 * f) * u, k = s * 0.28;
+      c.globalAlpha = f; c.beginPath(); c.moveTo(x, y - s); c.lineTo(x + k, y - k); c.lineTo(x + s, y); c.lineTo(x + k, y + k); c.lineTo(x, y + s); c.lineTo(x - k, y + k); c.lineTo(x - s, y); c.lineTo(x - k, y - k); c.closePath(); c.fill();
+    }
+  } else if (el === 'arcane') {
+    for (let i = 0; i < 8; i++) {   // diamonds orbiting, with a short trail
+      for (let j = 0; j < 4; j++) {
+        const a = t * 1.1 + i * TAU / 8 - j * 0.09, x = cx + Math.cos(a) * w * 0.4, y = cy + Math.sin(a) * h * 0.34, k = (3.2 - j * 0.6) * u;
+        c.fillStyle = rgba(i % 2 ? '#ffffff' : col, 0.9 - j * 0.22); c.beginPath(); c.moveTo(x, y - k * 1.5); c.lineTo(x + k, y); c.lineTo(x, y + k * 1.5); c.lineTo(x - k, y); c.closePath(); c.fill();
+      }
+    }
+  } else if (el === 'blood') {
+    for (let i = 0; i < 8; i++) {   // drops falling and splashing
+      const ph = fr(t * (0.3 + 0.15 * hash(i + 2)) + hash(i + 7)), x = w * (0.1 + 0.8 * hash(i + 12)), y = ph * ph * h * 1.02, r = (2.2 + 1.2 * hash(i)) * u;
+      if (ph > 0.94) { const k = (ph - 0.94) / 0.06; c.strokeStyle = rgba(col, 1 - k); c.lineWidth = 1.4 * u; c.beginPath(); c.ellipse(x, h - 4 * u, r * (1 + 3 * k), r * (0.4 + k), 0, Math.PI, 0); c.stroke(); continue; }
+      c.fillStyle = rgba(col, 0.9); c.beginPath(); c.moveTo(x, y - r * 2.6); c.quadraticCurveTo(x + r * 1.1, y - r * 0.2, x, y + r); c.quadraticCurveTo(x - r * 1.1, y - r * 0.2, x, y - r * 2.6); c.fill();
+    }
+  }
+  c.restore();
+}
 function drawItem(c, it, cls, w, h, t) {
   const I = itemLook(it), K = CLASSES[cls];
   const paint = (cc, tt) => {
@@ -2147,7 +2319,12 @@ function drawItem(c, it, cls, w, h, t) {
     fits.set(key, f);
   }
   const pad = Math.min(w, h) * 0.13, k = Math.min((w - pad * 2) / f.w, (h - pad * 2) / f.h, w / 16);
+  const uq = it.rarity === 'unique', aura = (it.rarity === 'mythic' || uq) && FX[it.fx];   // a Mythic of an element wears it, and so does a Unique
+  if (uq) uniqueAura(c, w, h, t || 0, true);
+  if (aura) mythicAura(c, it, w, h, t || 0, true);
   c.save(); c.translate(w / 2, h / 2); c.scale(k, k); c.translate(-f.cx, -f.cy); paint(c, t); c.restore();
+  if (aura) mythicAura(c, it, w, h, t || 0, false);
+  if (uq) uniqueAura(c, w, h, t || 0, false);
 }
 
 // ───────────────────────── skill icons ─────────────────────────
@@ -2515,5 +2692,5 @@ function drawMounted(c, d, M, pose = {}) {
 window.ChatRaidArt = { sellPrice, buyPrice, goldOf, ITEM_SLOTS, slotsFor, SLOT_WEIGHT, HASTE_CAP, RINGS, CLOAKS, SKILLS, SKILL_UNLOCKS, skillStat, skillList, activeSkills, autoSkills, drawSkillIcon,
   RACES, RACE_KEYS, CLASSES, CLASS_KEYS, SLOTS, SLOT_NAMES, ICONS, RARITY, RARITY_KEYS, MAX_LEVEL, xpNeed, typeLabel, gearPower, itemLevel, heroItemLevel, itemKey, allItems, ownedCopy, itemsFor, itemReq, itemLines, fillTip, STATS, rollStats, itemStats, mainStat, statLine, statsOf, heroHeight, shade,
   starterName, BODIES, HAIR_STYLES, HAIR_COLORS, BEARDS, EYES, MARKS, DYES, BUILDS, HEIGHTS, FACES, FEATURE, FEATURE_SIZES, ACCESSORIES, ACCENTS, PET_DATA, PET_KINDS, petsOf, petBuff, makePet, SPECIAL_CLASS, SPECIAL_DATA, SPECIAL_KINDS, SPECIAL_RAR, specialsOf, specialBuff, makeSpecial, drawCompanion: (c, it, t, seed, p) => { ctx = c; return drawCompanion(it, t, seed, p); }, HEAD_SIZES, JAWS, EYE_SHAPES, BROWS, NOSES, RAGS, RAG_STYLES, FEET,
-  LOOK_FIELDS, defaultLook, lookOf, relook, encodeLook, decodeLook, drawHero, drawCat, drawItem, MOUNTS, MOUNT_IDS, mountRaise, drawMount: (c, ...a) => { ctx = c; return drawMount(...a); }, drawMounted, FX, TINTS, BASE_CRIT, CRIT_CAP, CRIT_MULT, CDMG_CAP, ARMOR_CAP, SPEED_CAP, WEAPON_NAMES, ARMOR_NAMES, TRINKETS };
+  LOOK_FIELDS, defaultLook, lookOf, relook, encodeLook, decodeLook, drawHero, drawCat, drawItem, UNIQUES, MOUNTS, MOUNT_IDS, mountRaise, drawMount: (c, ...a) => { ctx = c; return drawMount(...a); }, drawMounted, FX, TINTS, BASE_CRIT, CRIT_CAP, CRIT_MULT, CDMG_CAP, ARMOR_CAP, SPEED_CAP, WEAPON_NAMES, ARMOR_NAMES, TRINKETS };
 })();

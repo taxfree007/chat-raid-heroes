@@ -169,6 +169,10 @@ button.slot:hover, button.slot:focus-visible { background: var(--tile3); filter:
   font: 12.5px/1.4 "Segoe UI", Verdana, sans-serif; color: #fff; }
 .tip .tl { display: flex; justify-content: space-between; gap: 10px; }
 .tip .name { font-size: 15px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+/* a Unique item's name runs through every colour */
+@keyframes uqrun { to { background-position: 200% 0; } }
+.tip .uq > span:first-child { background: linear-gradient(90deg, #ff5a5a, #ffd24a, #5aff8a, #4ad8ff, #b45cff, #ff5ad8, #ff5a5a) 0 0 / 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent !important; text-shadow: none; animation: uqrun 2.6s linear infinite; }
+.tip .unique { color: #2ff5c4; font-weight: 600; }
 .tip .ilvl { color: #ffd100; }
 .tip .equip { color: #1eff00; }
 .tip .req.no { color: #ff4040; }
