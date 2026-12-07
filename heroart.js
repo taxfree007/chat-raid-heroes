@@ -2255,11 +2255,11 @@ function mythicAura(c, it, w, h, t, back) {
     }
     for (let i = 0; i < 10; i++) { const a = hash(k * 0.3 + i) * TAU, r = Math.min(w, h) * (0.25 + 0.2 * hash(i + k)); c.fillStyle = rgba(i % 2 ? '#ffffff' : col, 0.8); dot(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 1.4 * u); }   // sparks
   } else if (el === 'venom') {
-    c.lineWidth = 1.4 * u;
-    for (let i = 0; i < 11; i++) {   // bubbles rising, popping at the top
-      const ph = fr(t * (0.25 + 0.2 * hash(i + 1)) + hash(i + 6)), x = w * (0.1 + 0.8 * hash(i + 8)) + Math.sin(t * 2 + i) * 4 * u, y = h * (1.0 - 0.85 * ph), r = (2.5 + 3.5 * hash(i + 3)) * u;
-      if (ph > 0.92) { const k = (ph - 0.92) / 0.08; c.strokeStyle = rgba(col, 1 - k); c.beginPath(); c.arc(x, y, r * (1 + k * 1.5), 0, TAU); c.stroke(); continue; }
-      c.strokeStyle = rgba(col, 0.85); c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke(); c.fillStyle = rgba('#eaffd8', 0.7); dot(x - r * 0.35, y - r * 0.35, r * 0.28);
+    c.lineWidth = 1.1 * u;
+    for (let i = 0; i < 11; i++) {   // small, faint bubbles rising from the bottom and popping before they are halfway up
+      const ph = fr(t * (0.25 + 0.2 * hash(i + 1)) + hash(i + 6)), x = w * (0.1 + 0.8 * hash(i + 8)) + Math.sin(t * 2 + i) * 3 * u, y = h * (1.0 - 0.42 * ph), r = (1.5 + 2 * hash(i + 3)) * u;
+      if (ph > 0.9) { const k = (ph - 0.9) / 0.1; c.strokeStyle = rgba(col, 0.45 * (1 - k)); c.beginPath(); c.arc(x, y, r * (1 + k * 1.2), 0, TAU); c.stroke(); continue; }
+      const a = 0.45 * Math.min(1, ph * 6); c.strokeStyle = rgba(col, a); c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke(); c.fillStyle = rgba('#eaffd8', a * 0.6); dot(x - r * 0.35, y - r * 0.35, r * 0.28);
     }
     for (let i = 0; i < 5; i++) {   // drips from the top
       const ph = fr(t * 0.35 + hash(i + 11)), x = w * (0.15 + 0.7 * hash(i + 13)), L = Math.min(1, ph * 3) * 12 * u, y = ph < 0.33 ? 0 : (ph - 0.33) * (ph - 0.33) * h * 2.4;
