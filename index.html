@@ -85,6 +85,7 @@
     <div class="stats" id="stats"></div>
     <button id="custom" type="button" class="wide">Change this hero's look</button>
     <button id="duel" type="button" class="wide hidden"></button>
+    <button id="delhero" type="button" class="wide danger hidden">Delete this hero…</button>
   </section>
 
   <section id="roster" class="card"></section>
@@ -191,6 +192,23 @@
       <button id="itmsgo" type="button" class="wide sell hidden"></button>
       <p id="itmsnote" class="dim" role="status"></p>
     </div>
+  </div>
+</dialog>
+
+<dialog id="delmenu" class="sheet delsheet" aria-labelledby="delmtitle">
+  <div class="sheetin">
+    <div class="sheethead">
+      <h2 id="delmtitle"></h2>
+      <button id="delmclose" type="button">Cancel</button>
+    </div>
+    <div class="delwarn" aria-hidden="true">⚠</div>
+    <p id="delmwhat" class="delwhat"></p>
+    <ul id="delmlist" class="dellist"></ul>
+    <p class="delforever">This cannot be undone.</p>
+    <label class="cmdlabel" for="delmtype">Type <b>DELETE</b> to confirm</label>
+    <input id="delmtype" class="deltype" autocomplete="off" spellcheck="false" autocapitalize="characters">
+    <button id="delmgo" type="button" class="wide danger" disabled>Delete this hero forever</button>
+    <p id="delmnote" class="dim"></p>
   </div>
 </dialog>
 

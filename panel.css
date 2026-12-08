@@ -66,6 +66,20 @@ button:hover { background: var(--btn2); }
 #fonts button.on { background: var(--btn2); border-color: var(--gold); box-shadow: none; }
 
 .wide { display: block; width: 100%; margin-bottom: 8px; font-weight: 700; }
+/* deleting a hero: a red button, and a big warning that needs DELETE typed */
+button.danger { background: #6e1a1a; border-color: #ff5a4a; color: #fff; }
+button.danger:hover { background: #8e2222; }
+button.danger:disabled { opacity: .4; cursor: not-allowed; background: #6e1a1a; }
+#delhero { margin-top: 14px; font-weight: 400; font-size: 13px; opacity: .85; }
+.sheet.delsheet { border: 2px solid #ff5a4a; box-shadow: 0 0 40px rgba(255,60,40,.45); }
+.delwarn { margin: 10px 0 2px; text-align: center; font-size: 64px; line-height: 1; color: #ff5a4a; text-shadow: 0 0 18px rgba(255,60,40,.7); }
+.delwhat { margin: 4px 0 8px; text-align: center; font: 700 19px var(--head); }
+.dellist { margin: 0 0 8px; padding-left: 20px; font-size: 14px; line-height: 1.5; }
+.dellist li::marker { color: #ff5a4a; }
+.delforever { margin: 8px 0 12px; text-align: center; font-weight: 800; font-size: 16px; letter-spacing: 1px; text-transform: uppercase; color: #ff7a6a; }
+.deltype { display: block; width: 100%; box-sizing: border-box; margin: 4px 0 10px; padding: 9px 10px; font: 700 18px Consolas, monospace; letter-spacing: 3px; text-align: center; text-transform: uppercase;
+  color: var(--text); background: var(--well); border: 1px solid #ff5a4a; border-radius: 6px; }
+.deltype:focus { outline: 2px solid #ff7a6a; outline-offset: 1px; }
 .card .wide { margin: 10px 0 0; }
 .linkbtn { background: none; border: none; color: var(--text2); padding: 0 0 6px; font-size: 13px; }
 .linkbtn:hover { color: #fff; background: none; }

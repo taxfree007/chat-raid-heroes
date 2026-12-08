@@ -618,9 +618,40 @@ function showHero(login, slot, focus) {
   $('joinbtn').classList.toggle('hidden', !(own && h.on));   // the hero in play can walk onto the stream from here
   $('duel').classList.toggle('hidden', !foe);
   if (foe) $('duel').textContent = `Challenge ${d.name} to a duel`;
+  $('delhero').classList.toggle('hidden', !own);
+  $('delhero').textContent = list.length > 1 ? `Delete hero ${h.n + 1}…` : 'Delete this hero…';
   show('hero');
   paintAll(performance.now());
 }
+// Deleting a hero: a big warning that says what goes with it, and nothing happens until DELETE is typed. Then the page
+// sends !delhero <number> confirm, as typing it in chat would. The hero in play can go too (the next one takes over),
+// and so can the only one, with the viewer's gold and mounts.
+let delFor = null;   // { login, n }
+function openDelete(login, n) {
+  const list = heroesOf(login), h = list.find(x => x.n === n); if (!h) return;
+  const d = h.d, c = chars[login], last = list.length === 1, next = list.find(x => !x.on && x.n !== n);
+  delFor = { login, n };
+  $('delmtitle').textContent = last ? 'Delete your hero?' : `Delete hero ${n + 1}?`;
+  $('delmwhat').textContent = `${d.name}'s ${titleOf(d)}`; $('delmwhat').style.color = A.CLASSES[d.cls].color;
+  const worn = Object.values(d.gear || {}).filter(Boolean).length, bag = (d.bag || []).length, gold = A.goldOf(c), mounts = (Array.isArray(c.mounts) ? c.mounts : []).length;
+  const lines = [`Level ${d.level} and all its experience`, `Every item it has: ${worn} worn and ${bag} in the bag`, 'Its skills and its look'];
+  if (last) lines.push(`Your gold (${fmt(gold)}) and your ${mounts} ${mounts === 1 ? 'mount' : 'mounts'}: this is your only hero`);
+  else if (h.on && next) lines.push(`Hero ${next.n + 1}, your ${titleOf(next.d)}, becomes the hero you play`);
+  const ul = $('delmlist'); ul.textContent = ''; for (const t of lines) ul.appendChild(el('li', '', t));
+  $('delmtype').value = ''; $('delmgo').disabled = true; $('delmnote').textContent = '';
+  $('delmenu').showModal(); setTimeout(() => $('delmtype').focus(), 0);
+}
+$('delhero').addEventListener('click', () => { if (current && curSlot != null) openDelete(current, curSlot); });
+$('delmtype').addEventListener('input', () => { $('delmgo').disabled = $('delmtype').value.trim().toUpperCase() !== 'DELETE'; });
+$('delmtype').addEventListener('keydown', e => { if (e.key === 'Enter' && !$('delmgo').disabled) $('delmgo').click(); });
+$('delmgo').addEventListener('click', () => {
+  if (!delFor || !auth || delFor.login !== me) return;
+  const n = delFor.n + 1;
+  say([`!delhero ${n} confirm`, `!deletehero ${n} confirm`], () => { $('delmenu').close(); refreshSoon(); });
+});
+$('delmclose').addEventListener('click', () => $('delmenu').close());
+$('delmenu').addEventListener('click', e => { if (e.target === $('delmenu')) $('delmenu').close(); });
+
 // The item menu: every item the hero has for the slot that was tapped. The best is worn unless the viewer chose
 // another; tapping one shows it, and gives the chat command that puts it on, because only chat proves who is asking.
 let itOpen = null;   // { login, n, slot, item }
@@ -1578,7 +1609,7 @@ function drawPlay() {
   document.body.classList.remove('playmore');
 }
 document.addEventListener('keydown', e => {
-  if (!auth || !chars[me] || e.repeat || e.ctrlKey || e.altKey || e.metaKey || $('skmenu').open || $('itmenu').open || $('shmenu').open) return;
+  if (!auth || !chars[me] || e.repeat || e.ctrlKey || e.altKey || e.metaKey || $('skmenu').open || $('itmenu').open || $('shmenu').open || $('delmenu').open) return;
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
   if (e.key === ' ' && /^(BUTTON|A|SUMMARY)$/.test(e.target.tagName)) return;   // Space on a focused button presses that button
   const act = KEYS[e.key.toLowerCase()];
