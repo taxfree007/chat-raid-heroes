@@ -199,7 +199,7 @@ button.slot:hover, button.slot:focus-visible { background: var(--tile3); filter:
 .quest .qb { display: block; height: 6px; margin-top: 4px; background: var(--well); border: 1px solid #000; border-radius: 3px; overflow: hidden; }
 .quest .qb i { display: block; height: 100%; background: var(--gold); }
 .quest.done { color: var(--text2); } .quest.done b { color: #7dff8a; } .quest.done .qb i { background: #3fcf5a; }
-.side #qnote { margin: 8px 0 0; }
+.side #qnote, .freelayer #qnote { margin: 8px 0 0; }
 /* the shop */
 .shopgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .shopitem { display: flex; flex-direction: column; align-items: center; min-width: 0; }
@@ -310,8 +310,8 @@ body.playing.playmore { padding-bottom: 140px; }
 /* statistics: beside the hero sheet on a wide screen, under it on a narrow one */
 .side { max-width: 440px; margin: 0 auto; padding: 0 10px 10px; }
 .ext .side { max-width: 318px; padding: 0 6px 6px; }
-.side h2 { margin: 0 0 2px; font: 700 15px var(--head); color: var(--gold); letter-spacing: .5px; }
-.side .dim { margin: 0 0 8px; }
+.side h2, .freelayer h2 { margin: 0 0 2px; font: 700 15px var(--head); color: var(--gold); letter-spacing: .5px; }
+.side .dim, .freelayer .dim { margin: 0 0 8px; }
 .bars { display: grid; gap: 5px; }
 .bar { display: grid; grid-template-columns: 62px 1fr 28px; gap: 8px; align-items: center; font-size: 13px; }
 .bar .bn { font-weight: 700; }
@@ -344,15 +344,35 @@ body.arranging .boxbar { display: flex; align-items: center; gap: 4px; padding: 
 body.arranging .boxbar b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--head); }
 .boxgrip { font-size: 16px; line-height: 1; color: var(--text2); }
 body.arranging .boxbar button { flex: none; min-width: 26px; height: 24px; padding: 0 6px; font-size: 12px; line-height: 1; }
-body.arranging .box > section { max-height: 96px; overflow: hidden; margin-bottom: 0; pointer-events: none;
+body.arranging:not(.free) .box > section { max-height: 96px; overflow: hidden; margin-bottom: 0; pointer-events: none;
   -webkit-mask-image: linear-gradient(#000 45%, transparent); mask-image: linear-gradient(#000 45%, transparent); }
 body.arranging .box.lift { box-shadow: 0 10px 30px rgba(0,0,0,.6); cursor: grabbing; }
 body.arranging .box.lift .boxbar { cursor: grabbing; }
 .boxgap { margin-bottom: 8px; border: 2px dashed var(--gold); border-radius: 10px; background: rgba(var(--gold-rgb),.08); }
-body.arranging .side { min-height: 90px; outline: 1px dashed rgba(var(--edge-rgb),.5); outline-offset: -4px; border-radius: 12px; }
+body.arranging:not(.free) .side { min-height: 90px; outline: 1px dashed rgba(var(--edge-rgb),.5); outline-offset: -4px; border-radius: 12px; }
 .arrangehint { position: fixed; top: 0; left: 0; right: 0; z-index: 60; display: flex; align-items: center; justify-content: center; gap: 10px;
   padding: 6px 10px; background: rgba(0,0,0,.88); border-bottom: 2px solid var(--gold); color: var(--text); font-size: 13px; }
 .arrangehint button { flex: none; padding: 4px 14px; }
+.arrangehint .seg { display: flex; flex: none; }
+.arrangehint .seg button { padding: 4px 10px; border-radius: 0; }
+.arrangehint .seg button:first-child { border-radius: 6px 0 0 6px; }
+.arrangehint .seg button:last-child { border-radius: 0 6px 6px 0; }
+.arrangehint .seg button[aria-pressed="true"] { background: var(--gold); color: #1a1208; }
+.arrangehint .seg button:disabled { opacity: .45; cursor: not-allowed; }
+.arrangehint .hfree, body.free .arrangehint .hcols { display: none; }
+body.free .arrangehint .hfree { display: inline; }
+/* free places: the boxes float over the page, kept from its middle; the side columns step aside */
+.freelayer { position: absolute; inset: 0; pointer-events: none; }
+body.free .page { position: relative; }
+body.free .side { display: none !important; }
+.freelayer .box { position: absolute; pointer-events: auto; }
+.freelayer .box > section { margin: 0; }
+body.free .boxbar .mv { display: none; }
+body.arranging.free .box { margin: 0; }
+body.arranging.free .boxbar { position: absolute; left: 0; right: 0; top: 0; z-index: 2; background: rgba(0,0,0,.82); }   /* over the box's own title, so nothing moves */
+body.arranging.free .box.lift { z-index: 50; }
+body.arranging .freelayer { pointer-events: none; top: var(--hinth, 0px); }   /* moves down with the page under the banner */
+body.arranging.free .page { min-height: 100vh; background-image: radial-gradient(rgba(var(--edge-rgb),.25) 1px, transparent 1px); background-size: 20px 20px; }
 body.arranging .page { padding-top: var(--hinth, 40px); }
 @media (min-width: 1080px) {
   body:not(.ext) .page { display: grid; grid-template-columns: 1fr 440px 1fr; align-items: start; }

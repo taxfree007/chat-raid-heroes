@@ -65,24 +65,31 @@ function setTheme(id, keep) {
   fbox.classList.toggle('hidden', CFG.themePicker === false);
   setFont(new URLSearchParams(location.search).get('font') || font || CFG.font);
 }
-// Arranging the boxes beside the hero sheet: every viewer can move them between the two sides, change their order and
-// hide the ones they do not want. The layout is kept in this browser only, like the theme. Each box is wrapped in a
-// holder that carries its move buttons, so they stay when the box is redrawn with new data.
+// Arranging the boxes beside the hero sheet: every viewer can lay them out their own way, kept in this browser only,
+// like the theme. Two ways to do it: Columns (the boxes stay in the two side columns; move them between the sides,
+// change their order) and Free (drag each box anywhere on the page). Hide works in both. Free needs a wide screen:
+// on a phone or in the Twitch panel the page falls back to the columns and keeps the free places for later.
+// Each box is wrapped in a holder that carries its title bar, so the bar stays when the box is redrawn with new data.
 const LAYOUT_KEY = 'chatRaidPanel.layout';
 const BOXES = [['top', 'Top players'], ['trialrec', 'Strength trial records'], ['battlelog', 'Battle log'],
   ['quests', 'Daily quests'], ['stmade', 'Heroes created'], ['stnow', 'This session'], ['shop', 'Shop']];
 const arrange = (() => {
-  const cols = { L: $('tops'), R: $('side') }, holders = {}, home = {};
+  const cols = { L: $('tops'), R: $('side') }, holders = {}, home = {}, page = document.querySelector('.page');
+  const layer = el('div', 'freelayer'); page.appendChild(layer);
+  const wide = matchMedia('(min-width: 1080px)');
+  const narrowOnly = /(^|\.)ext-twitch\.tv$/.test(location.hostname) || new URLSearchParams(location.search).has('ext');
+  const SNAP = 10, FREE_W = 296;
+  const nameOf = id => BOXES.find(b => b[0] === id)[1];
   for (const [id, name] of BOXES) {
     const card = $(id); if (!card) continue;
     const h = el('div', 'box'); h.dataset.box = id;
     const bar = el('div', 'boxbar');
     const grip = el('span', 'boxgrip', '⠿'); grip.setAttribute('aria-hidden', 'true');
     bar.append(grip, el('b', '', name));
-    const btn = (text, label, fn) => { const b = el('button', '', text); b.type = 'button'; b.title = label; b.setAttribute('aria-label', label + ': ' + name); b.addEventListener('click', fn); bar.appendChild(b); return b; };
-    btn('▲', 'Move up', () => step(h, -1));
-    btn('▼', 'Move down', () => step(h, 1));
-    btn('⇄', 'Move to the other side', () => { const to = h.parentNode === cols.L ? cols.R : cols.L; to.appendChild(h); save(); });
+    const btn = (text, label, fn, cls) => { const b = el('button', cls || '', text); b.type = 'button'; b.title = label; b.setAttribute('aria-label', label + ': ' + name); b.addEventListener('click', fn); bar.appendChild(b); return b; };
+    btn('▲', 'Move up', () => step(h, -1), 'mv');
+    btn('▼', 'Move down', () => step(h, 1), 'mv');
+    btn('⇄', 'Move to the other side', () => { const to = h.parentNode === cols.L ? cols.R : cols.L; to.appendChild(h); save(); }, 'mv');
     h.eye = btn('', '', () => { h.classList.toggle('off'); eye(h); save(); });
     card.before(h); h.append(bar, card);
     home[id] = card.closest('aside') === cols.R ? 'R' : 'L';
@@ -90,9 +97,24 @@ const arrange = (() => {
     bar.addEventListener('pointerdown', e => { if (!e.target.closest('button')) drag(h, e); });
   }
   function eye(h) {
-    const off = h.classList.contains('off'), name = BOXES.find(b => b[0] === h.dataset.box)[1];
+    const off = h.classList.contains('off');
     h.eye.textContent = off ? 'Show' : 'Hide'; h.eye.title = off ? 'Show this box' : 'Hide this box';
-    h.eye.setAttribute('aria-label', h.eye.title + ': ' + name); h.eye.setAttribute('aria-pressed', off ? 'true' : 'false');
+    h.eye.setAttribute('aria-label', h.eye.title + ': ' + nameOf(h.dataset.box)); h.eye.setAttribute('aria-pressed', off ? 'true' : 'false');
+  }
+  let state = read();
+  function read() {
+    try { const L = JSON.parse(localStorage.getItem(LAYOUT_KEY) || 'null'); if (L && L.v === 1) return L; } catch (e) { /* no storage */ }
+    return null;
+  }
+  const blank = () => ({ v: 1, mode: 'cols', L: [], R: [], off: [], pos: {}, F: [] });
+  const freeOn = () => !!state && state.mode === 'free' && wide.matches && !narrowOnly;
+  function save() {
+    if (!state) state = blank();
+    if (!freeOn()) for (const k of ['L', 'R']) state[k] = [...cols[k].children].filter(h => h.dataset.box).map(h => h.dataset.box);
+    else state.F = [...layer.children].map(h => h.dataset.box);
+    state.off = Object.keys(holders).filter(id => holders[id].classList.contains('off'));
+    try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(state)); } catch (e) { /* no storage */ }
+    $('layreset').classList.remove('hidden');
   }
   // up and down skip boxes that have nothing to show yet, so a press always moves past something you can see
   function step(h, dir) {
@@ -103,50 +125,109 @@ const arrange = (() => {
     else if (dir < 0) list[j].before(h); else list[j].after(h);
     save(); if (f && h.contains(f)) f.focus({ preventScroll: true }); h.scrollIntoView({ block: 'nearest' });
   }
-  function read() { try { return JSON.parse(localStorage.getItem(LAYOUT_KEY) || 'null'); } catch (e) { return null; } }
-  function save() {
-    const L = { v: 1, L: [], R: [], off: [] };
-    for (const k of ['L', 'R']) for (const h of cols[k].children) if (h.dataset.box) L[k].push(h.dataset.box);
-    for (const id in holders) if (holders[id].classList.contains('off')) L.off.push(id);
-    try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(L)); } catch (e) { /* no storage */ }
-    $('layreset').classList.toggle('hidden', false);
-  }
-  // a saved layout first; boxes it does not know (added to the page later) go to the end of their usual side
-  function apply(L) {
-    const ok = L && L.v === 1 && Array.isArray(L.L) && Array.isArray(L.R);
-    const placed = new Set();
-    for (const k of ['L', 'R']) for (const id of ok ? L[k] : []) if (holders[id] && !placed.has(id)) { cols[k].appendChild(holders[id]); placed.add(id); }
+  // the columns: a saved order first; boxes it does not know (added to the page later) go to the end of their usual side
+  function placeCols() {
+    const ok = state && Array.isArray(state.L) && Array.isArray(state.R), placed = new Set();
+    for (const k of ['L', 'R']) for (const id of ok ? state[k] : []) if (holders[id] && !placed.has(id)) { cols[k].appendChild(holders[id]); placed.add(id); }
     for (const [id] of BOXES) if (holders[id] && !placed.has(id)) { cols[home[id]].appendChild(holders[id]); placed.add(id); }
-    const off = new Set(ok && Array.isArray(L.off) ? L.off : []);
-    for (const id in holders) { holders[id].classList.toggle('off', off.has(id)); eye(holders[id]); }
-    $('layreset').classList.toggle('hidden', !ok);
+    for (const id in holders) holders[id].removeAttribute('style');
   }
-  // dragging: the box follows the pointer and a gap shows where it will land, in either side
+  // free places are kept from the middle of the page (where the hero sheet is), so they hold on a wider or narrower
+  // screen; a box that would end up off the side is pulled back in
+  function placeFree() {
+    const W = page.clientWidth, order = (state.F || []).filter(id => holders[id]);
+    for (const [id] of BOXES) if (holders[id] && !order.includes(id)) order.push(id);
+    let spare = 10;
+    for (const id of order) {
+      const h = holders[id]; layer.appendChild(h);
+      let p = state.pos && state.pos[id];
+      if (!p) { p = { x: 230, y: spare }; spare += 120; }   // a box with no place yet: just right of the hero sheet
+      h.style.left = Math.max(0, Math.min(W - FREE_W, Math.round(W / 2 + p.x))) + 'px';
+      h.style.top = Math.max(0, Math.round(p.y)) + 'px';
+      h.style.width = FREE_W + 'px';
+    }
+  }
+  function render() {
+    const free = freeOn();
+    document.body.classList.toggle('free', free);
+    if (free) placeFree(); else placeCols();
+    const off = new Set(state && Array.isArray(state.off) ? state.off : []);
+    for (const id in holders) { holders[id].classList.toggle('off', off.has(id)); eye(holders[id]); }
+    $('layreset').classList.toggle('hidden', !state);
+    modeButtons();
+  }
+  // the first switch to Free starts every box where it is now, at its full size, so nothing jumps; later switches
+  // bring back the free places from before (Reset forgets them)
+  function setMode(mode) {
+    if (!state) state = blank();
+    if (mode === 'free' && state.mode !== 'free') {
+      const was = document.body.classList.contains('arranging');
+      document.body.classList.remove('arranging');
+      const pr = page.getBoundingClientRect(), W = page.clientWidth;
+      state.pos = state.pos || {};
+      let spare = 10;
+      for (const id in holders) {
+        if (state.pos[id]) continue;
+        const r = holders[id].getBoundingClientRect();
+        if (r.height > 0) state.pos[id] = { x: Math.round(r.left - pr.left - W / 2), y: Math.round(r.top - pr.top) };
+        else { state.pos[id] = { x: 230, y: spare }; spare += 120; }
+      }
+      if (was) document.body.classList.add('arranging');
+    }
+    state.mode = mode; save(); render();
+  }
+  function modeButtons() {
+    const free = freeOn(), can = wide.matches && !narrowOnly;   // shows what is in use here: a phone always has columns
+    $('modecols').setAttribute('aria-pressed', free ? 'false' : 'true');
+    $('modefree').setAttribute('aria-pressed', free ? 'true' : 'false');
+    $('modefree').disabled = !can;
+    $('modefree').title = can ? 'Drag each box anywhere on the page' : 'Free places need a wider screen; here the boxes stay in columns';
+  }
+  // dragging. Columns: the box follows the pointer and a gap shows where it will land, in either side.
+  // Free: the box goes where it is dropped, on a 10 px grid, and comes to the front.
   function drag(h, e) {
     if (!document.body.classList.contains('arranging') || e.button > 0) return;
     e.preventDefault();
     const r = h.getBoundingClientRect(), dy = e.clientY - r.top, dx = e.clientX - r.left;
-    const gap = el('div', 'boxgap'); gap.style.height = r.height + 'px'; h.before(gap);
-    Object.assign(h.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', zIndex: 50 });
+    const free = freeOn();
+    let gap = null;
+    if (free) layer.appendChild(h);
+    else {
+      gap = el('div', 'boxgap'); gap.style.height = r.height + 'px'; h.before(gap);
+      Object.assign(h.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', zIndex: 50 });
+    }
     h.classList.add('lift');
     const move = ev => {
-      h.style.left = ev.clientX - dx + 'px'; h.style.top = ev.clientY - dy + 'px';
-      const sides = [cols.L, cols.R].filter(c => c.offsetParent !== null || getComputedStyle(c).position === 'sticky');
-      let best = null, bd = Infinity;
-      for (const c of sides) {
-        const cr = c.getBoundingClientRect();
-        const d = Math.hypot(Math.max(cr.left - ev.clientX, 0, ev.clientX - cr.right), Math.max(cr.top - ev.clientY, 0, ev.clientY - cr.bottom));
-        if (d < bd) { bd = d; best = c; }
-      }
-      if (best) {
-        const after = [...best.children].find(x => x !== h && x !== gap && x.dataset.box && x.offsetParent !== null && ev.clientY < x.getBoundingClientRect().top + x.offsetHeight / 2);
-        if (after) after.before(gap); else best.appendChild(gap);
+      if (free) {
+        const pr = page.getBoundingClientRect(), W = page.clientWidth;
+        const x = Math.max(0, Math.min(W - FREE_W, Math.round((ev.clientX - pr.left - dx) / SNAP) * SNAP));
+        const y = Math.max(0, Math.round((ev.clientY - pr.top - dy) / SNAP) * SNAP);
+        h.style.left = x + 'px'; h.style.top = y + 'px';
+      } else {
+        h.style.left = ev.clientX - dx + 'px'; h.style.top = ev.clientY - dy + 'px';
+        let best = null, bd = Infinity;
+        for (const c of [cols.L, cols.R]) {
+          if (c.offsetParent === null) continue;
+          const cr = c.getBoundingClientRect();
+          const d = Math.hypot(Math.max(cr.left - ev.clientX, 0, ev.clientX - cr.right), Math.max(cr.top - ev.clientY, 0, ev.clientY - cr.bottom));
+          if (d < bd) { bd = d; best = c; }
+        }
+        if (best) {
+          const after = [...best.children].find(x => x !== h && x !== gap && x.dataset.box && x.offsetParent !== null && ev.clientY < x.getBoundingClientRect().top + x.offsetHeight / 2);
+          if (after) after.before(gap); else best.appendChild(gap);
+        }
       }
       if (ev.clientY < 40) scrollBy(0, -12); else if (ev.clientY > innerHeight - 40) scrollBy(0, 12);
     };
     const up = () => {
       removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
-      gap.replaceWith(h); h.removeAttribute('style'); h.classList.remove('lift'); save();
+      h.classList.remove('lift');
+      if (free) {
+        if (!state) state = blank();
+        state.pos = state.pos || {};
+        state.pos[h.dataset.box] = { x: parseFloat(h.style.left) - page.clientWidth / 2, y: parseFloat(h.style.top) };
+      } else { gap.replaceWith(h); h.removeAttribute('style'); }
+      save();
     };
     addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
   }
@@ -159,11 +240,15 @@ const arrange = (() => {
   }
   $('arrange').addEventListener('click', () => setOn(!document.body.classList.contains('arranging')));
   $('arrangedone').addEventListener('click', () => setOn(false));
-  $('layreset').addEventListener('click', () => { try { localStorage.removeItem(LAYOUT_KEY); } catch (e) { /* no storage */ } apply(null); });
+  $('modecols').addEventListener('click', () => setMode('cols'));
+  $('modefree').addEventListener('click', () => setMode('free'));
+  $('layreset').addEventListener('click', () => { try { localStorage.removeItem(LAYOUT_KEY); } catch (e) { /* no storage */ } state = null; render(); });
   addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('arranging') && !document.querySelector('dialog[open]')) setOn(false); });
+  wide.addEventListener('change', render);
+  let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (freeOn()) placeFree(); if (document.body.classList.contains('arranging')) setOn(true); }, 150); });
   $('layout').classList.toggle('hidden', CFG.themePicker === false);
-  apply(read());
-  return { apply, setOn };
+  render();
+  return { render, setOn, setMode };
 })();
 // As a Twitch panel extension the page is served from *.ext-twitch.tv. Adding ?ext to the address shows that layout anywhere.
 const realTwitch = /(^|\.)ext-twitch\.tv$/.test(location.hostname);
