@@ -94,7 +94,7 @@ let tw = null, me = '', meName = '', twId = '', loaded = false, offered = false;
 let channel = String(CFG.channel || '').toLowerCase().replace(/^#/, '');
 
 const SAMPLE = {
-  thunk: { name: 'Thunk', gold: 23, mounts: ['pony', 'gryphon'], mount: 'gryphon', race: 'orc', cls: 'warrior', level: 14, xp: 180, kills: 31, look: { hair: 3, hairColor: 7, mark: 2 }, gear: {
+  thunk: { name: 'Thunk', gold: 23, mounts: ['pony', 'gryphon'], mount: 'gryphon', race: 'orc', cls: 'warrior', level: 14, xp: 180, kills: 31, raids: 3, look: { hair: 3, hairColor: 7, mark: 2 }, gear: {
     weapon: { name: "Gorvax's Kingsblade", slot: 'weapon', type: 'sword', rarity: 'legendary', power: 44, icon: '⚔️', style: 0, tint: 0, fx: 'fire', stats: { sta: 33, str: 67, crit: 8, cdmg: 18, speed: 9 } },
     head: { name: 'Emberforged Dreadhorn Helm', slot: 'head', type: 'plate', rarity: 'epic', power: 29, icon: '🪖', style: 1, tint: 0, stats: { sta: 37, str: 30, armor: 4 } },
     chest: { name: 'Battle Tabard of the Empty Throne', slot: 'chest', type: 'plate', rarity: 'rare', power: 21, icon: '🥋', style: 1, tint: 0, stats: { sta: 27, str: 21, armor: 3 } },
@@ -110,7 +110,7 @@ const SAMPLE = {
       { race: 'troll', cls: 'shaman', level: 6, xp: 40, kills: 9, look: { hair: 5, hairColor: 9, acc: 2 }, gear: {
         weapon: { name: 'Stormcaller Warhammer', slot: 'weapon', type: 'mace', rarity: 'rare', power: 16, icon: '🔨', style: 1, tint: 2 } } },
       { race: 'gnome', cls: 'mage', level: 2, xp: 10, kills: 1, look: { body: 1, hair: 9, hairColor: 8 }, gear: {} }] },
-  mirela: { name: 'Mirela', race: 'elf', cls: 'mage', level: 9, xp: 60, kills: 17, look: { body: 1, skin: 1, hair: 6, hairColor: 5, dye: 5 }, gear: {
+  mirela: { name: 'Mirela', race: 'elf', cls: 'mage', level: 9, xp: 60, kills: 17, raids: 1, look: { body: 1, skin: 1, hair: 6, hairColor: 5, dye: 5 }, gear: {
     weapon: { name: 'Frostbound Moonstaff', slot: 'weapon', type: 'staff', rarity: 'epic', power: 26, icon: '🪄', style: 0, tint: 1 },
     chest: { name: 'Silkwoven Mantled Robe', slot: 'chest', type: 'cloth', rarity: 'uncommon', power: 11, icon: '🥋', style: 2, tint: 6 },
     legs: { name: 'Layered Skirt of the Lich-Lord', slot: 'legs', type: 'cloth', rarity: 'rare', power: 17, icon: '👖', style: 2, tint: 6 },
@@ -375,7 +375,7 @@ function showHero(login, slot, focus) {
   $('xptext').textContent = max ? 'Max level' : `${d.xp || 0} / ${need} XP to level ${d.level + 1}`;
 
   const stats = $('stats'); stats.textContent = '';
-  for (const [k, v] of [['Health', fmt(st.hp)], ['Damage', fmt(st.dmg)], ['Stamina', fmt(st.sta)], [A.STATS[st.stat], fmt(st.main)], ['Crit chance', st.critPct + '%'], ['Crit damage', st.critDmgPct + '%'], ...(st.speedName ? [[st.speedName[0] + st.speedName.slice(1).toLowerCase(), st.speedPct + '%']] : []), ['Haste', st.hastePct + '%'], ['Armour', st.armorPct + '%'], ['Item level', fmt(A.heroItemLevel(d))], ['Boss kills', fmt(d.kills || 0)], ['Duels won', fmt(d.duels || 0)], ['Brawls won', fmt(d.brawls || 0)]]) {
+  for (const [k, v] of [['Health', fmt(st.hp)], ['Damage', fmt(st.dmg)], ['Stamina', fmt(st.sta)], [A.STATS[st.stat], fmt(st.main)], ['Crit chance', st.critPct + '%'], ['Crit damage', st.critDmgPct + '%'], ...(st.speedName ? [[st.speedName[0] + st.speedName.slice(1).toLowerCase(), st.speedPct + '%']] : []), ['Haste', st.hastePct + '%'], ['Armour', st.armorPct + '%'], ['Item level', fmt(A.heroItemLevel(d))], ['Boss kills', fmt(d.kills || 0)], ['Duels won', fmt(d.duels || 0)], ['Brawls won', fmt(d.brawls || 0)], ['Raid clears', fmt(d.raids || 0)]]) {
     const row = el('div'); row.appendChild(el('span', '', k)); row.appendChild(el('b', '', v)); stats.appendChild(row);
   }
   drawSkills(login, h, list.length);
@@ -778,15 +778,15 @@ setInterval(() => {
 // ───────────────────────── top list ─────────────────────────
 // The ten best players by what the buttons choose, and the rank of the viewer looking: the one logged in, else the
 // name they searched for last, else the hero that is open. A viewer with several heroes counts once: by their best
-// hero for item level and level, and by all their heroes together for boss kills and duels.
-const TOP_BY = [['ilvl', 'Item level', 'item level'], ['kills', 'Boss kills', 'boss kills'], ['level', 'Level', 'level'], ['duels', 'Duels', 'duels won']];
+// hero for item level and level, and by all their heroes together for boss kills, duels and raid clears.
+const TOP_BY = [['ilvl', 'Item level', 'item level'], ['kills', 'Boss kills', 'boss kills'], ['level', 'Level', 'level'], ['duels', 'Duels', 'duels won'], ['raids', 'Raids', 'raid clears']];
 let topBy = 'ilvl';
 function ranking(by) {
   const out = [];
   for (const k of Object.keys(chars)) {
     const list = heroesOf(k); if (!list.length) continue;
     let best = list.find(h => h.on) || list[0], v = 0;
-    if (by === 'kills' || by === 'duels') v = list.reduce((p, h) => p + (h.d[by] || 0), 0);
+    if (by === 'kills' || by === 'duels' || by === 'raids') v = list.reduce((p, h) => p + (h.d[by] || 0), 0);
     else for (const h of list) { const x = by === 'ilvl' ? A.heroItemLevel(h.d) : h.d.level || 1; if (x > v) { v = x; best = h; } }
     if (v > 0) out.push({ k, v, h: best, name: chars[k].name });
   }
@@ -813,12 +813,12 @@ function drawTops(focus) {
     b.addEventListener('click', () => { $('who').value = r.name; showHero(r.k, r.h.n); });
     return b;
   };
-  if (!all.length) box.appendChild(el('div', 'emptymsg', topBy === 'ilvl' ? 'Nobody has won an item yet.' : topBy === 'duels' ? 'Nobody has won a duel yet.' : 'Nobody has killed a boss yet.'));
+  if (!all.length) box.appendChild(el('div', 'emptymsg', topBy === 'ilvl' ? 'Nobody has won an item yet.' : topBy === 'duels' ? 'Nobody has won a duel yet.' : topBy === 'raids' ? 'Nobody has cleared the raid yet.' : 'Nobody has killed a boss yet.'));
   all.slice(0, 10).forEach((r, i) => box.appendChild(row(r, i)));
   if (who && chars[who]) {
     const at = all.findIndex(r => r.k === who), name = chars[who].name;
     if (at >= 10) { box.appendChild(el('div', 'gap', '⋯')); box.appendChild(row(all[at], at)); }
-    box.appendChild(el('p', 'dim', at < 0 ? `${known ? 'You are' : name + ' is'} not on this list yet: ${topBy === 'ilvl' ? 'no items won' : topBy === 'duels' ? 'no duels won' : 'no boss kills'} so far.`
+    box.appendChild(el('p', 'dim', at < 0 ? `${known ? 'You are' : name + ' is'} not on this list yet: ${topBy === 'ilvl' ? 'no items won' : topBy === 'duels' ? 'no duels won' : topBy === 'raids' ? 'no raid clears' : 'no boss kills'} so far.`
       : `${known ? 'Your rank' : name + '\'s rank'}: ${at + 1} of ${all.length}.`));
   }
   $('tops').classList.remove('hidden');
