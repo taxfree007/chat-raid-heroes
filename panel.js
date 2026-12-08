@@ -286,8 +286,7 @@ function showHover(box, it, d, spare) {
   A.fillTip(hovTip, A.itemLines(it, d.cls, d.level || 1));
   if (spare) hovTip.appendChild(el('div', 'tl more', `+${spare} more in the bag: click to choose`));
   hovBox.classList.remove('hidden');
-  hov.fx = A.hasAura(it); hovFx.classList.toggle('hidden', !hov.fx);
-  if (hov.fx) { const k = devicePixelRatio || 1; hov.fw = hovTip.offsetWidth; hov.fh = hovTip.offsetHeight; hovFx.width = Math.round(hov.fw * k); hovFx.height = Math.round(hov.fh * k); hov.k = k; }
+  hovFx.classList.toggle('hidden', !A.hasAura(it));
   const r = box.getBoundingClientRect(), w = hovBox.offsetWidth, h = hovBox.offsetHeight, gap = 8;
   let x = r.right + gap;                                   // beside the slot: to its right, else to its left
   if (x + w > innerWidth - 4) x = r.left - gap - w;
@@ -1264,23 +1263,30 @@ function paintHero(cv, d, ts, M) {
   A.drawHero(ctx, d, { t: ts / 1000 });
 }
 function paintAll(ts) {
-  if (hov) {
-    const c = hovArt.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 176, 224); A.drawItem(c, hov.it, hov.cls, 176, 224, ts / 1000, hov.fx);
-    if (hov.fx) { const f = hovFx.getContext('2d'); f.setTransform(1, 0, 0, 1, 0, 0); f.clearRect(0, 0, hovFx.width, hovFx.height); f.setTransform(hov.k, 0, 0, hov.k, 0, 0);
-      f.globalAlpha = 0.3; A.itemAura(f, hov.it, hov.fw, hov.fh, ts / 1000, true); f.globalAlpha = 0.8; A.itemAura(f, hov.it, hov.fw, hov.fh, ts / 1000, false); }   // a faint glow under the text, the frame and sparks brighter
-  }
+  if (hov) { const c = hovArt.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 176, 224); A.drawItem(c, hov.it, hov.cls, 176, 224, ts / 1000, tipAura(hovFx, hovTip, hov.it, ts)); }
   if (itOpen && itOpen.item && $('itmenu').open) {
     const c = $('itmart').getContext('2d'), h = heroesOf(itOpen.login).find(x => x.n === itOpen.n);
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 176, 224);
-    if (h) A.drawItem(c, itOpen.item, h.d.cls, 176, 224, ts / 1000);
+    if (h) A.drawItem(c, itOpen.item, h.d.cls, 176, 224, ts / 1000, tipAura($('itmfx'), $('itmtip'), itOpen.item, ts));
   }
   if (shOpen && $('shmenu').open) {
     const c = $('shmart').getContext('2d'), k = shopper(), d = chars[k];
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 176, 224);
-    A.drawItem(c, shOpen, d && shOpen.classes.includes(d.cls) ? d.cls : shOpen.classes[0], 176, 224, ts / 1000);
+    A.drawItem(c, shOpen, d && shOpen.classes.includes(d.cls) ? d.cls : shOpen.classes[0], 176, 224, ts / 1000, tipAura($('shmfx'), $('shmtip'), shOpen, ts));
   }
   if (screen === 'hero') paintHero($('portrait'), shown, ts, shownRide);
   else if (screen === 'builder') paintHero($('bportrait'), previewHero(), ts);
+}
+// A Unique's or an elemental Mythic's aura goes on its tooltip box (cv, over the text), not behind the picture: a faint glow
+// under the text, the frame and sparks brighter. True when the item has one, so the picture is drawn without it.
+function tipAura(cv, tip, it, ts) {
+  const on = A.hasAura(it); cv.classList.toggle('hidden', !on); if (!on) return false;
+  const k = devicePixelRatio || 1, w = tip.offsetWidth, h = tip.offsetHeight, pw = Math.round(w * k), ph = Math.round(h * k);
+  if (!w || !h) return true;
+  if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
+  const f = cv.getContext('2d'); f.setTransform(1, 0, 0, 1, 0, 0); f.clearRect(0, 0, pw, ph); f.setTransform(k, 0, 0, k, 0, 0);
+  f.globalAlpha = 0.3; A.itemAura(f, it, w, h, ts / 1000, true); f.globalAlpha = 0.8; A.itemAura(f, it, w, h, ts / 1000, false); f.globalAlpha = 1;
+  return true;
 }
 function paint(ts) { paintAll(ts); requestAnimationFrame(paint); }
 requestAnimationFrame(paint);
