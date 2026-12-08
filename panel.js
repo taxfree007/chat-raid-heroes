@@ -1456,13 +1456,15 @@ function refreshSoon() { for (const t of freshT) clearTimeout(t); freshT = [9000
 function sendBox(inputId, buttonId) { say($(inputId).value, () => { $(buttonId).textContent = 'Sent ✓'; refreshSoon(); }); }
 
 // The play bar at the bottom of the page. Heroes fight on their own, so it only has what a viewer still decides:
-// joining, rolling for loot, leaving, the spotlight, duels and the brawl. A key press does the same as its button.
+// joining, rolling for loot, leaving, the spotlight, duels, the brawl, the raid, and !jump / !left / !right for jump rooms,
+// the two doors and Dravaxis's heads. A key press does the same as its button.
 const ACTS = {
   roll: ['!roll', '!roll1', '!roll2', '!roll3', '!roll4', '!roll5'],   // the game takes any number
   me: ['!me', '!stats', '!gear'], duel: ['!duel', '!accept'], brawl: ['!brawl', '!teamfight'], leave: ['!leave'], join: ['!join', '!play'],
   raid: ['!raid', '!raid me', '!raid in'],   // any word after !raid still signs up
+  jump: ['!jump', '!dodge', '!jump now', '!d'], left: ['!left', '!move left', '!walk left', '!step left'], right: ['!right', '!move right', '!walk right', '!step right'],
 };
-const KEYS = { r: 'roll', j: 'join' };
+const KEYS = { r: 'roll', j: 'join', ' ': 'jump', arrowleft: 'left', arrowright: 'right' };
 const raidNeed = () => Math.max(0, Number(CFG.raidIlvl) || 0);   // the raid's item level: CFG.raidIlvl, as in the game's config.js
 // minutes until the next brawl can start, as far as the page knows (0 = ready)
 const brawlRest = () => (brawl && brawl.at > 0 && brawl.minutes > 0 ? Math.max(0, Math.ceil((brawl.at + brawl.minutes * 60000 - Date.now()) / 60000)) : 0);
@@ -1488,7 +1490,7 @@ function drawPlay() {
     box.appendChild(row);
     return;
   }
-  playMsg('Heroes fight on their own. Keys: R roll · J join.');
+  playMsg('Heroes fight on their own. Keys: R roll · J join · Space jump · ← → left / right.');
   const row = el('div', 'playrow');
   const grid = el('div', 'pgrid');
   grid.appendChild(btn('send pjoin', 'Join', 'Sends !join: your hero walks onto the screen and takes part in the next fight', ACTS.join));
@@ -1502,12 +1504,16 @@ function drawPlay() {
   const rNeed = raidNeed(), ready = il >= rNeed;
   grid.appendChild(btn(ready ? '' : 'short', 'Raid', `Sends !raid: sign up for the raid while its sign-up is open. It takes ${CFG.raidHeroes} heroes of item level ${rNeed} or more; `
     + (ready ? `yours is ${il}.` : `yours is ${il}, so it cannot join yet.`) + ' (For a mod it opens the sign-up.)', ACTS.raid));
+  grid.appendChild(btn('', 'Jump', 'Sends !jump: leap when a jump room in a dungeon calls for it, or when the ground breaks in the raid', ACTS.jump));
+  grid.appendChild(btn('', '◀ Left', 'Sends !left: at the two doors it votes for the left door, against Dravaxis it fights the left head, anywhere else your hero steps left', ACTS.left));
+  grid.appendChild(btn('', 'Right ▶', 'Sends !right: at the two doors it votes for the right door, against Dravaxis it fights the right head, anywhere else your hero steps right', ACTS.right));
   row.appendChild(grid); box.appendChild(row);
   document.body.classList.remove('playmore');
 }
 document.addEventListener('keydown', e => {
   if (!auth || !chars[me] || e.repeat || e.ctrlKey || e.altKey || e.metaKey || $('skmenu').open || $('itmenu').open || $('shmenu').open) return;
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+  if (e.key === ' ' && /^(BUTTON|A|SUMMARY)$/.test(e.target.tagName)) return;   // Space on a focused button presses that button
   const act = KEYS[e.key.toLowerCase()];
   if (act) { e.preventDefault(); say(ACTS[act]); }
 });

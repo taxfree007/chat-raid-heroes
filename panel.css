@@ -284,8 +284,8 @@ button.slot:hover, button.slot:focus-visible { background: var(--tile3); filter:
 .twme .linkbtn { padding: 0; flex: none; }
 .send { background: #2f7d3a; border-color: #7dff8a; font-weight: 700; }
 .send:hover { background: #3a9648; }
-body.playing { padding-bottom: 104px; }
-body.playing.playmore { padding-bottom: 140px; }
+body.playing { padding-bottom: 134px; }
+body.playing.playmore { padding-bottom: 170px; }
 .play { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: linear-gradient(var(--bar1), var(--bar2));
   border-top: 2px solid var(--edge); box-shadow: 0 -6px 20px rgba(0,0,0,.7); }
 .playin { max-width: 440px; margin: 0 auto; padding: 5px 10px 8px; }
@@ -298,8 +298,8 @@ body.playing.playmore { padding-bottom: 140px; }
 .pskill canvas { display: block; }
 .pskill .key { position: absolute; left: 0; top: 0; padding: 0 5px; border-radius: 0 0 6px 0; background: rgba(0,0,0,.78);
   font: 700 12px Consolas, monospace; color: var(--gold); line-height: 16px; }
-.pgrid { flex: 1; display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 4px; }   /* Join, two rows tall, then two rows of three */
-.pgrid .pjoin { grid-row: span 2; font-size: 15px; }
+.pgrid { flex: 1; display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 4px; }   /* Join, three rows tall, then three rows of three */
+.pgrid .pjoin { grid-row: span 3; font-size: 15px; }
 .pgrid button.short { opacity: .55; }   /* the raid, with a hero below its item level */
 @media (max-width: 420px) { .pgrid button { font-size: 12px; } .pgrid .pjoin { font-size: 14px; } }
 .ext .pgrid { grid-template-columns: 1fr 1fr 1fr; } .ext .pgrid .pjoin { grid-row: auto; font-size: 12px; } .ext .pgrid button { font-size: 12px; }
@@ -394,7 +394,7 @@ body.arranging .page { padding-top: var(--hinth, 40px); }
   body:not(.ext) .side { grid-column: 3; grid-row: 1; justify-self: start; position: sticky; top: 0; width: 310px; max-width: 100%; max-height: 100vh;
     overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--edge2) var(--bg); margin: 0; padding: 10px 10px 10px 4px; }
   body:not(.ext) #tops { grid-column: 1; justify-self: end; padding: 10px 4px 10px 10px; }
-  body.playing:not(.ext) .side { max-height: calc(100vh - 104px); }
+  body.playing:not(.ext) .side { max-height: calc(100vh - 134px); }
 }
 
 /* roster */
