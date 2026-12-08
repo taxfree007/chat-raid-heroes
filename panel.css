@@ -326,6 +326,11 @@ body.playing.playmore { padding-bottom: 140px; }
 #top .dim { margin: 6px 0 0; }
 #trialrec .row.me { background: rgba(var(--gold-rgb),.14); box-shadow: inset 3px 0 0 var(--gold); }
 #trialrec div.row:hover { background: none; }
+/* the battle log: the game's messages, newest first, in a box that scrolls */
+#battlelog .logs { max-height: 420px; overflow-y: auto; margin-top: 4px; padding-right: 4px; }
+#battlelog .logday { color: var(--gold); font-size: 12px; font-weight: 700; padding: 6px 2px 2px; }
+#battlelog .logrow { padding: 4px 2px; border-top: 1px solid var(--edge3); font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
+#battlelog .logrow time { color: var(--text3); font-size: 11.5px; margin-right: 6px; font-variant-numeric: tabular-nums; }
 @media (min-width: 1080px) {
   body:not(.ext) .page { display: grid; grid-template-columns: 1fr 440px 1fr; align-items: start; }
   body:not(.ext) .wrap { grid-column: 2; grid-row: 1; width: 440px; margin: 0; }

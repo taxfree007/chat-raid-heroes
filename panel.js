@@ -80,6 +80,8 @@ let session = null;
 let brawl = null;
 // the strength trial, as the game last reported it: { at: when it was last called, minutes: rest between two, records: [the best tries] }
 let trial = null;
+// the battle log: the game's messages as the overlay last saved them, [{ t: when, p: [text, or [text, colour]] }], oldest first
+let blog = [];
 // the shop, as the game last reported it: { at: when it was filled, minutes: how long that lasts, bag: spare items a
 // hero can hold for one slot, items: [an item, or { id, sold: who bought it, login }] }
 let shop = null;
@@ -189,6 +191,7 @@ async function load(fresh) {
       session = j.session || null;
       brawl = j.brawl && typeof j.brawl === 'object' ? j.brawl : null;
       trial = j.trial && typeof j.trial === 'object' ? j.trial : null;
+      blog = Array.isArray(j.log) ? j.log : [];
       setShop(j.shop); setQuests(j.quests);
       note('');
     } else if (realTwitch) {   // a panel with no repo set has nothing to show; samples would look like real heroes
@@ -205,6 +208,7 @@ async function load(fresh) {
         { might: 12, secs: 176.4, dmg: 418000, heroes: 14, mvp: 'Thunk', winner: 'Mirela', at: Date.now() - 86400e3 },
         { might: 9, secs: 131, dmg: 205000, heroes: 9, mvp: 'Mirela', winner: 'Pip', at: Date.now() - 3 * 86400e3 },
         { might: 5, secs: 68.2, dmg: 41000, heroes: 4, mvp: 'Bryn', winner: 'Bryn', at: Date.now() - 6 * 86400e3 }] };
+      blog = has ? (Array.isArray(local.log) ? local.log : []) : SAMPLE_LOG();
       setShop(has ? local.shop && Object.assign({ minutes: 30 }, local.shop) : { at: Date.now() - 11 * 60000, minutes: 30, items: SAMPLE_SHOP });
       setQuests(has ? local.quests && Object.assign({ items: 35 }, local.quests) : { at: 1, until: Date.now() + 5.4 * 3600e3, items: 35, list: [{ id: 'chat', n: 10, text: 'Chat 10 times' }, { id: 'boss', n: 3, text: 'Beat 3 bosses' }, { id: 'ambush', n: 2, text: 'Beat 2 ambushes' }] });
       if (!has && chars.thunk) chars.thunk.quest = { at: 1, n: [10, 1, 0] };
@@ -215,7 +219,7 @@ async function load(fresh) {
     if (!Object.keys(chars).length) note('Hero data could not be loaded right now. It appears a few minutes after the first boss fight.');
   }
   loaded = true;
-  drawStats(); drawTrials(); drawShop(); drawQuests();
+  drawStats(); drawTrials(); drawLog(); drawShop(); drawQuests();
   if (screen !== 'builder') render();
   freshItemMenu(); freshShopMenu();
 }
@@ -856,6 +860,39 @@ function drawTrials() {
   $('tops').classList.remove('hidden');
 }
 
+// ───────────────────────── battle log ─────────────────────────
+// The game's messages (who joined, loot, quests, who fell, raid calls), newest first. They are not on the stream any
+// more, so this is where viewers read them: a minute or two behind, as the overlay saves and this page refreshes.
+const LOG_SHOW = 80;
+const safeColor = c => (/^#[0-9a-f]{3,8}$/i.test(c) ? c : '');   // only plain colours from the data
+const SAMPLE_LOG = () => { const n = Date.now(), m = 60000; return [
+  { t: n - 9 * m, p: [['Mirela', '#3fc7eb'], ' joined the realm as an Elf Mage!'] },
+  { t: n - 7 * m, p: ['🐸 ', ['Gulpo', '#ffd36a'], ' is weak to ', ['Fire', '#ff7a2a'], ' and resists ', ['Venom', '#7dff8a'], '.'] },
+  { t: n - 5 * m, p: [['Pip', '#fff468'], ' has fallen!'] },
+  { t: n - 4 * m, p: ['📜 ', ['Thunk', '#c69b6d'], ' finishes a quest (Beat 3 bosses) and gets ', ['42 gold', '#ffd95a'], '!'] },
+  { t: n - 2 * m, p: ['🏆 ', ['Thunk', '#c69b6d'], ' won ', ["Gorvax's Kingsblade", '#ff8000'], '!'] }]; };
+function drawLog() {
+  const box = $('battlelog'); box.textContent = '';
+  const list = (Array.isArray(blog) ? blog : []).filter(e => e && Array.isArray(e.p)).slice(-LOG_SHOW).reverse();
+  box.classList.remove('hidden');
+  box.appendChild(el('h2', '', 'Battle log'));
+  box.appendChild(el('p', 'dim', 'What happens on stream, newest first: joins, loot, quests and fights. It catches up every couple of minutes.'));
+  if (!list.length) { box.appendChild(el('div', 'emptymsg', 'Nothing has happened yet.')); return; }
+  const wrap = el('div', 'logs'); let day = '';
+  for (const e of list) {
+    const at = new Date(+e.t || 0), dk = at.toDateString();
+    if (dk !== day) { day = dk; wrap.appendChild(el('div', 'logday', at.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' }))); }
+    const row = el('div', 'logrow');
+    row.appendChild(el('time', '', at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })));
+    for (const p of e.p) {
+      if (Array.isArray(p)) { const s = el('b', '', String(p[0])), c = safeColor(String(p[1] || '')); if (c) s.style.color = c; row.appendChild(s); }
+      else row.appendChild(document.createTextNode(String(p)));
+    }
+    wrap.appendChild(row);
+  }
+  box.appendChild(wrap);
+  $('tops').classList.remove('hidden');
+}
 
 // ───────────────────────── hero designer ─────────────────────────
 // Four steps: race, body, class, then the look. B.base is the viewer the design is for ('' when unknown) and B.slot
