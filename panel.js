@@ -71,14 +71,14 @@ function setTheme(id, keep) {
 // on a phone or in the Twitch panel the page falls back to the columns and keeps the free places for later.
 // Each box is wrapped in a holder that carries its title bar, so the bar stays when the box is redrawn with new data.
 const LAYOUT_KEY = 'chatRaidPanel.layout';
-const BOXES = [['top', 'Top players'], ['trialrec', 'Strength trial records'], ['battlelog', 'Battle log'],
+const BOXES = [['mountbox', 'Mounts'], ['top', 'Top players'], ['trialrec', 'Strength trial records'], ['battlelog', 'Battle log'],
   ['quests', 'Daily quests'], ['stmade', 'Heroes created'], ['stnow', 'This session'], ['shop', 'Shop']];
 const arrange = (() => {
   const cols = { L: $('tops'), R: $('side') }, holders = {}, home = {}, page = document.querySelector('.page');
   const layer = el('div', 'freelayer'); page.appendChild(layer);
   const wide = matchMedia('(min-width: 1080px)');
   const narrowOnly = /(^|\.)ext-twitch\.tv$/.test(location.hostname) || new URLSearchParams(location.search).has('ext');
-  const SNAP = 10, FREE_W = 296;
+  const SNAP = 10, FREE_W = 296, MIN_W = 220, MAX_W = 760, MIN_H = 90;
   const nameOf = id => BOXES.find(b => b[0] === id)[1];
   for (const [id, name] of BOXES) {
     const card = $(id); if (!card) continue;
@@ -92,6 +92,10 @@ const arrange = (() => {
     btn('⇄', 'Move to the other side', () => { const to = h.parentNode === cols.L ? cols.R : cols.L; to.appendChild(h); save(); }, 'mv');
     h.eye = btn('', '', () => { h.classList.toggle('off'); eye(h); save(); });
     card.before(h); h.append(bar, card);
+    const grow = el('div', 'boxsize'); grow.title = 'Drag to change the size. Double-click: back to the usual size'; grow.setAttribute('aria-hidden', 'true');
+    grow.addEventListener('pointerdown', e => resize(h, e));
+    grow.addEventListener('dblclick', () => { const p = state && state.pos && state.pos[id]; if (p) { delete p.w; delete p.h; save(); } if (freeOn()) placeFree(); });
+    h.appendChild(grow);
     home[id] = card.closest('aside') === cols.R ? 'R' : 'L';
     holders[id] = h; eye(h);
     bar.addEventListener('pointerdown', e => { if (!e.target.closest('button')) drag(h, e); });
@@ -130,7 +134,7 @@ const arrange = (() => {
     const ok = state && Array.isArray(state.L) && Array.isArray(state.R), placed = new Set();
     for (const k of ['L', 'R']) for (const id of ok ? state[k] : []) if (holders[id] && !placed.has(id)) { cols[k].appendChild(holders[id]); placed.add(id); }
     for (const [id] of BOXES) if (holders[id] && !placed.has(id)) { cols[home[id]].appendChild(holders[id]); placed.add(id); }
-    for (const id in holders) holders[id].removeAttribute('style');
+    for (const id in holders) { holders[id].removeAttribute('style'); holders[id].classList.remove('sized'); }
   }
   // free places are kept from the middle of the page (where the hero sheet is), so they hold on a wider or narrower
   // screen; a box that would end up off the side is pulled back in
@@ -142,9 +146,10 @@ const arrange = (() => {
       const h = holders[id]; layer.appendChild(h);
       let p = state.pos && state.pos[id];
       if (!p) { p = { x: 230, y: spare }; spare += 120; }   // a box with no place yet: just right of the hero sheet
-      h.style.left = Math.max(0, Math.min(W - FREE_W, Math.round(W / 2 + p.x))) + 'px';
+      const w = Math.min(W, p.w || FREE_W);   // a size set by hand, or the usual width with the height the box needs
+      h.style.left = Math.max(0, Math.min(W - w, Math.round(W / 2 + p.x))) + 'px';
       h.style.top = Math.max(0, Math.round(p.y)) + 'px';
-      h.style.width = FREE_W + 'px';
+      h.style.width = w + 'px'; h.style.height = p.h ? p.h + 'px' : ''; h.classList.toggle('sized', !!p.h);
     }
   }
   function render() {
@@ -165,14 +170,20 @@ const arrange = (() => {
       document.body.classList.remove('arranging');
       const pr = page.getBoundingClientRect(), W = page.clientWidth;
       state.pos = state.pos || {};
-      let spare = 10;
+      const bottom = {};   // how far down each column's boxes reach
       for (const id in holders) {
         if (state.pos[id]) continue;
-        const r = holders[id].getBoundingClientRect();
-        if (r.height > 0) state.pos[id] = { x: Math.round(r.left - pr.left - W / 2), y: Math.round(r.top - pr.top) };
-        else { state.pos[id] = { x: 230, y: spare }; spare += 120; }
+        const r = holders[id].getBoundingClientRect(); if (!r.height) continue;
+        const x = Math.round(r.left - pr.left - W / 2), y = Math.round(r.top - pr.top);
+        state.pos[id] = { x, y }; bottom[x] = Math.max(bottom[x] || 0, y + Math.round(r.height));
       }
       if (was) document.body.classList.add('arranging');
+      // a box with nothing to show just now (the mounts without a hero open) goes under the others in its column
+      for (const id in holders) {
+        if (state.pos[id]) continue;
+        const r = holders[id].getBoundingClientRect(), x = r.width ? Math.round(r.left - pr.left - W / 2) : 230;
+        state.pos[id] = { x, y: Math.ceil(((bottom[x] || 0) + 10) / SNAP) * SNAP }; bottom[x] = state.pos[id].y + 200;
+      }
     }
     state.mode = mode; save(); render();
   }
@@ -200,7 +211,7 @@ const arrange = (() => {
     const move = ev => {
       if (free) {
         const pr = page.getBoundingClientRect(), W = page.clientWidth;
-        const x = Math.max(0, Math.min(W - FREE_W, Math.round((ev.clientX - pr.left - dx) / SNAP) * SNAP));
+        const x = Math.max(0, Math.min(W - h.offsetWidth, Math.round((ev.clientX - pr.left - dx) / SNAP) * SNAP));
         const y = Math.max(0, Math.round((ev.clientY - pr.top - dy) / SNAP) * SNAP);
         h.style.left = x + 'px'; h.style.top = y + 'px';
       } else {
@@ -225,8 +236,31 @@ const arrange = (() => {
       if (free) {
         if (!state) state = blank();
         state.pos = state.pos || {};
-        state.pos[h.dataset.box] = { x: parseFloat(h.style.left) - page.clientWidth / 2, y: parseFloat(h.style.top) };
+        state.pos[h.dataset.box] = Object.assign(state.pos[h.dataset.box] || {}, { x: parseFloat(h.style.left) - page.clientWidth / 2, y: parseFloat(h.style.top) });
       } else { gap.replaceWith(h); h.removeAttribute('style'); }
+      save();
+    };
+    addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  }
+  // resizing, in Free only: the corner handle sets the width, and the height once it is pulled up or down;
+  // a box with a height of its own scrolls inside
+  function resize(h, e) {
+    if (!document.body.classList.contains('arranging') || !freeOn() || e.button > 0) return;
+    e.preventDefault(); e.stopPropagation();
+    const r = h.getBoundingClientRect(), sx = e.clientX, sy = e.clientY, left = parseFloat(h.style.left) || 0, id = h.dataset.box;
+    const p = state.pos[id] || (state.pos[id] = { x: left - page.clientWidth / 2, y: parseFloat(h.style.top) || 0 });
+    let tall = !!p.h;
+    layer.appendChild(h); h.classList.add('lift');
+    const move = ev => {
+      const w = Math.max(MIN_W, Math.min(page.clientWidth - left, MAX_W, Math.round((r.width + ev.clientX - sx) / SNAP) * SNAP));
+      h.style.width = w + 'px';
+      if (Math.abs(ev.clientY - sy) > SNAP) tall = true;
+      if (tall) { h.style.height = Math.max(MIN_H, Math.round((r.height + ev.clientY - sy) / SNAP) * SNAP) + 'px'; h.classList.add('sized'); }
+    };
+    const up = () => {
+      removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+      h.classList.remove('lift');
+      p.w = parseFloat(h.style.width); if (tall) p.h = parseFloat(h.style.height);
       save();
     };
     addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
@@ -245,7 +279,7 @@ const arrange = (() => {
   $('layreset').addEventListener('click', () => { try { localStorage.removeItem(LAYOUT_KEY); } catch (e) { /* no storage */ } state = null; render(); });
   addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('arranging') && !document.querySelector('dialog[open]')) setOn(false); });
   wide.addEventListener('change', render);
-  let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (freeOn()) placeFree(); if (document.body.classList.contains('arranging')) setOn(true); }, 150); });
+  let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (freeOn() !== document.body.classList.contains('free')) render(); else if (freeOn()) placeFree(); if (document.body.classList.contains('arranging')) setOn(true); }, 150); });
   $('layout').classList.toggle('hidden', CFG.themePicker === false);
   render();
   return { render, setOn, setMode };
@@ -424,6 +458,7 @@ function remembered() {
 function show(name) {
   screen = name;
   for (const id of ['roster', 'hero', 'builder']) $(id).classList.toggle('hidden', id !== name);
+  $('mountbox').classList.toggle('hidden', name !== 'hero');   // the mounts of the hero that is open, in a box of their own
   const mine = !!me && name === 'hero' && current === findHero(me);   // looking at your own sheet
   $('design').classList.toggle('hidden', name === 'builder' || mine);
   $('mine').classList.toggle('hidden', !(tw || auth) || name === 'builder' || mine);
@@ -716,6 +751,7 @@ function drawMounts(login, d) {
   if (mKey !== login) { mKey = login; mPick = ''; }
   const own = mountsOf(login), ride = rideOf(login), c = chars[login], who = c.name, gold = A.goldOf(c), trim = A.CLASSES[d.cls].color;
   const box = $('mounts'); box.textContent = '';
+  $('mtitle').textContent = `${who}'s mounts`;
   for (const id of A.MOUNT_IDS) {
     const M = A.MOUNTS[id], has = own.includes(id), on = ride === M;
     const b = el('button', 'tile mtile' + (on ? ' on' : '') + (has ? '' : ' off') + (mPick === id ? ' sel' : '')); b.type = 'button';

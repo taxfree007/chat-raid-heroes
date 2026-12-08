@@ -226,7 +226,7 @@ button.slot:hover, button.slot:focus-visible { background: var(--tile3); filter:
 /* skills: two square slots; a tap opens the skill menu for that slot */
 .mounts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-top: 6px; }
 .mtile { position: relative; color: inherit; padding: 3px 1px 4px; }
-.mtile canvas { width: 70px; height: 48px; }
+.mtile canvas { width: 100%; max-width: 70px; height: auto; }
 .mtile.off canvas { opacity: .4; filter: grayscale(.7); }
 .mtile.sel { border-color: var(--text2); }
 .mtile b { font-size: 11px; overflow-wrap: anywhere; }
@@ -337,7 +337,12 @@ body.playing.playmore { padding-bottom: 140px; }
 .boxbar { display: none; }
 .box.off { display: none; }
 body.arranging .box { display: block; user-select: none; -webkit-user-select: none; margin-bottom: 8px; border-radius: 10px; outline: 2px dashed var(--edge2); outline-offset: 2px; background: var(--bg); }
-body.arranging .box:has(> section.hidden) { display: none; }
+body.arranging .box:has(> section.hidden):not([data-box=mountbox]) { display: none; }
+/* the mount box shows only with a hero sheet; while arranging it stays in view so it can be placed */
+#mountbox .mempty { display: none; }
+body.arranging #mountbox.hidden { display: block !important; }
+body.arranging #mountbox.hidden .mempty { display: block; }
+body.arranging #mountbox.hidden > :not(h2):not(.mempty) { display: none; }
 body.arranging .box.off { opacity: .5; }
 body.arranging .boxbar { display: flex; align-items: center; gap: 4px; padding: 4px 6px; cursor: grab; touch-action: none; user-select: none;
   border-radius: 10px 10px 0 0; background: rgba(0,0,0,.45); font-size: 12.5px; color: var(--gold); }
@@ -367,6 +372,11 @@ body.free .page { position: relative; }
 body.free .side { display: none !important; }
 .freelayer .box { position: absolute; pointer-events: auto; }
 .freelayer .box > section { margin: 0; }
+.freelayer .box.sized > section { height: 100%; overflow-y: auto; scrollbar-width: thin; }
+.freelayer .box.sized #battlelog .logs { max-height: none; }
+.boxsize { display: none; }
+body.arranging.free .boxsize { display: block; position: absolute; right: 0; bottom: 0; z-index: 3; width: 22px; height: 22px; cursor: nwse-resize; touch-action: none;
+  border-radius: 0 0 10px 0; background: linear-gradient(135deg, transparent 52%, var(--gold) 52%, var(--gold) 62%, transparent 62%, transparent 72%, var(--gold) 72%); }
 body.free .boxbar .mv { display: none; }
 body.arranging.free .box { margin: 0; }
 body.arranging.free .boxbar { position: absolute; left: 0; right: 0; top: 0; z-index: 2; background: rgba(0,0,0,.82); }   /* over the box's own title, so nothing moves */

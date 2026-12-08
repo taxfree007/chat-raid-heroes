@@ -83,16 +83,6 @@
     <p id="gearhint" class="dim gearhint"></p>
     <div class="xp"><i id="xpbar"></i><span id="xptext"></span></div>
     <div class="stats" id="stats"></div>
-    <h3 class="grp">Mounts</h3>
-    <div id="mounts" class="mounts"></div>
-    <p id="mhint" class="dim"></p>
-    <div id="mpick" class="pick hidden">
-      <div class="cmd">
-        <input id="mcmd" readonly spellcheck="false" aria-label="Chat command for this mount">
-        <button id="mcopy" type="button">Copy</button>
-        <button id="msend" type="button" class="send hidden">Send</button>
-      </div>
-    </div>
     <h3 class="grp">Skills</h3>
     <div id="skills" class="skslots"></div>
     <p id="skhint" class="dim"></p>
@@ -110,6 +100,19 @@
   <section id="roster" class="card"></section>
 </div>
 <aside id="tops" class="side hidden" aria-label="Top list">
+  <section id="mountbox" class="card hidden" aria-label="Mounts">
+    <h2 id="mtitle">Mounts</h2>
+    <p class="dim mempty">The mounts of the hero you open show here.</p>
+    <div id="mounts" class="mounts"></div>
+    <p id="mhint" class="dim"></p>
+    <div id="mpick" class="pick hidden">
+      <div class="cmd">
+        <input id="mcmd" readonly spellcheck="false" aria-label="Chat command for this mount">
+        <button id="mcopy" type="button">Copy</button>
+        <button id="msend" type="button" class="send hidden">Send</button>
+      </div>
+    </div>
+  </section>
   <section id="top" class="card"></section>
   <section id="trialrec" class="card hidden"></section>
   <section id="battlelog" class="card hidden" aria-label="Battle log"></section>
