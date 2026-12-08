@@ -331,6 +331,29 @@ body.playing.playmore { padding-bottom: 140px; }
 #battlelog .logday { color: var(--gold); font-size: 12px; font-weight: 700; padding: 6px 2px 2px; }
 #battlelog .logrow { padding: 4px 2px; border-top: 1px solid var(--edge3); font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
 #battlelog .logrow time { color: var(--text3); font-size: 11.5px; margin-right: 6px; font-variant-numeric: tabular-nums; }
+/* arranging the boxes beside the hero sheet: a title bar with move buttons, shown only while arranging */
+.themes.lay button { width: auto; height: 22px; padding: 0 10px; border-radius: 11px; border: 1px solid var(--edge2); box-shadow: none; font-size: 12px; line-height: 1; }
+.themes.lay button[aria-pressed="true"] { background: var(--gold); color: #1a1208; }
+.boxbar { display: none; }
+.box.off { display: none; }
+body.arranging .box { display: block; user-select: none; -webkit-user-select: none; margin-bottom: 8px; border-radius: 10px; outline: 2px dashed var(--edge2); outline-offset: 2px; background: var(--bg); }
+body.arranging .box:has(> section.hidden) { display: none; }
+body.arranging .box.off { opacity: .5; }
+body.arranging .boxbar { display: flex; align-items: center; gap: 4px; padding: 4px 6px; cursor: grab; touch-action: none; user-select: none;
+  border-radius: 10px 10px 0 0; background: rgba(0,0,0,.45); font-size: 12.5px; color: var(--gold); }
+body.arranging .boxbar b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--head); }
+.boxgrip { font-size: 16px; line-height: 1; color: var(--text2); }
+body.arranging .boxbar button { flex: none; min-width: 26px; height: 24px; padding: 0 6px; font-size: 12px; line-height: 1; }
+body.arranging .box > section { max-height: 96px; overflow: hidden; margin-bottom: 0; pointer-events: none;
+  -webkit-mask-image: linear-gradient(#000 45%, transparent); mask-image: linear-gradient(#000 45%, transparent); }
+body.arranging .box.lift { box-shadow: 0 10px 30px rgba(0,0,0,.6); cursor: grabbing; }
+body.arranging .box.lift .boxbar { cursor: grabbing; }
+.boxgap { margin-bottom: 8px; border: 2px dashed var(--gold); border-radius: 10px; background: rgba(var(--gold-rgb),.08); }
+body.arranging .side { min-height: 90px; outline: 1px dashed rgba(var(--edge-rgb),.5); outline-offset: -4px; border-radius: 12px; }
+.arrangehint { position: fixed; top: 0; left: 0; right: 0; z-index: 60; display: flex; align-items: center; justify-content: center; gap: 10px;
+  padding: 6px 10px; background: rgba(0,0,0,.88); border-bottom: 2px solid var(--gold); color: var(--text); font-size: 13px; }
+.arrangehint button { flex: none; padding: 4px 14px; }
+body.arranging .page { padding-top: var(--hinth, 40px); }
 @media (min-width: 1080px) {
   body:not(.ext) .page { display: grid; grid-template-columns: 1fr 440px 1fr; align-items: start; }
   body:not(.ext) .wrap { grid-column: 2; grid-row: 1; width: 440px; margin: 0; }

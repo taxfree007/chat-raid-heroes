@@ -65,6 +65,106 @@ function setTheme(id, keep) {
   fbox.classList.toggle('hidden', CFG.themePicker === false);
   setFont(new URLSearchParams(location.search).get('font') || font || CFG.font);
 }
+// Arranging the boxes beside the hero sheet: every viewer can move them between the two sides, change their order and
+// hide the ones they do not want. The layout is kept in this browser only, like the theme. Each box is wrapped in a
+// holder that carries its move buttons, so they stay when the box is redrawn with new data.
+const LAYOUT_KEY = 'chatRaidPanel.layout';
+const BOXES = [['top', 'Top players'], ['trialrec', 'Strength trial records'], ['battlelog', 'Battle log'],
+  ['quests', 'Daily quests'], ['stmade', 'Heroes created'], ['stnow', 'This session'], ['shop', 'Shop']];
+const arrange = (() => {
+  const cols = { L: $('tops'), R: $('side') }, holders = {}, home = {};
+  for (const [id, name] of BOXES) {
+    const card = $(id); if (!card) continue;
+    const h = el('div', 'box'); h.dataset.box = id;
+    const bar = el('div', 'boxbar');
+    const grip = el('span', 'boxgrip', '⠿'); grip.setAttribute('aria-hidden', 'true');
+    bar.append(grip, el('b', '', name));
+    const btn = (text, label, fn) => { const b = el('button', '', text); b.type = 'button'; b.title = label; b.setAttribute('aria-label', label + ': ' + name); b.addEventListener('click', fn); bar.appendChild(b); return b; };
+    btn('▲', 'Move up', () => step(h, -1));
+    btn('▼', 'Move down', () => step(h, 1));
+    btn('⇄', 'Move to the other side', () => { const to = h.parentNode === cols.L ? cols.R : cols.L; to.appendChild(h); save(); });
+    h.eye = btn('', '', () => { h.classList.toggle('off'); eye(h); save(); });
+    card.before(h); h.append(bar, card);
+    home[id] = card.closest('aside') === cols.R ? 'R' : 'L';
+    holders[id] = h; eye(h);
+    bar.addEventListener('pointerdown', e => { if (!e.target.closest('button')) drag(h, e); });
+  }
+  function eye(h) {
+    const off = h.classList.contains('off'), name = BOXES.find(b => b[0] === h.dataset.box)[1];
+    h.eye.textContent = off ? 'Show' : 'Hide'; h.eye.title = off ? 'Show this box' : 'Hide this box';
+    h.eye.setAttribute('aria-label', h.eye.title + ': ' + name); h.eye.setAttribute('aria-pressed', off ? 'true' : 'false');
+  }
+  // up and down skip boxes that have nothing to show yet, so a press always moves past something you can see
+  function step(h, dir) {
+    const f = document.activeElement;
+    const list = [...h.parentNode.children].filter(x => x === h || x.offsetParent !== null);
+    const i = list.indexOf(h), j = i + dir;
+    if (j < 0 || j >= list.length) { const to = h.parentNode === cols.L ? cols.R : cols.L; if (dir < 0) to.appendChild(h); else to.prepend(h); }
+    else if (dir < 0) list[j].before(h); else list[j].after(h);
+    save(); if (f && h.contains(f)) f.focus({ preventScroll: true }); h.scrollIntoView({ block: 'nearest' });
+  }
+  function read() { try { return JSON.parse(localStorage.getItem(LAYOUT_KEY) || 'null'); } catch (e) { return null; } }
+  function save() {
+    const L = { v: 1, L: [], R: [], off: [] };
+    for (const k of ['L', 'R']) for (const h of cols[k].children) if (h.dataset.box) L[k].push(h.dataset.box);
+    for (const id in holders) if (holders[id].classList.contains('off')) L.off.push(id);
+    try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(L)); } catch (e) { /* no storage */ }
+    $('layreset').classList.toggle('hidden', false);
+  }
+  // a saved layout first; boxes it does not know (added to the page later) go to the end of their usual side
+  function apply(L) {
+    const ok = L && L.v === 1 && Array.isArray(L.L) && Array.isArray(L.R);
+    const placed = new Set();
+    for (const k of ['L', 'R']) for (const id of ok ? L[k] : []) if (holders[id] && !placed.has(id)) { cols[k].appendChild(holders[id]); placed.add(id); }
+    for (const [id] of BOXES) if (holders[id] && !placed.has(id)) { cols[home[id]].appendChild(holders[id]); placed.add(id); }
+    const off = new Set(ok && Array.isArray(L.off) ? L.off : []);
+    for (const id in holders) { holders[id].classList.toggle('off', off.has(id)); eye(holders[id]); }
+    $('layreset').classList.toggle('hidden', !ok);
+  }
+  // dragging: the box follows the pointer and a gap shows where it will land, in either side
+  function drag(h, e) {
+    if (!document.body.classList.contains('arranging') || e.button > 0) return;
+    e.preventDefault();
+    const r = h.getBoundingClientRect(), dy = e.clientY - r.top, dx = e.clientX - r.left;
+    const gap = el('div', 'boxgap'); gap.style.height = r.height + 'px'; h.before(gap);
+    Object.assign(h.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', zIndex: 50 });
+    h.classList.add('lift');
+    const move = ev => {
+      h.style.left = ev.clientX - dx + 'px'; h.style.top = ev.clientY - dy + 'px';
+      const sides = [cols.L, cols.R].filter(c => c.offsetParent !== null || getComputedStyle(c).position === 'sticky');
+      let best = null, bd = Infinity;
+      for (const c of sides) {
+        const cr = c.getBoundingClientRect();
+        const d = Math.hypot(Math.max(cr.left - ev.clientX, 0, ev.clientX - cr.right), Math.max(cr.top - ev.clientY, 0, ev.clientY - cr.bottom));
+        if (d < bd) { bd = d; best = c; }
+      }
+      if (best) {
+        const after = [...best.children].find(x => x !== h && x !== gap && x.dataset.box && x.offsetParent !== null && ev.clientY < x.getBoundingClientRect().top + x.offsetHeight / 2);
+        if (after) after.before(gap); else best.appendChild(gap);
+      }
+      if (ev.clientY < 40) scrollBy(0, -12); else if (ev.clientY > innerHeight - 40) scrollBy(0, 12);
+    };
+    const up = () => {
+      removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+      gap.replaceWith(h); h.removeAttribute('style'); h.classList.remove('lift'); save();
+    };
+    addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  }
+  function setOn(on) {
+    document.body.classList.toggle('arranging', on);
+    $('arrange').textContent = on ? 'Done' : 'Arrange';
+    $('arrange').setAttribute('aria-pressed', on ? 'true' : 'false');
+    $('arrangehint').classList.toggle('hidden', !on);
+    document.body.style.setProperty('--hinth', on ? $('arrangehint').offsetHeight + 'px' : '0px');
+  }
+  $('arrange').addEventListener('click', () => setOn(!document.body.classList.contains('arranging')));
+  $('arrangedone').addEventListener('click', () => setOn(false));
+  $('layreset').addEventListener('click', () => { try { localStorage.removeItem(LAYOUT_KEY); } catch (e) { /* no storage */ } apply(null); });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('arranging') && !document.querySelector('dialog[open]')) setOn(false); });
+  $('layout').classList.toggle('hidden', CFG.themePicker === false);
+  apply(read());
+  return { apply, setOn };
+})();
 // As a Twitch panel extension the page is served from *.ext-twitch.tv. Adding ?ext to the address shows that layout anywhere.
 const realTwitch = /(^|\.)ext-twitch\.tv$/.test(location.hostname);
 const inTwitch = realTwitch || new URLSearchParams(location.search).has('ext');

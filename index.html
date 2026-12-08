@@ -19,6 +19,7 @@
 
   <div id="themes" class="themes hidden" role="group" aria-label="Colours"><span>Colour</span><b id="themename"></b></div>
   <div id="fonts" class="themes hidden" role="group" aria-label="Font"><span>Font</span><b id="fontname"></b></div>
+  <div id="layout" class="themes lay hidden" role="group" aria-label="Boxes"><span>Boxes</span><button id="arrange" type="button" aria-pressed="false" title="Move, sort and hide the boxes beside the hero sheet">Arrange</button><button id="layreset" type="button" class="hidden" title="Put every box back where it started">Reset</button></div>
 
   <div id="twbar" class="twbar hidden">
     <button id="twlogin" type="button" class="wide">Log in with Twitch to play from this page</button>
@@ -130,6 +131,8 @@
   </section>
 </aside>
 </div>
+
+<div id="arrangehint" class="arrangehint hidden" role="status"><span>Drag a box by its title bar, or use ▲ ▼ and ⇄. <b>Hide</b> takes it off your page. Only this browser keeps the layout.</span><button id="arrangedone" type="button">Done</button></div>
 
 <div id="play" class="play hidden" role="region" aria-label="Play from this page">
   <div class="playin">
