@@ -299,10 +299,21 @@ body.playing.playmore { padding-bottom: 170px; }
 .pskill .key { position: absolute; left: 0; top: 0; padding: 0 5px; border-radius: 0 0 6px 0; background: rgba(0,0,0,.78);
   font: 700 12px Consolas, monospace; color: var(--gold); line-height: 16px; }
 .pgrid { flex: 1; display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 4px; }   /* Join, three rows tall, then three rows of three */
-.pgrid .pjoin { grid-row: span 3; font-size: 15px; }
+.pgrid { grid-auto-flow: row dense; }
+.pgrid .pjoin { grid-row: 1 / span var(--jr, 3); grid-column: var(--jc, 1); font-size: 15px; }
+.pgrid.nojoin { grid-template-columns: 1fr 1fr 1fr; }
+.pgrid > button.poff { display: none; }   /* hidden by the viewer (Arrange) */
 .pgrid button.short { opacity: .55; }   /* the raid, with a hero below its item level */
 @media (max-width: 420px) { .pgrid button { font-size: 12px; } .pgrid .pjoin { font-size: 14px; } }
-.ext .pgrid { grid-template-columns: 1fr 1fr 1fr; } .ext .pgrid .pjoin { grid-row: auto; font-size: 12px; } .ext .pgrid button { font-size: 12px; }
+.ext .pgrid { grid-template-columns: 1fr 1fr 1fr; } .ext .pgrid .pjoin { grid-row: auto; grid-column: auto; font-size: 12px; }
+/* arranging the play bar: every button shows, hidden ones dimmed and struck through; drag moves, a tap hides or shows */
+.parr { display: none; }
+body.arranging .parr { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 5px; font-size: 12px; color: var(--text2); }
+body.arranging .parr button { padding: 2px 8px; font-size: 12px; }
+body.arranging .playmsg { display: none; }
+body.arranging .pgrid > button { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; outline: 1px dashed var(--edge2); outline-offset: -3px; }
+body.arranging .pgrid > button.poff { display: block; opacity: .35; text-decoration: line-through; }
+body.arranging .pgrid > button.plift { cursor: grabbing; opacity: .8; box-shadow: 0 0 0 2px var(--gold); } .ext .pgrid button { font-size: 12px; }
 .pgrid button { padding: 3px 2px; font-size: 13px; font-weight: 700; white-space: nowrap; }
 #joinbtn { margin-top: 8px; }
 .pmore { flex: none; width: 32px; padding: 0; font-size: 18px; line-height: 1; }

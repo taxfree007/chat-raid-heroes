@@ -1465,6 +1465,71 @@ const ACTS = {
   jump: ['!jump', '!dodge', '!jump now', '!d'], left: ['!left', '!move left', '!walk left', '!step left'], right: ['!right', '!move right', '!walk right', '!step right'],
 };
 const KEYS = { r: 'roll', j: 'join', ' ': 'jump', arrowleft: 'left', arrowright: 'right' };
+// The play bar's buttons can be arranged too, with the boxes: while Arrange is on, drag a button to move it and tap it
+// to hide or show it. Kept in this browser only (PLAY_KEY), apart from the boxes; "Reset buttons" forgets it.
+// Join fills a whole column, as tall as the rows next to it: the column it is dropped in. A button added to the page later shows at the end.
+const PLAY_KEY = 'chatRaidPanel.play';
+const arranging = () => document.body.classList.contains('arranging');
+const playLayout = (() => {
+  let st = null;
+  try { const L = JSON.parse(localStorage.getItem(PLAY_KEY) || 'null'); if (L && L.v === 1 && Array.isArray(L.order) && Array.isArray(L.off)) st = L; } catch (e) { /* no storage */ }
+  const grid = () => $('playbtns').querySelector('.pgrid');
+  function save(g) {
+    st = { v: 1, order: [...g.children].map(b => b.dataset.id), off: [...g.children].filter(b => b.classList.contains('poff')).map(b => b.dataset.id) };
+    try { localStorage.setItem(PLAY_KEY, JSON.stringify(st)); } catch (e) { /* no storage */ }
+    bar();
+  }
+  function fit(g) {   // Join as tall as the rows the others fill; without Join the grid has three columns
+    if (!g) return;
+    const all = [...g.children], seen = all.filter(b => arranging() || !b.classList.contains('poff')), join = all.find(b => b.dataset.id === 'join');
+    const joinOn = !!join && seen.includes(join);
+    g.classList.toggle('nojoin', !joinOn);
+    g.style.setProperty('--jr', Math.max(1, Math.ceil((seen.length - (joinOn ? 1 : 0)) / 3)));
+    if (joinOn) g.style.setProperty('--jc', all.indexOf(join) % 4 + 1);   // the same column with or without the hidden ones; the others flow around it
+  }
+  function apply(g) {
+    if (st) {
+      const known = st.order.map(id => g.querySelector(`[data-id="${id}"]`)).filter(Boolean);
+      const rest = [...g.children].filter(b => !known.includes(b));
+      for (const b of known.concat(rest)) g.appendChild(b);
+      for (const b of g.children) b.classList.toggle('poff', st.off.includes(b.dataset.id));
+    }
+    for (const b of g.children) b.setAttribute('aria-hidden', b.classList.contains('poff') && !arranging() ? 'true' : 'false');
+    fit(g); bar();
+  }
+  // the strip over the buttons while arranging: what to do, and the reset
+  const strip = el('div', 'parr');
+  strip.append(el('span', '', 'Play buttons: drag one to move it, tap it to hide or show it.'));
+  const reset = el('button', '', 'Reset buttons'); reset.type = 'button';
+  reset.addEventListener('click', () => { st = null; try { localStorage.removeItem(PLAY_KEY); } catch (e) { /* no storage */ } $('play').dataset.k = ''; drawPlay(); });
+  strip.appendChild(reset); $('playbtns').before(strip);
+  function bar() { reset.disabled = !st; }
+  // a press that does not move is a tap (hide or show); one that moves drags the button over the others
+  $('playbtns').addEventListener('pointerdown', e => {
+    const b = e.target.closest('.pgrid > button'); if (!b || !arranging() || e.button > 0) return;
+    e.preventDefault();
+    const g = b.parentNode, sx = e.clientX, sy = e.clientY; let moved = false;
+    const move = ev => {
+      if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 8) return;
+      if (!moved) { moved = true; b.classList.add('plift'); }
+      const o = document.elementFromPoint(ev.clientX, ev.clientY), t = o && o.closest('.pgrid > button');
+      if (!t || t === b || t.parentNode !== g) return;
+      const kids = [...g.children]; if (kids.indexOf(t) > kids.indexOf(b)) t.after(b); else t.before(b);
+      fit(g);
+    };
+    const up = () => {
+      removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+      b.classList.remove('plift');
+      if (!moved) b.classList.toggle('poff');
+      save(g); apply(g);
+    };
+    addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  });
+  // Arrange on or off: hidden buttons show (dimmed) only while arranging, so Join's height changes with them
+  new MutationObserver(() => { const g = grid(); if (g) apply(g); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  bar();
+  return { apply };
+})();
 const raidNeed = () => Math.max(0, Number(CFG.raidIlvl) || 0);   // the raid's item level: CFG.raidIlvl, as in the game's config.js
 // minutes until the next brawl can start, as far as the page knows (0 = ready)
 const brawlRest = () => (brawl && brawl.at > 0 && brawl.minutes > 0 ? Math.max(0, Math.ceil((brawl.at + brawl.minutes * 60000 - Date.now()) / 60000)) : 0);
@@ -1481,7 +1546,7 @@ function drawPlay() {
   if ($('play').dataset.k === key) return;   // only rebuilt when the hero in play changes
   $('play').dataset.k = key;
   const box = $('playbtns'); box.textContent = '';
-  const btn = (cls, text, title, forms, done) => { const b = el('button', cls, text); b.type = 'button'; if (title) b.title = title; b.addEventListener('click', () => say(forms, done)); return b; };
+  const btn = (cls, text, title, forms, done) => { const b = el('button', cls, text); b.type = 'button'; if (title) b.title = title; b.addEventListener('click', () => { if (!arranging()) say(forms, done); }); return b; };
   if (!d) {
     playMsg('You have no hero yet.');
     const row = el('div', 'pextra two');
@@ -1493,21 +1558,23 @@ function drawPlay() {
   playMsg('Heroes fight on their own. Keys: R roll · J join · Space jump · ← → left / right.');
   const row = el('div', 'playrow');
   const grid = el('div', 'pgrid');
-  grid.appendChild(btn('send pjoin', 'Join', 'Sends !join: your hero walks onto the screen and takes part in the next fight', ACTS.join));
-  grid.appendChild(btn('', 'Roll', 'Sends !roll (then !roll1, !roll2 and so on, so Twitch posts every one): roll for the item on screen', ACTS.roll));
-  grid.appendChild(btn('', 'Leave', 'Sends !leave: your hero walks off screen. Join brings it back', ACTS.leave));
-  grid.appendChild(btn('', 'Spot my hero', 'Sends !me: a spotlight on your hero on stream, with your level, gear and skills', ACTS.me));
-  grid.appendChild(btn('', 'Accept duel', 'Sends !duel: accept a challenge', ACTS.duel));
+  const add = (id, b) => { b.dataset.id = id; grid.appendChild(b); };
+  add('join', btn('send pjoin', 'Join', 'Sends !join: your hero walks onto the screen and takes part in the next fight', ACTS.join));
+  add('roll', btn('', 'Roll', 'Sends !roll (then !roll1, !roll2 and so on, so Twitch posts every one): roll for the item on screen', ACTS.roll));
+  add('leave', btn('', 'Leave', 'Sends !leave: your hero walks off screen. Join brings it back', ACTS.leave));
+  add('me', btn('', 'Spot my hero', 'Sends !me: a spotlight on your hero on stream, with your level, gear and skills', ACTS.me));
+  add('duel', btn('', 'Accept duel', 'Sends !duel: accept a challenge', ACTS.duel));
   const need = (brawl && brawl.players) || 10;
-  grid.appendChild(btn('', rest ? `Brawl (${rest} min)` : 'Brawl', `Sends !brawl: sign up for the team fight. It starts when ${need} heroes are in, and the winning team spins for an item.`
+  add('brawl', btn('', rest ? `Brawl (${rest} min)` : 'Brawl', `Sends !brawl: sign up for the team fight. It starts when ${need} heroes are in, and the winning team spins for an item.`
     + (rest ? ` The brawlers are resting for about ${rest} more ${rest === 1 ? 'minute' : 'minutes'}.` : ''), ACTS.brawl));
   const rNeed = raidNeed(), ready = il >= rNeed;
-  grid.appendChild(btn(ready ? '' : 'short', 'Raid', `Sends !raid: sign up for the raid while its sign-up is open. It takes ${CFG.raidHeroes} heroes of item level ${rNeed} or more; `
+  add('raid', btn(ready ? '' : 'short', 'Raid', `Sends !raid: sign up for the raid while its sign-up is open. It takes ${CFG.raidHeroes} heroes of item level ${rNeed} or more; `
     + (ready ? `yours is ${il}.` : `yours is ${il}, so it cannot join yet.`) + ' (For a mod it opens the sign-up.)', ACTS.raid));
-  grid.appendChild(btn('', 'Jump', 'Sends !jump: leap when a jump room in a dungeon calls for it, or when the ground breaks in the raid', ACTS.jump));
-  grid.appendChild(btn('', '◀ Left', 'Sends !left: at the two doors it votes for the left door, against Dravaxis it fights the left head, anywhere else your hero steps left', ACTS.left));
-  grid.appendChild(btn('', 'Right ▶', 'Sends !right: at the two doors it votes for the right door, against Dravaxis it fights the right head, anywhere else your hero steps right', ACTS.right));
+  add('jump', btn('', 'Jump', 'Sends !jump: leap when a jump room in a dungeon calls for it, or when the ground breaks in the raid', ACTS.jump));
+  add('left', btn('', '◀ Left', 'Sends !left: at the two doors it votes for the left door, against Dravaxis it fights the left head, anywhere else your hero steps left', ACTS.left));
+  add('right', btn('', 'Right ▶', 'Sends !right: at the two doors it votes for the right door, against Dravaxis it fights the right head, anywhere else your hero steps right', ACTS.right));
   row.appendChild(grid); box.appendChild(row);
+  playLayout.apply(grid);
   document.body.classList.remove('playmore');
 }
 document.addEventListener('keydown', e => {
