@@ -83,7 +83,16 @@
     <p id="gearhint" class="dim gearhint"></p>
     <div class="xp"><i id="xpbar"></i><span id="xptext"></span></div>
     <div class="stats" id="stats"></div>
-    <h3 class="grp">Skills</h3>
+    <button id="custom" type="button" class="wide">Change this hero's look</button>
+    <button id="duel" type="button" class="wide hidden"></button>
+  </section>
+
+  <section id="roster" class="card"></section>
+</div>
+<aside id="tops" class="side hidden" aria-label="Top list">
+  <section id="skillbox" class="card herobox hidden" aria-label="Skills">
+    <h2 id="sktitle">Skills</h2>
+    <p class="dim mempty">The skills of the hero you open show here.</p>
     <div id="skills" class="skslots"></div>
     <p id="skhint" class="dim"></p>
     <div id="skpick" class="pick hidden">
@@ -93,14 +102,8 @@
         <button id="sksend" type="button" class="send hidden">Send</button>
       </div>
     </div>
-    <button id="custom" type="button" class="wide">Change this hero's look</button>
-    <button id="duel" type="button" class="wide hidden"></button>
   </section>
-
-  <section id="roster" class="card"></section>
-</div>
-<aside id="tops" class="side hidden" aria-label="Top list">
-  <section id="mountbox" class="card hidden" aria-label="Mounts">
+  <section id="mountbox" class="card herobox hidden" aria-label="Mounts">
     <h2 id="mtitle">Mounts</h2>
     <p class="dim mempty">The mounts of the hero you open show here.</p>
     <div id="mounts" class="mounts"></div>

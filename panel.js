@@ -71,7 +71,7 @@ function setTheme(id, keep) {
 // on a phone or in the Twitch panel the page falls back to the columns and keeps the free places for later.
 // Each box is wrapped in a holder that carries its title bar, so the bar stays when the box is redrawn with new data.
 const LAYOUT_KEY = 'chatRaidPanel.layout';
-const BOXES = [['mountbox', 'Mounts'], ['top', 'Top players'], ['trialrec', 'Strength trial records'], ['battlelog', 'Battle log'],
+const BOXES = [['skillbox', 'Skills'], ['mountbox', 'Mounts'], ['top', 'Top players'], ['trialrec', 'Strength trial records'], ['battlelog', 'Battle log'],
   ['quests', 'Daily quests'], ['stmade', 'Heroes created'], ['stnow', 'This session'], ['shop', 'Shop']];
 const arrange = (() => {
   const cols = { L: $('tops'), R: $('side') }, holders = {}, home = {}, page = document.querySelector('.page');
@@ -141,16 +141,24 @@ const arrange = (() => {
   function placeFree() {
     const W = page.clientWidth, order = (state.F || []).filter(id => holders[id]);
     for (const [id] of BOXES) if (holders[id] && !order.includes(id)) order.push(id);
-    let spare = 10;
-    for (const id of order) {
-      const h = holders[id]; layer.appendChild(h);
-      let p = state.pos && state.pos[id];
-      if (!p) { p = { x: 230, y: spare }; spare += 120; }   // a box with no place yet: just right of the hero sheet
-      const w = Math.min(W, p.w || FREE_W);   // a size set by hand, or the usual width with the height the box needs
+    state.pos = state.pos || {};
+    const put = (id, p) => {
+      const h = holders[id], w = Math.min(W, p.w || FREE_W);   // a size set by hand, or the usual width with the height the box needs
+      layer.appendChild(h);
       h.style.left = Math.max(0, Math.min(W - w, Math.round(W / 2 + p.x))) + 'px';
       h.style.top = Math.max(0, Math.round(p.y)) + 'px';
       h.style.width = w + 'px'; h.style.height = p.h ? p.h + 'px' : ''; h.classList.toggle('sized', !!p.h);
+    };
+    const known = order.filter(id => state.pos[id]);
+    for (const id of known) put(id, state.pos[id]);
+    // a box with no place yet (one added to the page later): under the lowest box of the leftmost column
+    for (const id of order) {
+      if (state.pos[id]) continue;
+      const x = known.length ? Math.min(...known.map(k => state.pos[k].x)) : 230;
+      const y = Math.max(0, ...Object.keys(state.pos).filter(k => state.pos[k].x === x).map(k => state.pos[k].y + (state.pos[k].h || holders[k].offsetHeight || 300)));   // 300: a box still waiting for its data
+      state.pos[id] = { x, y: Math.ceil((y + 10) / SNAP) * SNAP }; put(id, state.pos[id]); known.push(id);
     }
+    for (const id of order) layer.appendChild(holders[id]);   // the saved stacking order: the last one moved is on top
   }
   function render() {
     const free = freeOn();
@@ -458,7 +466,7 @@ function remembered() {
 function show(name) {
   screen = name;
   for (const id of ['roster', 'hero', 'builder']) $(id).classList.toggle('hidden', id !== name);
-  $('mountbox').classList.toggle('hidden', name !== 'hero');   // the mounts of the hero that is open, in a box of their own
+  for (const b of document.querySelectorAll('.herobox')) b.classList.toggle('hidden', name !== 'hero');   // skills and mounts of the hero that is open, in boxes of their own
   const mine = !!me && name === 'hero' && current === findHero(me);   // looking at your own sheet
   $('design').classList.toggle('hidden', name === 'builder' || mine);
   $('mine').classList.toggle('hidden', !(tw || auth) || name === 'builder' || mine);
@@ -720,6 +728,7 @@ function drawSkills(login, h, count) {
   for (const id of act) if (skPick.length < 2 && !skPick.includes(id)) skPick.push(id);
   skOpen = { login, h, count };
   const box = $('skills'); box.textContent = '';
+  $('sktitle').textContent = `${chars[login].name}'s skills`;
   skPick.forEach((id, i) => {
     const S = all.find(x => x.id === id), b = el('button', 'skslot'); b.type = 'button';
     b.setAttribute('aria-haspopup', 'dialog'); b.setAttribute('aria-label', `Skill slot ${i + 1}: ${S.name}. Change it`); b.title = S.text;
