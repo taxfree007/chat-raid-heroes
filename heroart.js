@@ -471,7 +471,7 @@ const SKILLS = {
     SK('purify', 'Purify', 14, 'main', 'heal', 'Frees every hero from webs, roots, poison and charms, and heals them a little.'),
     SK('spirit', 'Guardian Spirit', 26, 'main', 'heal', 'The most hurt hero cannot die for 6 seconds and gets a big heal.'),
     SK('hymn', 'Divine Hymn', 24, 'haste', 'heal', 'Heals the whole raid every second for 5 seconds. Haste adds more.'),
-    SK('massres', 'Mass Resurrection', 45, 'main', 'heal', 'Raises every fallen hero at 40% health. Nobody down: a huge heal for everyone.'),
+    SK('shadowform', 'Shadow Form', 20, 'main', 'dmg', 'The damage spec: while you use it you stop healing and your attacks hit 50% harder. Casts Mind Blast: 3.5 times your damage, then it burns.'),
   ],
   shaman: [
     SK('lust', 'Bloodlust', 30, 'haste', 'buff', 'The whole raid attacks 50% faster for 7 seconds. Haste makes it last longer.'),
@@ -501,7 +501,7 @@ const SKILLS = {
     SK('cataclysm', 'Cataclysm', 30, 'main', 'dmg', 'The boss burns for 10 seconds and takes 15% more damage from everyone.'),
   ],
   druid: [
-    SK('rebirth', 'Rebirth', 30, 'main', 'heal', 'Brings a fallen hero back to life. Nobody down: heals the three most hurt.'),
+    SK('rebirth', 'Rebirth', 30, 'main', 'heal', 'Brings a fallen hero back to life, once per dungeon or raid. Otherwise: heals the three most hurt.'),
     SK('shred', 'Shred', 7, 'main', 'dmg', 'In cat form: claws the boss for 2.6 times your damage.'),
     SK('rejuv', 'Rejuvenation', 9, 'main', 'heal', 'Heals the three most hurt heroes over 6 seconds.'),
     SK('moonfire', 'Moonfire', 8, 'main', 'dmg', 'A bolt from your staff for 1.8 times your damage that burns for 6 seconds.'),
@@ -2486,7 +2486,7 @@ const drawSkillIcon = (() => {
     purify: ['#35a3a3', '#061c20', () => { ring(0, 0, 21, 'rgba(200,255,250,.5)', 2); glow('#d6fffb', 12); star(4, 27, 5.5, '#ffffff'); star(4, 14, 4, '#d6fffb', -PI / 4); glow(); spark(18, -18, 5); spark(-19, 17, 4.5); spark(-17, -17, 3); }],
     spirit: ['#6aa8d8', '#102a4a', () => { glow('#ffffff', 10); at(0, 8, 0, 0.92, () => wings('#ffffff', '#b8d4ee', 4)); dot(0, 6, 7, '#fff6d0'); glow('#ffe36a', 6); ovalLine(0, -9, 8.5, 3.2, '#ffe36a', 2.4); glow(); }],
     hymn: ['#b85a9a', '#240a20', () => { const c = '#fff3c0'; glow('#ffe9a0', 10); oval(-10, 14, 6.4, 4.8, c, -0.4); oval(10, 10, 6.4, 4.8, c, -0.4); line([-4.6, 13, -4.6, -15], c, 2.8); line([15.4, 9, 15.4, -19], c, 2.8); fill([-6, -17.5, 16.8, -21.5, 16.8, -14, -6, -10], c); glow(); spark(-19, -15, 5); spark(23, 22, 3.5); spark(-21, 2, 3); }],
-    massres: ['#c9a040', '#3a2606', () => { rays(14, 21, 31, 'rgba(255,255,255,.5)', 2); glow('#ffffff', 12); ring(0, -12, 7.5, '#fffbe6', 5.2); box(-2.8, -5, 5.6, 31, 1.5, '#fffbe6'); box(-12.5, -1, 25, 5.6, 1.5, '#fffbe6'); glow(); }],
+    shadowform: ['#4a1c78', '#0a0316', () => { glow('#b45cff', 12); ring(0, 0, 22, 'rgba(200,150,255,.55)', 2); at(-2, 0, -0.5, 1, () => moon(21, '#c99bff')); glow('#ffffff', 8); oval(4, 2, 7, 3.6, '#f1e4ff'); dot(4, 2, 2.4, '#3a0a66'); glow(); spark(19, -18, 4.5); spark(-18, 19, 3.5); }],
     // shaman
     lust: ['#8f1c12', '#1a0404', () => {
       glow('#ff3a1a', 12); at(0, -1, 0, 1, () => flame(28, ['#b8180e', '#e2371b', '#e2371b'])); glow('#ffe36a', 5);

@@ -298,7 +298,11 @@ body.playing.playmore { padding-bottom: 140px; }
 .pskill canvas { display: block; }
 .pskill .key { position: absolute; left: 0; top: 0; padding: 0 5px; border-radius: 0 0 6px 0; background: rgba(0,0,0,.78);
   font: 700 12px Consolas, monospace; color: var(--gold); line-height: 16px; }
-.pgrid { flex: 1; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; }
+.pgrid { flex: 1; display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 4px; }   /* Join, two rows tall, then two rows of three */
+.pgrid .pjoin { grid-row: span 2; font-size: 15px; }
+.pgrid button.short { opacity: .55; }   /* the raid, with a hero below its item level */
+@media (max-width: 420px) { .pgrid button { font-size: 12px; } .pgrid .pjoin { font-size: 14px; } }
+.ext .pgrid { grid-template-columns: 1fr 1fr 1fr; } .ext .pgrid .pjoin { grid-row: auto; font-size: 12px; } .ext .pgrid button { font-size: 12px; }
 .pgrid button { padding: 3px 2px; font-size: 13px; font-weight: 700; white-space: nowrap; }
 #joinbtn { margin-top: 8px; }
 .pmore { flex: none; width: 32px; padding: 0; font-size: 18px; line-height: 1; }

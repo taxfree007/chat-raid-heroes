@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 const A = window.ChatRaidArt;
-const CFG = Object.assign({ title: 'Chat Raid', repo: '', branch: 'chat-raid-data', file: 'characters.json', dataUrl: '', channel: '', twitchClientId: '', season: 'Season 1', theme: 'tavern', font: 'classic', themePicker: true }, window.CHAT_RAID_PANEL || {});
+const CFG = Object.assign({ raidIlvl: 400, raidHeroes: 10, title: 'Chat Raid', repo: '', branch: 'chat-raid-data', file: 'characters.json', dataUrl: '', channel: '', twitchClientId: '', season: 'Season 1', theme: 'tavern', font: 'classic', themePicker: true }, window.CHAT_RAID_PANEL || {});
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const fmt = n => Math.round(n).toLocaleString('en-US');
@@ -1460,8 +1460,10 @@ function sendBox(inputId, buttonId) { say($(inputId).value, () => { $(buttonId).
 const ACTS = {
   roll: ['!roll', '!roll1', '!roll2', '!roll3', '!roll4', '!roll5'],   // the game takes any number
   me: ['!me', '!stats', '!gear'], duel: ['!duel', '!accept'], brawl: ['!brawl', '!teamfight'], leave: ['!leave'], join: ['!join', '!play'],
+  raid: ['!raid', '!raid me', '!raid in'],   // any word after !raid still signs up
 };
 const KEYS = { r: 'roll', j: 'join' };
+const raidNeed = () => Math.max(0, Number(CFG.raidIlvl) || 0);   // the raid's item level: CFG.raidIlvl, as in the game's config.js
 // minutes until the next brawl can start, as far as the page knows (0 = ready)
 const brawlRest = () => (brawl && brawl.at > 0 && brawl.minutes > 0 ? Math.max(0, Math.ceil((brawl.at + brawl.minutes * 60000 - Date.now()) / 60000)) : 0);
 function drawPlay() {
@@ -1473,7 +1475,7 @@ function drawPlay() {
   const live = on && loaded;
   $('play').classList.toggle('hidden', !live); document.body.classList.toggle('playing', live);
   if (!live) { $('play').dataset.k = ''; return; }
-  const d = chars[me], rest = brawlRest(), key = d ? [d.cls, rest].join() : 'none';
+  const d = chars[me], rest = brawlRest(), il = d ? Math.round(A.heroItemLevel(d)) : 0, key = d ? [d.cls, rest, il >= raidNeed()].join() : 'none';
   if ($('play').dataset.k === key) return;   // only rebuilt when the hero in play changes
   $('play').dataset.k = key;
   const box = $('playbtns'); box.textContent = '';
@@ -1489,7 +1491,7 @@ function drawPlay() {
   playMsg('Heroes fight on their own. Keys: R roll · J join.');
   const row = el('div', 'playrow');
   const grid = el('div', 'pgrid');
-  grid.appendChild(btn('send', 'Join', 'Sends !join: your hero walks onto the screen and takes part in the next fight', ACTS.join));
+  grid.appendChild(btn('send pjoin', 'Join', 'Sends !join: your hero walks onto the screen and takes part in the next fight', ACTS.join));
   grid.appendChild(btn('', 'Roll', 'Sends !roll (then !roll1, !roll2 and so on, so Twitch posts every one): roll for the item on screen', ACTS.roll));
   grid.appendChild(btn('', 'Leave', 'Sends !leave: your hero walks off screen. Join brings it back', ACTS.leave));
   grid.appendChild(btn('', 'Spot my hero', 'Sends !me: a spotlight on your hero on stream, with your level, gear and skills', ACTS.me));
@@ -1497,6 +1499,9 @@ function drawPlay() {
   const need = (brawl && brawl.players) || 10;
   grid.appendChild(btn('', rest ? `Brawl (${rest} min)` : 'Brawl', `Sends !brawl: sign up for the team fight. It starts when ${need} heroes are in, and the winning team spins for an item.`
     + (rest ? ` The brawlers are resting for about ${rest} more ${rest === 1 ? 'minute' : 'minutes'}.` : ''), ACTS.brawl));
+  const rNeed = raidNeed(), ready = il >= rNeed;
+  grid.appendChild(btn(ready ? '' : 'short', 'Raid', `Sends !raid: sign up for the raid while its sign-up is open. It takes ${CFG.raidHeroes} heroes of item level ${rNeed} or more; `
+    + (ready ? `yours is ${il}.` : `yours is ${il}, so it cannot join yet.`) + ' (For a mod it opens the sign-up.)', ACTS.raid));
   row.appendChild(grid); box.appendChild(row);
   document.body.classList.remove('playmore');
 }
