@@ -233,7 +233,7 @@ const PET_DATA = {
   wolf: { name: 'Wolf', icon: '🐺', kind: 'howl', every: 16, v: [null, 3, 4, 6, 8], text: v => `Every 16 seconds it howls: the whole raid deals ${v}% more damage for 8 seconds.`, short: v => `raid deals +${v}% damage, half of the time`,
     names: ['', 'Grey Wolf Pup', 'Shadow Wolf', 'Stormfang Wolf', 'Bloodmoon Wolf'],
     cols: [null, ['#8a919c', '#e2e6ea', '#9fd0ff'], ['#3f3a5f', '#8f80c9', '#b58cff'], ['#c9d6e8', '#ffffff', '#ffd95a'], ['#4a1a24', '#b03a48', '#ff3b5c']] },
-  mimic: { name: 'Mimic', icon: '🪙', kind: 'gold', v: [null, 1, 2, 3, 5], text: v => `It finds ${v} gold for you every time you beat a boss.`, short: v => `${v} gold per boss beaten`,
+  mimic: { name: 'Mimic', icon: '🪙', kind: 'gold', v: [null, 1, 2, 3, 4], text: v => `It finds 0 to ${v} gold for you every time you beat a boss.`, short: v => `0–${v} gold per boss beaten`,
     names: ['', 'Coin Mimic', 'Gemtooth Mimic', 'Golden Mimic', 'Dragonhoard Mimic'],
     cols: [null, ['#8a5a2e', '#b4bdc7', '#ffd95a'], ['#5f3a7a', '#d8b0ff', '#b55cff'], ['#c98a1f', '#ffe58a', '#ffd35a'], ['#6a1420', '#ffb84a', '#ff5a3a']] },
   dragon: { name: 'Dragonling', icon: '🐲', kind: 'breath', every: 6, v: [null, null, 60, 80, 105], text: v => `Every 6 seconds it breathes fire for ${v}% of your damage.`, short: v => `breathes fire for ${v}% damage every 6 s`,
