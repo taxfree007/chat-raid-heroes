@@ -300,6 +300,7 @@ button.slot:hover, button.slot:focus-visible { background: var(--tile3); filter:
 .send:hover { background: #3a9648; }
 body.playing { padding-bottom: 134px; }
 body.playing.playmore { padding-bottom: 170px; }
+body.playing.playraid { padding-bottom: 200px; }
 .play { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: linear-gradient(var(--bar1), var(--bar2));
   border-top: 2px solid var(--edge); box-shadow: 0 -6px 20px rgba(0,0,0,.7); }
 .playin { max-width: 440px; margin: 0 auto; padding: 5px 10px 8px; }
@@ -335,6 +336,11 @@ body.arranging .pgrid > button.plift { cursor: grabbing; opacity: .8; box-shadow
 .pextra button { flex: 1; }
 .pextra.two { margin-top: 0; }
 .pextra button { padding: 4px 2px; font-size: 12.5px; }
+/* the raid: shown only to a viewer whose hero is in it, over the other buttons */
+.praid { margin: 0 0 6px; padding: 4px 6px 5px; border: 1px solid var(--gold); border-radius: 8px; background: rgba(0,0,0,.35); box-shadow: 0 0 10px rgba(var(--gold-rgb),.25); }
+.praidt { margin: 0 0 4px; font-size: 12.5px; font-weight: 700; color: var(--gold); text-align: center; }
+.praid .pextra button { font-size: 13.5px; font-weight: 700; }
+.pgrid button.pnow { box-shadow: inset 0 0 0 2px var(--gold); }
 
 /* statistics: beside the hero sheet on a wide screen, under it on a narrow one */
 .side { max-width: 440px; margin: 0 auto; padding: 0 10px 10px; }

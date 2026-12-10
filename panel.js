@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 const A = window.ChatRaidArt;
-const CFG = Object.assign({ raidIlvl: 400, raidHeroes: 10, title: 'Chat Raid', repo: '', branch: 'chat-raid-data', file: 'characters.json', dataUrl: '', channel: '', twitchClientId: '', season: 'Season 1', theme: 'tavern', font: 'classic', themePicker: true }, window.CHAT_RAID_PANEL || {});
+const CFG = Object.assign({ raidIlvl: 400, raidHeroes: 10, raid2Ilvl: 450, raid2Max: 15, title: 'Chat Raid', repo: '', branch: 'chat-raid-data', file: 'characters.json', dataUrl: '', channel: '', twitchClientId: '', season: 'Season 1', theme: 'tavern', font: 'classic', themePicker: true }, window.CHAT_RAID_PANEL || {});
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const fmt = n => Math.round(n).toLocaleString('en-US');
@@ -305,6 +305,8 @@ let mountCost = 100;   // the game's mountCost setting: every mount's price, in 
 let session = null;
 // the brawl, as the game last reported it: { at: when the last one ended, minutes: rest between two, players: heroes needed }
 let brawl = null;
+// the raid under way, as the game last saved it: { id, name, roster: [logins], room, rooms, boss: a boss id or 'trash', at }, or null
+let raidNow = null;
 // the strength trial, as the game last reported it: { at: when it was last called, minutes: rest between two, records: [the best tries] }
 let trial = null;
 // the battle log: the game's messages as the overlay last saved them, [{ t: when, p: [text, or [text, colour]] }], oldest first
@@ -417,6 +419,7 @@ async function load(fresh) {
       mountCost = +j.mountCost > 0 ? +j.mountCost : 100;
       session = j.session || null;
       brawl = j.brawl && typeof j.brawl === 'object' ? j.brawl : null;
+      raidNow = j.raid && typeof j.raid === 'object' && Array.isArray(j.raid.roster) ? j.raid : null;
       trial = j.trial && typeof j.trial === 'object' ? j.trial : null;
       blog = Array.isArray(j.log) ? j.log : [];
       setShop(j.shop); setQuests(j.quests);
@@ -431,6 +434,7 @@ async function load(fresh) {
       const has = local && local.chars && Object.keys(local.chars).length;
       setChars(has ? local.chars : SAMPLE);
       brawl = has && local.brawlAt ? { at: local.brawlAt, minutes: 30, players: 10 } : null;
+      raidNow = has && local.raidNow && Array.isArray(local.raidNow.roster) ? local.raidNow : null;
       trial = has ? { at: local.trialAt || 0, minutes: 120, records: local.trials || [] } : { at: 0, minutes: 120, records: [
         { might: 12, secs: 176.4, dmg: 418000, heroes: 14, mvp: 'Thunk', winner: 'Mirela', at: Date.now() - 86400e3 },
         { might: 9, secs: 131, dmg: 205000, heroes: 9, mvp: 'Mirela', winner: 'Pip', at: Date.now() - 3 * 86400e3 },
@@ -1493,9 +1497,11 @@ const ACTS = {
   roll: ['!roll', '!roll1', '!roll2', '!roll3', '!roll4', '!roll5'],   // the game takes any number
   me: ['!me', '!stats', '!gear'], duel: ['!duel', '!accept'], brawl: ['!brawl', '!teamfight'], leave: ['!leave'], join: ['!join', '!play'],
   raid: ['!raid', '!raid me', '!raid in'],   // any word after !raid still signs up
+  candle: ['!candle', '!candle now', '!candle go', '!candle up'], sing: ['!sing', '!sing now', '!sing loud', '!sing along'], rift: ['!rift', '!rift in', '!rift go', '!rift now'],   // the Cathedral
   jump: ['!jump', '!dodge', '!jump now', '!d'], left: ['!left', '!move left', '!walk left', '!step left'], right: ['!right', '!move right', '!walk right', '!step right'],
 };
-const KEYS = { r: 'roll', j: 'join', ' ': 'jump', arrowleft: 'left', arrowright: 'right' };
+const KEYS = { r: 'roll', j: 'join', ' ': 'jump', arrowleft: 'left', arrowright: 'right', c: 'candle', s: 'sing', v: 'rift' };
+const RAID_KEYS = ['candle', 'sing', 'rift'];   // these keys only send while the viewer's hero is in the Cathedral
 // The play bar's buttons can be arranged too, with the boxes: while Arrange is on, drag a button to move it and tap it
 // to hide or show it. Kept in this browser only (PLAY_KEY), apart from the boxes; "Reset buttons" forgets it.
 // Join fills a whole column, as tall as the rows next to it: the column it is dropped in. A button added to the page later shows at the end.
@@ -1564,6 +1570,27 @@ const playLayout = (() => {
 const raidNeed = () => Math.max(0, Number(CFG.raidIlvl) || 0);   // the raid's item level: CFG.raidIlvl, as in the game's config.js
 // minutes until the next brawl can start, as far as the page knows (0 = ready)
 const brawlRest = () => (brawl && brawl.at > 0 && brawl.minutes > 0 ? Math.max(0, Math.ceil((brawl.at + brawl.minutes * 60000 - Date.now()) / 60000)) : 0);
+// The raid buttons: only for a viewer whose hero is in the raid now. A save older than RAID_OLD is from an overlay that
+// was closed in the middle of a raid, so it shows nothing. While the viewer is in one, the page asks for new data more often.
+const RAID_OLD = 30 * 60000;
+const myRaid = () => (raidNow && me && raidNow.roster.includes(me) && Date.now() - (+raidNow.at || 0) < RAID_OLD ? raidNow : null);
+const RAID_BOSS = { vorgrim: 'Vorgrim', ruukar: 'Ruukar', dravaxis: 'Dravaxis', candelaine: 'Mother Candelaine', dirgemont: 'Maestro Dirgemont', vaelsorrow: "Vael'Sorrow" };
+const RAID_BTN = [   // the Cathedral's commands: the boss each one is for, and what the button says it does
+  ['candle', 'candelaine', 'Candle', 'Sends !candle: against Mother Candelaine your hero kneels 5 seconds at the nearest dark candle to light it. About one hero per dark candle is enough. Key: C'],
+  ['sing', 'dirgemont', 'Sing', 'Sends !sing: during Maestro Dirgemont\'s Requiem your hero joins the choir (fallen heroes too). Not too few, not too many. Key: S'],
+  ['rift', 'vaelsorrow', 'Rift', 'Sends !rift: when Vael\'Sorrow\'s Rift opens, the first heroes in fight the Echo of Sorrow. A third of the raid has to go in. Key: V'],
+];
+function raidStrip(R, btn) {
+  const box = el('div', 'praid'), boss = R.boss === 'trash' ? 'a trash room' : RAID_BOSS[R.boss] || R.boss;
+  const t = box.appendChild(el('div', 'praidt', `⚔ In the raid · ${boss} · room ${R.room} of ${R.rooms}`)); t.title = `Your hero is in ${R.name}.`;
+  if (R.id === 'cathedral') {
+    const row = el('div', 'pextra two');
+    for (const [id, bossId, text, title] of RAID_BTN) row.appendChild(btn(R.boss === bossId ? 'send' : '', text, title, ACTS[id]));
+    box.appendChild(row);
+  }
+  return box;
+}
+setInterval(() => { if (myRaid() && !document.hidden) load(true); }, 45000);
 function drawPlay() {
   if (!canLogin) return;
   const on = !!auth;
@@ -1572,11 +1599,12 @@ function drawPlay() {
   if (on) $('twname').textContent = 'Logged in as ' + (meName || auth.login) + (auth.mock ? ' (preview: nothing is sent)' : '');
   const live = on && loaded;
   $('play').classList.toggle('hidden', !live); document.body.classList.toggle('playing', live);
-  if (!live) { $('play').dataset.k = ''; return; }
-  const d = chars[me], rest = brawlRest(), il = d ? Math.round(A.heroItemLevel(d)) : 0, key = d ? [d.cls, rest, il >= raidNeed()].join() : 'none';
+  if (!live) { $('play').dataset.k = ''; document.body.classList.remove('playraid'); return; }
+  const d = chars[me], rest = brawlRest(), il = d ? Math.round(A.heroItemLevel(d)) : 0, R = d && myRaid(), key = d ? [d.cls, rest, il >= raidNeed(), R ? [R.id, R.boss, R.room].join('/') : ''].join() : 'none';
   if ($('play').dataset.k === key) return;   // only rebuilt when the hero in play changes
   $('play').dataset.k = key;
   const box = $('playbtns'); box.textContent = '';
+  document.body.classList.toggle('playraid', !!R);
   const btn = (cls, text, title, forms, done) => { const b = el('button', cls, text); b.type = 'button'; if (title) b.title = title; b.addEventListener('click', () => { if (!arranging()) say(forms, done); }); return b; };
   if (!d) {
     playMsg('You have no hero yet.');
@@ -1586,7 +1614,7 @@ function drawPlay() {
     box.appendChild(row);
     return;
   }
-  playMsg('Heroes fight on their own. Keys: R roll · J join · Space jump · ← → left / right.');
+  playMsg(R && R.id === 'cathedral' ? 'In the Cathedral. Keys: C candle · S sing · V rift · R roll · Space jump.' : 'Heroes fight on their own. Keys: R roll · J join · Space jump · ← → left / right.');
   const row = el('div', 'playrow');
   const grid = el('div', 'pgrid');
   const add = (id, b) => { b.dataset.id = id; grid.appendChild(b); };
@@ -1599,11 +1627,17 @@ function drawPlay() {
   add('brawl', btn('', rest ? `Brawl (${rest} min)` : 'Brawl', `Sends !brawl: sign up for the team fight. It starts when ${need} heroes are in, and the winning team spins for an item.`
     + (rest ? ` The brawlers are resting for about ${rest} more ${rest === 1 ? 'minute' : 'minutes'}.` : ''), ACTS.brawl));
   const rNeed = raidNeed(), ready = il >= rNeed;
-  add('raid', btn(ready ? '' : 'short', 'Raid', `Sends !raid: sign up for the raid while its sign-up is open. It takes ${CFG.raidHeroes} heroes of item level ${rNeed} or more; `
-    + (ready ? `yours is ${il}.` : `yours is ${il}, so it cannot join yet.`) + ' (For a mod it opens the sign-up.)', ACTS.raid));
+  const r2Need = Math.max(0, Number(CFG.raid2Ilvl) || 0);
+  add('raid', btn(ready ? '' : 'short', 'Raid', `Sends !raid: sign up for a raid while its sign-up is open. Wyrmhollow Keep takes ${CFG.raidHeroes} heroes of item level ${rNeed} or more, `
+    + `the Cathedral of Vaelmont 10 to ${CFG.raid2Max} of ${r2Need} or more; yours is ${il}` + (ready ? '.' : ', so it cannot join yet.') + ' (For a mod it opens the sign-up.)', ACTS.raid));
   add('jump', btn('', 'Jump', 'Sends !jump: leap when a jump room in a dungeon calls for it, or when the ground breaks in the raid', ACTS.jump));
   add('left', btn('', '◀ Left', 'Sends !left: at the two doors it votes for the left door, against Dravaxis it fights the left head, anywhere else your hero steps left', ACTS.left));
   add('right', btn('', 'Right ▶', 'Sends !right: at the two doors it votes for the right door, against Dravaxis it fights the right head, anywhere else your hero steps right', ACTS.right));
+  if (R) {   // the commands of the room the raid is in stand out
+    box.appendChild(raidStrip(R, btn));
+    const now = { ruukar: ['jump'], dravaxis: ['left', 'right'] }[R.boss] || [];
+    for (const b of grid.children) b.classList.toggle('pnow', now.includes(b.dataset.id));
+  }
   row.appendChild(grid); box.appendChild(row);
   playLayout.apply(grid);
   document.body.classList.remove('playmore');
@@ -1613,6 +1647,7 @@ document.addEventListener('keydown', e => {
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
   if (e.key === ' ' && /^(BUTTON|A|SUMMARY)$/.test(e.target.tagName)) return;   // Space on a focused button presses that button
   const act = KEYS[e.key.toLowerCase()];
+  if (RAID_KEYS.includes(act) && !(myRaid() && myRaid().id === 'cathedral')) return;
   if (act) { e.preventDefault(); say(ACTS[act]); }
 });
 
