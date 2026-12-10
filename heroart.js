@@ -2579,117 +2579,357 @@ const drawSkillIcon = (() => {
 // ───────────────────────── mounts ─────────────────────────
 // Bought with gold in the game (!mount buy <name>) and ridden between fights; the hero page shows them too.
 // cost: the list price in gold (the game's mountCost setting scales it). speed: how much faster the rider moves.
-// legH, bx, bh: leg length, half body length and half body height, in hero sizes. fly: how high it hovers.
+// legH, bx, bh: leg length, half body length and half body height, in hero sizes. fly: how high it hovers. z: drawn this
+// much bigger, so the dearer mounts tower over the first ones.
 const MOUNTS = {
   pony:     { name: 'Shaggy Pony',      cost: 100,  kind: 'horse',   speed: 1.5, keys: ['pony'], legH: 18, bx: 24, bh: 12, c: { body: '#8a5a34', dark: '#6a4024', belly: '#b07a4e', mane: '#3a2414', hoof: '#2a1c12' } },
   wolf:     { name: 'Dire Wolf',        cost: 200,  kind: 'wolf',    speed: 1.7, keys: ['wolf'], legH: 18, bx: 26, bh: 11, c: { body: '#7a7f88', dark: '#565a62', belly: '#a9aeb6', mane: '#4a4e56', hoof: '#2a2c30' } },
   ram:      { name: 'Mountain Ram',     cost: 200,  kind: 'ram',     speed: 1.5, keys: ['ram', 'goat'], legH: 16, bx: 24, bh: 14, c: { body: '#e8e0cc', dark: '#8a7a64', belly: '#f6f0e0', mane: '#d8ceb6', hoof: '#3a3028', horn: '#b09a6e' } },
-  raptor:   { name: 'Swift Raptor',     cost: 300,  kind: 'raptor',  speed: 2.0, keys: ['raptor', 'dino'], legH: 26, bx: 22, bh: 11, c: { body: '#4f9a45', dark: '#357030', belly: '#c8d890', mane: '#e05a2a', hoof: '#2a2a20' } },
-  warhorse: { name: 'Armored Warhorse', cost: 450,  kind: 'horse',   speed: 1.8, keys: ['warhorse', 'horse', 'steed'], armor: true, legH: 25, bx: 30, bh: 14, c: { body: '#3a3036', dark: '#241e22', belly: '#4a4046', mane: '#141012', hoof: '#0c0a0c' } },
-  sabercat: { name: 'Frost Sabercat',   cost: 600,  kind: 'cat',     speed: 1.9, keys: ['sabercat', 'saber', 'tiger', 'cat'], legH: 18, bx: 30, bh: 12, c: { body: '#e8f2fa', dark: '#9ab8d0', belly: '#ffffff', mane: '#5a7fa0', hoof: '#3a4a5a' } },
-  gryphon:  { name: 'Gryphon',          cost: 800,  kind: 'gryphon', speed: 2.0, keys: ['gryphon', 'griffin'], fly: 16, wing: true, legH: 18, bx: 28, bh: 13, c: { body: '#c08a4a', dark: '#8a5e30', belly: '#e0b47a', mane: '#f6f2ea', hoof: '#e8b440', wing: '#a8743e' } },
-  drake:    { name: 'Ember Drake',      cost: 1000, kind: 'drake',   speed: 2.2, keys: ['drake', 'dragon'], fly: 22, wing: true, legH: 20, bx: 34, bh: 15, c: { body: '#c0302a', dark: '#8a1e1a', belly: '#f0a050', mane: '#ffd24a', hoof: '#3a1410', wing: '#9a2420', glow: '#ff8a2a' } },
+  raptor:   { name: 'Swift Raptor',     cost: 300,  kind: 'raptor',  speed: 2.0, keys: ['raptor', 'dino'], z: 1.06, legH: 26, bx: 22, bh: 11, c: { body: '#4f9a45', dark: '#357030', belly: '#c8d890', mane: '#e05a2a', hoof: '#2a2a20' } },
+  warhorse: { name: 'Armored Warhorse', cost: 450,  kind: 'horse',   speed: 1.8, keys: ['warhorse', 'horse', 'steed'], armor: true, z: 1.14, legH: 25, bx: 30, bh: 14, c: { body: '#3a3036', dark: '#241e22', belly: '#4a4046', mane: '#141012', hoof: '#0c0a0c' } },
+  sabercat: { name: 'Frost Sabercat',   cost: 600,  kind: 'cat',     speed: 1.9, keys: ['sabercat', 'saber', 'tiger', 'cat'], z: 1.2, legH: 18, bx: 30, bh: 12, c: { body: '#e8f2fa', dark: '#9ab8d0', belly: '#ffffff', mane: '#5a7fa0', hoof: '#3a4a5a' } },
+  gryphon:  { name: 'Gryphon',          cost: 800,  kind: 'gryphon', speed: 2.0, keys: ['gryphon', 'griffin'], fly: 16, wing: true, z: 1.26, legH: 18, bx: 28, bh: 13, c: { body: '#c08a4a', dark: '#8a5e30', belly: '#e0b47a', mane: '#f6f2ea', hoof: '#e8b440', wing: '#a8743e' } },
+  drake:    { name: 'Ember Drake',      cost: 1000, kind: 'drake',   speed: 2.2, keys: ['drake', 'dragon'], fly: 24, wing: true, z: 1.36, legH: 20, bx: 34, bh: 15, c: { body: '#c0302a', dark: '#8a1e1a', belly: '#f0a050', mane: '#ffd24a', hoof: '#3a1410', wing: '#9a2420', glow: '#ff8a2a' } },
 };
 const MOUNT_IDS = Object.keys(MOUNTS); for (const k of MOUNT_IDS) MOUNTS[k].id = k;
-const mountRaise = (M, d) => M.legH + 2 * M.bh - 2 - 16 * RACES[d.race].h * ([1, 0.9, 1.1, 0.82, 1.18][lookOf(d).height] || 1);   // the hero's hips on its back
+const mountRaise = (M, d) => (M.legH + 2 * M.bh - 2) * (M.z || 1) - 16 * RACES[d.race].h * ([1, 0.9, 1.1, 0.82, 1.18][lookOf(d).height] || 1);   // the hero's hips on its back
 // A mount, in the hero's own drawing space: facing right, feet at 0,0, in hero sizes. layer 'back' is what is behind the
 // rider (far legs, tail, far wing), 'front' covers the rider's legs (body, near legs, saddle, neck and head).
+// Painted like the bosses: shaded bodies, muscled legs, faces with a glint in the eye. M.z: the dearer mounts are bigger.
 function drawMount(M, layer, t, mv, seed, trim) {
+  ctx.save(); const z = M.z || 1; ctx.scale(z, z);
+  try { mountArt(M, layer, t, mv, seed, trim); } finally { ctx.restore(); }
+}
+function mountArt(M, layer, t, mv, seed, trim) {
+  const frac = v => v - Math.floor(v);
+  const sh = (col, amt) => {   // shade() for #rrggbb or rgb(), giving #rrggbb back so it can be shaded again
+    let r, g, b; if (col[0] === '#') { const n = parseInt(col.slice(1), 16); r = n >> 16; g = n >> 8 & 255; b = n & 255; } else [r, g, b] = col.match(/\d+/g).map(Number);
+    const to = amt < 0 ? 0 : 255, p = Math.abs(amt), f = v => Math.round(v + (to - v) * p);
+    return '#' + ((1 << 24) | (f(r) << 16) | (f(g) << 8) | f(b)).toString(16).slice(1);
+  };
   const c = M.c, k = M.kind, fly = !!M.fly, run = mv && !fly, ph = t * 9 * Math.min(1.3, M.speed / 1.6) + seed * 7;
   const L = M.legH, bx = M.bx, bh = M.bh, by = -(L + bh) - (run ? Math.abs(Math.sin(ph)) * 2 : Math.sin(t * 2 + seed) * 0.6), top = by - bh;
   const biped = k === 'raptor', lw = (biped ? 7 : 5) * Math.max(1, bx / 28);
-  const seg = (x1, y1, x2, y2) => { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); };
+  const ink = sh(c.dark, -0.6), lite = sh(c.body, 0.25), dark = '#16100e', gold = '#e6c35a';
+  const tw = Math.sin(t * 3 + seed) * 0.15 + (run ? Math.sin(ph) * 0.1 : 0), bob = run ? Math.sin(ph * 2) * 1.5 : 0;
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  const leg = (x, off, col, w, tuck) => {   // from the hip down: thigh and shin, swinging when it walks, folded up in flight
-    const len = (L + bh * 0.6) / 2, hy = by + bh * 0.4;
-    const a1 = fly ? tuck * 0.9 : run ? Math.sin(ph + off) * 0.5 : 0, a2 = fly ? -tuck * 0.7 : a1 - (run ? Math.max(0, Math.sin(ph + off + 1.6)) * 0.9 * tuck : 0);
-    const kx = x + Math.sin(a1) * len, ky = hy + Math.cos(a1) * len, fx = kx + Math.sin(a2) * len, fy = ky + Math.cos(a2) * len;
-    ctx.strokeStyle = col; ctx.lineWidth = w; seg(x, hy, kx, ky); seg(kx, ky, fx, fy); ctx.fillStyle = c.hoof; circle(fx + 1, fy - 1, w * 0.55);
+  const vg = (y0, y1, cols) => { const g = ctx.createLinearGradient(0, y0, 0, y1); cols.forEach((col, i) => g.addColorStop(i / (cols.length - 1), col)); return g; };
+  const shape = pts => { ctx.beginPath(); ctx.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]); ctx.closePath(); };
+  const seg = (x1, y1, x2, y2) => { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); };
+  const edge = (w = 1.1, a = 0.55) => { ctx.save(); ctx.globalAlpha *= a; ctx.strokeStyle = ink; ctx.lineWidth = w; ctx.stroke(); ctx.restore(); };
+  const qb = (x0, y0, cx, cy, x1, y1, u) => [(1 - u) * (1 - u) * x0 + 2 * u * (1 - u) * cx + u * u * x1, (1 - u) * (1 - u) * y0 + 2 * u * (1 - u) * cy + u * u * y1];
+  const along = (x0, y0, cx, cy, x1, y1, n) => { const out = []; for (let i = 0; i <= n; i++) out.push(...qb(x0, y0, cx, cy, x1, y1, i / n)); return out; };
+  const limb = (pts, ws, fill) => {   // a tapered limb (or neck, or tail) through points [x0, y0, x1, y1, ...], ws = its width at each point
+    ctx.fillStyle = fill;
+    for (let i = 0; i + 3 < pts.length; i += 2) {
+      const x0 = pts[i], y0 = pts[i + 1], x1 = pts[i + 2], y1 = pts[i + 3], w0 = ws[i / 2] / 2, w1 = ws[i / 2 + 1] / 2, a = Math.atan2(y1 - y0, x1 - x0), nx = -Math.sin(a), ny = Math.cos(a);
+      shape([x0 + nx * w0, y0 + ny * w0, x1 + nx * w1, y1 + ny * w1, x1 - nx * w1, y1 - ny * w1, x0 - nx * w0, y0 - ny * w0]); ctx.fill();
+      circle(x1, y1, w1);
+    }
+    circle(pts[0], pts[1], ws[0] / 2);
   };
-  const tw = Math.sin(t * 3 + seed) * 0.15 + (run ? Math.sin(ph) * 0.1 : 0);
+  const lerpW = (n, a, b) => Array.from({ length: n }, (_, i) => a + (b - a) * i / (n - 1));
+  const eye = (x, y, r, glow, slit) => {
+    if (glow) { glowOn(glow, r * 4); ctx.fillStyle = glow; circle(x, y, r); glowOff(); ctx.fillStyle = dark; if (slit) ctx.fillRect(x - r * 0.18, y - r * 0.8, r * 0.36, r * 1.6); else circle(x + r * 0.15, y, r * 0.45); }
+    else { ctx.fillStyle = dark; circle(x, y, r); }
+    ctx.fillStyle = 'rgba(255,255,255,.9)'; circle(x + r * 0.35, y - r * 0.38, r * 0.34);
+  };
+  const leaf = (x, y, len, ang, w, col) => {   // one feather or tuft, from its root at x, y
+    const ex = x + Math.cos(ang) * len, ey = y + Math.sin(ang) * len, nx = -Math.sin(ang) * w, ny = Math.cos(ang) * w, mx = (x + ex) / 2, my = (y + ey) / 2;
+    ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(mx + nx, my + ny, ex, ey); ctx.quadraticCurveTo(mx - nx, my - ny, x, y); ctx.fill();
+  };
+  const spark = (x, y, r, col) => { ctx.fillStyle = col; shape([x, y - r, x + r * 0.28, y - r * 0.28, x + r, y, x + r * 0.28, y + r * 0.28, x, y + r, x - r * 0.28, y + r * 0.28, x - r, y, x - r * 0.28, y - r * 0.28]); ctx.fill(); };
+
+  // ── legs: thigh, shin and a foot of its kind; swinging when it walks, folded up in flight
+  const leg = (x, off, near, w, tuck) => {
+    const len = (L + bh * 0.6) / 2, hy = by + bh * 0.4, front = x > 0;
+    const sway = Math.sin(t * 2.5 + seed + off) * 0.06;   // in flight the front legs hang a little forward and the hind legs trail
+    const a1 = fly ? (front ? 0.35 : -0.7) + sway : run ? Math.sin(ph + off) * 0.5 : 0, a2 = fly ? (front ? -0.4 : 0.45) - sway : a1 - (run ? Math.max(0, Math.sin(ph + off + 1.6)) * 0.9 * tuck : 0);
+    const kx = x + Math.sin(a1) * len + (fly ? 0 : front ? 1.5 : -2.5), ky = hy + Math.cos(a1) * len, fx = kx + Math.sin(a2) * len, fy = ky + Math.cos(a2) * len;
+    const col = near ? c.body : c.dark, col2 = sh(col, -0.18);
+    if (k === 'gryphon' && front) {   // an eagle's leg: feathered thigh, scaly gold shin, black talons
+      limb([x, hy, kx, ky], [w * 2, w * 1.3], near ? c.mane : sh(c.mane, -0.3));
+      limb([kx, ky, fx, fy - 1], [w * 0.8, w * 0.6], near ? c.hoof : sh(c.hoof, -0.3));
+      ctx.strokeStyle = dark; ctx.lineWidth = 1.4; for (const d of [-1, 0.2, 1.3]) { ctx.beginPath(); ctx.moveTo(fx, fy - 1); ctx.quadraticCurveTo(fx + d * 3, fy - 1, fx + d * 3.6 + 1, fy + 0.6); ctx.stroke(); }
+      return;
+    }
+    limb([x, hy, kx, ky, fx, fy - w * 0.5], [w * (biped ? 2.4 : 1.9), w * 1.05, w * 0.72], vg(hy, fy, [col, col2]));
+    ctx.save(); ctx.globalAlpha *= near ? 0.16 : 0.07; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = w * 0.2; seg(x + w * 0.5, hy + 2, kx + w * 0.3, ky); ctx.restore();   // light down its front
+    if (k === 'horse' || k === 'ram') {   // a hoof, and a shaggy fetlock on the pony
+      if (k === 'horse' && !M.armor) { ctx.fillStyle = near ? c.mane : sh(c.mane, -0.2); shape([fx - w * 0.9, fy - w * 1.7, fx + w * 0.9, fy - w * 1.6, fx + w * 1.1, fy - w * 0.6, fx - w * 1.2, fy - w * 0.5]); ctx.fill(); }
+      ctx.fillStyle = vg(fy - w, fy, [sh(c.hoof, 0.25), c.hoof]); shape([fx - w * 0.62, fy - w * 0.95, fx + w * 0.62, fy - w * 0.95, fx + w * 0.92, fy, fx - w * 0.78, fy]); ctx.fill();
+      if (M.armor) { ctx.fillStyle = vg(fy - w * 2.4, fy - w, ['#e8eef4', '#7a8490']); rr(fx - w * 0.75, fy - w * 2.4, w * 1.5, w * 1.4, 1.5); ctx.fill(); }
+    } else if (k === 'wolf' || k === 'cat' || (k === 'gryphon' && !front)) {   // a padded paw with toes
+      ctx.fillStyle = col2; oval(fx + w * 0.45, fy - w * 0.42, w * 0.95, w * 0.5);
+      ctx.strokeStyle = sh(col2, -0.35); ctx.lineWidth = 0.8; for (const d of [0.1, 0.6]) seg(fx + w * (0.4 + d), fy - w * 0.75, fx + w * (0.45 + d), fy - w * 0.05);
+    } else if (k === 'raptor' || k === 'drake') {   // three toes forward and a hooked claw
+      ctx.strokeStyle = col2; ctx.lineWidth = w * 0.42; seg(fx, fy - 1.5, fx + w * 1.5, fy - 0.6); seg(fx, fy - 1.5, fx + w * 1.0, fy - 0.2); seg(fx, fy - 1.5, fx - w * 0.6, fy - 0.4);
+      ctx.fillStyle = k === 'drake' ? dark : '#e8e0c8'; for (const [dx, dy] of [[1.5, -0.6], [1.0, -0.2]]) shape([fx + w * dx, fy + dy - 1, fx + w * dx + 2.6, fy + dy + 0.3, fx + w * dx, fy + dy + 0.8]), ctx.fill();
+      if (k === 'raptor') { ctx.strokeStyle = '#e8e0c8'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(fx + 1, fy - 2.5); ctx.quadraticCurveTo(fx + 3.5, fy - 6.5, fx + 1.5, fy - 7.5); ctx.stroke(); }   // the sickle claw
+    }
+  };
+
+  // ── wings: a gryphon's feathers, a drake's membrane; both behind the rider
   const wing = far => {
-    const f = Math.sin(t * (mv ? 8 : 2.5) + seed), col = far ? shade(c.wing, -0.3) : c.wing;
+    const f = Math.sin(t * (mv ? 8 : 2.5) + seed), dim = far ? -0.3 : 0;
     ctx.save(); ctx.translate(-bx * 0.1 + (far ? 5 : 0), top + 4); ctx.rotate(-f * 0.4 - (far ? 0.2 : 0));
-    if (k === 'drake') { ctx.fillStyle = col; poly([0, 0, -8, -40, -26, -46, -24, -32, -38, -30, -31, -17, -42, -11, -28, -3, -32, 6]); ctx.strokeStyle = shade(c.wing, -0.45); ctx.lineWidth = 2; seg(0, 0, -26, -46); seg(0, 0, -38, -30); seg(0, 0, -42, -11); }
-    else for (let i = 0; i < 4; i++) { ctx.fillStyle = i % 2 ? col : (far ? shade(c.belly, -0.3) : c.belly); poly([0, 0, -6 - i * 9, -42 + i * 9, -15 - i * 9, -36 + i * 10, -4, 4]); }
+    if (k === 'drake') {
+      const W = sh(c.wing, dim), bone = sh(c.wing, -0.5 + dim), tips = [[-30, -50], [-46, -34], [-48, -14], [-34, 4]], wr = [-14, -40];
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(wr[0], wr[1]);
+      ctx.lineTo(...tips[0]); ctx.quadraticCurveTo(-32, -38, ...tips[1]); ctx.quadraticCurveTo(-38, -22, ...tips[2]); ctx.quadraticCurveTo(-34, -8, ...tips[3]); ctx.quadraticCurveTo(-16, 0, 0, 6); ctx.closePath();
+      const g = ctx.createLinearGradient(0, 0, -44, -36); g.addColorStop(0, sh(W, -0.15)); g.addColorStop(0.55, W); g.addColorStop(1, sh(W, 0.22)); ctx.fillStyle = g; ctx.fill(); edge(1, 0.5);
+      if (!far && c.glow) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= 0.18 + 0.1 * Math.sin(t * 3 + seed); ctx.strokeStyle = c.glow; ctx.lineWidth = 0.9; for (const [x, y] of tips) { ctx.beginPath(); ctx.moveTo(wr[0], wr[1]); ctx.quadraticCurveTo((wr[0] + x) / 2 + 3, (wr[1] + y) / 2 + 4, x, y); ctx.stroke(); } ctx.restore(); }   // embers glowing in its veins
+      ctx.strokeStyle = bone; ctx.lineWidth = 3; seg(0, 0, wr[0], wr[1]); ctx.lineWidth = 1.8; for (const [x, y] of tips) seg(wr[0], wr[1], x, y);
+      ctx.fillStyle = sh(c.mane, dim - 0.2); shape([wr[0] - 1, wr[1] - 1, wr[0] + 2, wr[1] - 7, wr[0] + 2.5, wr[1]]); ctx.fill();   // the claw on its wrist
+    } else {
+      const W = sh(c.wing, dim), C2 = sh(c.belly, dim), lt = sh(c.wing, 0.2 + dim);
+      for (let i = 0; i < 7; i++) {   // the long flight feathers, fanned from the hand of the wing
+        const u = i / 6, x = -20 + u * 16, y = -40 + u * 30, ang = -2.15 - u * 0.9 - f * 0.08, len = 24 - u * 8;
+        leaf(x, y, len, ang, 4, i % 2 ? W : lt); ctx.save(); ctx.globalAlpha *= 0.4; ctx.strokeStyle = sh(W, -0.4); ctx.lineWidth = 0.7; seg(x, y, x + Math.cos(ang) * len * 0.9, y + Math.sin(ang) * len * 0.9); ctx.restore();
+      }
+      ctx.fillStyle = vg(-44, 4, [sh(C2, 0.1), C2]); ctx.beginPath(); ctx.moveTo(2, 4); ctx.quadraticCurveTo(-4, -30, -22, -44); ctx.quadraticCurveTo(-22, -24, -8, 2); ctx.closePath(); ctx.fill(); edge(0.9, 0.4);   // the arm and its small feathers
+      for (let i = 0; i < 5; i++) { const u = i / 4; leaf(-3 - u * 13, -6 - u * 28, 9, -2.4, 2.4, sh(C2, -0.12)); }
+    }
     ctx.restore();
   };
+
+  // ───────── behind the rider ─────────
   if (layer === 'back') {
-    if (biped) leg(-bx * 0.1 + 3, Math.PI, c.dark, lw, -1); else { leg(bx * 0.55 + 3, Math.PI, c.dark, lw, 1); leg(-bx * 0.55 + 3, 0, c.dark, lw, -1); }
+    if (biped) leg(-bx * 0.1 + 3, Math.PI, false, lw, -1); else { leg(bx * 0.55 + 3, Math.PI, false, lw, 1); leg(-bx * 0.55 + 3, 0, false, lw, -1); }
     ctx.save(); ctx.translate(-bx * 0.9, by - bh * 0.3); ctx.rotate(tw);   // the tail
-    if (k === 'horse') { ctx.fillStyle = c.mane; poly([0, -3, -12, 2, -16, 22, -10, 26, -6, 10, 2, 4]); }
-    else if (k === 'wolf') { ctx.rotate(-0.5); ctx.fillStyle = c.dark; oval(-12, 0, 13, 5.5); ctx.fillStyle = c.belly; oval(-21, 0, 5, 3.5); }
-    else if (k === 'ram') { ctx.fillStyle = c.belly; circle(-2, 0, 4.5); }
-    else if (k === 'raptor') { ctx.fillStyle = c.body; poly([4, -6, -36, -8, -44, -6, 4, 6]); ctx.fillStyle = c.belly; poly([4, 2, -38, -5, 4, 6]); }
-    else if (k === 'cat' || k === 'gryphon') { ctx.strokeStyle = c.body; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(-18, 2, -22, -16); ctx.stroke(); ctx.fillStyle = k === 'cat' ? c.mane : c.dark; oval(-22, -17, 3.5, 4.5); }
-    else if (k === 'drake') { ctx.fillStyle = c.body; poly([4, -7, -24, -2, -46, -12, -50, -10, -26, 6, 4, 7]); ctx.fillStyle = c.mane; poly([-46, -12, -58, -18, -54, -6, -50, -10]); }
+    if (k === 'horse') {
+      for (let i = 0; i < 6; i++) {   // long strands, swishing
+        const s = (i - 2.5) * 1.6, sway = Math.sin(t * 2.4 + seed + i * 0.6) * 2 + (run ? Math.sin(ph + i) * 3 : 0);
+        ctx.strokeStyle = i % 2 ? c.mane : sh(c.mane, 0.18); ctx.lineWidth = 3.2 - Math.abs(i - 2.5) * 0.35;
+        ctx.beginPath(); ctx.moveTo(0, -2); ctx.bezierCurveTo(-8 + s, 0, -14 + s + sway * 0.5, 10, -12 + s * 1.4 + sway, 26 - Math.abs(s));
+        ctx.stroke();
+      }
+      ctx.fillStyle = c.mane; circle(-1, -1, 3.2);
+    } else if (k === 'wolf') {   // a bushy tail with a pale tip
+      ctx.rotate(-0.45); ctx.fillStyle = vg(-7, 7, [sh(c.body, 0.1), c.dark]); ctx.beginPath(); ctx.moveTo(2, -3); ctx.quadraticCurveTo(-10, -8, -24, -2); ctx.quadraticCurveTo(-28, 1, -24, 4); ctx.quadraticCurveTo(-10, 7, 2, 3); ctx.closePath(); ctx.fill(); edge(0.9, 0.4);
+      for (let i = 0; i < 3; i++) leaf(-7 - i * 6, 4.5, 3.5, 2.2, 1.4, c.dark);
+      ctx.fillStyle = c.belly; ctx.beginPath(); ctx.moveTo(-18, -4); ctx.quadraticCurveTo(-29, 0, -18, 4); ctx.quadraticCurveTo(-21, 0, -18, -4); ctx.fill();
+    } else if (k === 'ram') { ctx.fillStyle = c.belly; circle(-2, 0, 5); ctx.fillStyle = c.mane; circle(-3.5, 1.5, 3); }
+    else if (k === 'raptor') {   // long and stiff, banded, with quills at the end
+      const p = along(4, 0, -16, -5, -34, -7 + Math.sin(t * 2 + seed) * 2, 5);
+      limb(p, lerpW(6, 13, 3), vg(-14, 6, [lite, c.body, c.dark]));
+      ctx.fillStyle = c.dark; for (let i = 1; i < 5; i++) { const [x, y] = [p[i * 2], p[i * 2 + 1]], w = 12 - i * 1.9; ctx.save(); ctx.globalAlpha *= 0.7; ctx.fillRect(x - 1.4, y - w / 2, 2.8, w * 0.6); ctx.restore(); }
+      for (let i = 0; i < 3; i++) leaf(p[10], p[11], 9 - i, Math.PI + (i - 1) * 0.35, 1.8, i === 1 ? c.mane : sh(c.mane, -0.25));
+    } else if (k === 'cat' || k === 'gryphon') {   // a long curling tail; a cat's banded, a gryphon's with a tuft
+      const p = along(0, 0, -20, 4, -24, -16 + Math.sin(t * 1.7 + seed) * 2, 6);
+      limb(p, lerpW(7, 5, 3), k === 'cat' ? c.body : c.dark);
+      if (k === 'cat') { ctx.strokeStyle = c.mane; ctx.lineWidth = 1.8; for (let i = 2; i < 7; i++) { const x = p[i * 2], y = p[i * 2 + 1], a = Math.atan2(y - p[i * 2 - 1], x - p[i * 2 - 2]) + Math.PI / 2, w = 2.6 - i * 0.15; seg(x - Math.cos(a) * w, y - Math.sin(a) * w, x + Math.cos(a) * w, y + Math.sin(a) * w); } }   // bands round it
+      else for (let i = 0; i < 4; i++) leaf(p[12], p[13], 7, -1.9 + i * 0.4, 2, i % 2 ? c.dark : sh(c.dark, -0.25));
+    } else if (k === 'drake') {   // heavy, spiked, and a spade at the end
+      const p = along(4, 0, -20, 4, -36, -8 + Math.sin(t * 1.6 + seed) * 3, 6);
+      ctx.fillStyle = c.mane; for (let i = 1; i < 6; i++) { const x = p[i * 2], y = p[i * 2 + 1], w = 14 - i * 1.8; shape([x - 2.5, y - w * 0.4, x, y - w * 0.4 - 4.5, x + 2, y - w * 0.4]); ctx.fill(); }
+      limb(p, lerpW(7, 14, 3), vg(-12, 8, [lite, c.body, c.dark]));
+      ctx.fillStyle = c.belly; ctx.save(); ctx.globalAlpha *= 0.85; limb(p.map((v, i) => v + (i % 2 ? 3 : 0)), lerpW(7, 6, 1.2), c.belly); ctx.restore();
+      ctx.fillStyle = sh(c.mane, -0.1); const ex = p[12], ey = p[13]; shape([ex + 1, ey, ex - 8, ey - 7, ex - 13, ey + 1, ex - 7, ey + 6]); ctx.fill(); edge(0.8, 0.5);
+    }
     ctx.restore();
-    if (M.wing) { wing(true); wing(false); }   // both wings behind the rider
+    if (M.wing) { wing(true); wing(false); }
     return;
   }
-  ctx.fillStyle = c.body;   // the body
-  if (biped) { ctx.save(); ctx.translate(0, by); ctx.rotate(-0.12); oval(0, 0, bx, bh); ctx.fillStyle = c.belly; oval(2, bh * 0.45, bx * 0.75, bh * 0.42); ctx.restore(); }
-  else { oval(0, by, bx, bh); ctx.fillStyle = c.belly; oval(0, by + bh * 0.5, bx * 0.78, bh * 0.42); }
-  ctx.fillStyle = 'rgba(255,255,255,.12)'; oval(-bx * 0.1, by - bh * 0.5, bx * 0.7, bh * 0.32);
-  if (k === 'ram') { ctx.fillStyle = c.belly; for (let i = 0; i < 6; i++) circle(-bx * 0.8 + i * bx * 0.32, top + 3 + (i % 2) * 2, 6); }
-  if (k === 'cat') { ctx.strokeStyle = c.mane; ctx.lineWidth = 2.5; for (const x of [-20, -10, 12, 22]) { ctx.beginPath(); ctx.moveTo(x, top + 2); ctx.quadraticCurveTo(x - 4, by - 2, x + 1, by + 4); ctx.stroke(); } }
-  if (k === 'drake') { ctx.fillStyle = c.mane; for (let i = 0; i < 3; i++) { const x = -bx * 0.85 + i * 9; poly([x, top + 3, x + 4, top - 6, x + 8, top + 3]); } }
-  if (biped) leg(-bx * 0.1, 0, c.body, lw, -1); else { leg(bx * 0.55, 0, c.body, lw, 1); leg(-bx * 0.55, Math.PI, c.body, lw, -1); }
-  if (M.armor) { ctx.fillStyle = shade(trim, -0.15); rr(-bx * 0.95, by - bh * 0.25, bx * 1.9, bh * 1.05, 5); ctx.fill(); ctx.fillStyle = '#e6c35a'; ctx.fillRect(-bx * 0.95, by + bh * 0.72, bx * 1.9, 2.5); }
-  ctx.fillStyle = trim; rr(-12, top - 1, 24, bh + 5, 3); ctx.fill(); ctx.fillStyle = shade(trim, -0.35); ctx.fillRect(-12, top + bh + 2, 24, 2.5);   // the saddle cloth
-  ctx.fillStyle = '#5a3a22'; rr(-11, top - 4, 22, 6, 3); ctx.fill();
-  const bob = run ? Math.sin(ph * 2) * 1.5 : 0, dark = '#16100e';
+
+  // ───────── in front of the rider ─────────
+  const slim = k === 'wolf' || k === 'cat' ? 0.62 : 0.85;
+  const bodyPath = () => {
+    ctx.beginPath(); ctx.moveTo(-bx, by + bh * 0.1);
+    ctx.bezierCurveTo(-bx * 1.03, by - bh * 0.7, -bx * 0.76, top - bh * 0.06, -bx * 0.45, top + bh * 0.02);   // the rump
+    ctx.quadraticCurveTo(0, top + bh * 0.24, bx * 0.5, top - bh * 0.02);   // the back, dipping a little under the saddle
+    ctx.bezierCurveTo(bx * 0.86, top + bh * 0.04, bx * 1.07, by - bh * 0.42, bx * 1.02, by + bh * 0.15);   // the shoulder and the chest
+    ctx.bezierCurveTo(bx * 0.98, by + bh * 0.86, bx * 0.62, by + bh * 1.02, bx * 0.2, by + bh * 0.96);   // the girth
+    ctx.quadraticCurveTo(-bx * 0.3, by + bh * slim, -bx * 0.62, by + bh * (slim + 0.1));   // the belly tucks up to the flank
+    ctx.bezierCurveTo(-bx * 0.95, by + bh * 0.95, -bx * 1.01, by + bh * 0.6, -bx, by + bh * 0.1); ctx.closePath();
+  };
+  ctx.save(); if (biped) { ctx.translate(0, by); ctx.rotate(-0.12); ctx.translate(0, -by); }
+  if (k === 'drake' || k === 'raptor') { ctx.fillStyle = c.mane; for (let i = 0; i < 5; i++) { const x = -bx * 0.85 + i * bx * 0.3; if (Math.abs(x) > 12) { shape([x - 3, top + 3, x, top - (k === 'drake' ? 7 : 4), x + 3, top + 3]); ctx.fill(); } } }   // spikes or quills along the spine
+  bodyPath(); ctx.fillStyle = vg(top, by + bh, [lite, c.body, c.dark]); ctx.fill();
+  ctx.save(); bodyPath(); ctx.clip();
+  ctx.fillStyle = vg(by, by + bh, [c.belly, sh(c.belly, -0.12)]); oval(bx * 0.05, by + bh * 0.82, bx * 0.82, bh * 0.45);   // the belly
+  if (k === 'wolf') { ctx.fillStyle = sh(c.dark, -0.1); ctx.save(); ctx.globalAlpha *= 0.6; oval(-bx * 0.1, top + bh * 0.15, bx * 0.85, bh * 0.5); ctx.restore(); }   // a darker saddle of fur
+  if (k === 'horse' && !M.armor) { ctx.fillStyle = sh(c.body, 0.12); ctx.save(); ctx.globalAlpha *= 0.5; for (let i = 0; i < 9; i++) circle(-bx * 0.8 + frac(i * 0.37 + 0.1) * bx * 0.6, by - bh * 0.3 + frac(i * 0.61) * bh * 0.9, 1.8); ctx.restore(); }   // dapples on its rump
+  if (k === 'raptor') { ctx.fillStyle = c.dark; ctx.save(); ctx.globalAlpha *= 0.65; for (let i = 0; i < 5; i++) { const x = -bx * 0.8 + i * bx * 0.38; shape([x, top - 2, x + 4.5, top - 2, x + 2, by + bh * 0.2, x - 1.5, by + bh * 0.2]); ctx.fill(); } ctx.restore(); }   // tiger bands
+  if (k === 'cat') { ctx.strokeStyle = c.mane; ctx.lineWidth = 2.4; for (const x of [-bx * 0.75, -bx * 0.5, -bx * 0.25, bx * 0.35, bx * 0.6]) { ctx.beginPath(); ctx.moveTo(x, top); ctx.quadraticCurveTo(x - 5, by - 2, x + 1, by + bh * 0.3); ctx.stroke(); } }
+  if (k === 'gryphon') {   // the front half is feathered: white plumage over the chest, scalloped
+    ctx.fillStyle = vg(top, by + bh, ['#ffffff', c.mane, sh(c.mane, -0.18)]); ctx.beginPath(); ctx.moveTo(bx * 0.05, top - 4); ctx.quadraticCurveTo(-bx * 0.05, by + 2, bx * 0.2, by + bh + 4); ctx.lineTo(bx * 1.2, by + bh + 4); ctx.lineTo(bx * 1.2, top - 4); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = sh(c.mane, -0.22); ctx.lineWidth = 0.9; for (let r = 0; r < 3; r++) for (let i = 0; i < 4; i++) { const x = bx * (0.25 + i * 0.22) + (r % 2) * 3, y = by - bh * 0.5 + r * bh * 0.55; ctx.beginPath(); ctx.arc(x, y, 3, 0.2, Math.PI - 0.2); ctx.stroke(); }
+  }
+  if (k === 'drake') {   // scales, and plates under its belly
+    ctx.strokeStyle = sh(c.body, -0.3); ctx.lineWidth = 0.9; ctx.save(); ctx.globalAlpha *= 0.55;
+    for (let r = 0; r < 3; r++) for (let i = 0; i < 9; i++) { const x = -bx * 0.9 + i * bx * 0.23 + (r % 2) * bx * 0.11, y = top + 3 + r * bh * 0.42; ctx.beginPath(); ctx.arc(x, y, 3.2, 0.25, Math.PI - 0.25); ctx.stroke(); }
+    ctx.restore(); ctx.strokeStyle = sh(c.belly, -0.3); ctx.lineWidth = 1; for (let i = 0; i < 7; i++) { const x = -bx * 0.55 + i * bx * 0.22; seg(x, by + bh * 0.45, x - 1.5, by + bh * 1.1); }
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= 0.22 + 0.12 * Math.sin(t * 3 + seed); const fg = ctx.createRadialGradient(bx * 0.75, by + bh * 0.3, 1, bx * 0.75, by + bh * 0.3, bh * 1.3); fg.addColorStop(0, c.glow); fg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = fg; ctx.fillRect(-bx, top, bx * 2.2, bh * 2.2); ctx.restore();   // the fire in its chest
+  }
+  ctx.fillStyle = vg(by + bh * 0.3, by + bh, ['rgba(0,0,0,0)', 'rgba(0,0,0,.3)']); ctx.fillRect(-bx * 1.1, by, bx * 2.3, bh * 1.2);   // shadow underneath
+  ctx.save(); ctx.globalAlpha *= 0.16; ctx.fillStyle = '#ffffff'; oval(-bx * 0.15, top + bh * 0.3, bx * 0.75, bh * 0.28); ctx.restore();   // sheen along the back
+  ctx.restore();
+  bodyPath(); edge(1.3, 0.6);
+  if (k === 'ram') {   // a fleece that puffs past the outline
+    for (let i = 0; i < 9; i++) {
+      const u = i / 8, x = -bx * 0.95 + u * bx * 1.75, y = top + 3 + Math.sin(u * Math.PI) * -1.5 + (i % 2) * 2.5, r = 6.2 - Math.abs(u - 0.5) * 2;
+      ctx.fillStyle = vg(y - r, y + r, [sh(c.belly, 0.06), c.belly, c.mane]); circle(x, y, r);
+      ctx.strokeStyle = sh(c.mane, -0.18); ctx.lineWidth = 0.8; ctx.beginPath(); ctx.arc(x, y + 0.5, r * 0.45, 0.6, 3.4); ctx.stroke();
+    }
+    for (let i = 0; i < 6; i++) { const x = -bx * 0.85 + i * bx * 0.35, y = by + bh * 0.25 + (i % 2) * 3; ctx.fillStyle = vg(y - 5, y + 5, [c.belly, c.mane]); circle(x, y, 5); }
+  }
+  ctx.restore();
+  if (biped) leg(-bx * 0.1, 0, true, lw, -1); else { leg(bx * 0.55, 0, true, lw, 1); leg(-bx * 0.55, Math.PI, true, lw, -1); }
+
+  if (M.armor) {   // barding: a caparison in the rider's colour with a gold hem, plate over the rump
+    ctx.fillStyle = vg(top, by + bh * 1.25, [sh(trim, 0.15), trim, sh(trim, -0.4)]);
+    ctx.beginPath(); ctx.moveTo(-bx * 0.98, by - bh * 0.45);
+    for (let i = 0; i <= 6; i++) { const x = -bx * 0.98 + i * bx * 1.96 / 6, y = by + bh * 1.05 + (run ? Math.sin(ph + i) * 1.2 : 0); ctx.lineTo(x, y - 3); ctx.quadraticCurveTo(x + bx * 0.16, y + 3, x + bx * 0.33, y - 3); }
+    ctx.lineTo(bx * 1.0, by - bh * 0.3); ctx.quadraticCurveTo(0, by - bh * 0.05, -bx * 0.98, by - bh * 0.45); ctx.fill(); edge(1, 0.5);
+    ctx.strokeStyle = gold; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(-bx * 0.98, by + bh * 0.8); ctx.quadraticCurveTo(0, by + bh * 0.95, bx, by + bh * 0.82); ctx.stroke();
+    ctx.fillStyle = gold; circle(-bx * 0.45, by + bh * 0.25, 4.2); ctx.fillStyle = sh(trim, -0.3); circle(-bx * 0.45, by + bh * 0.25, 2.6); ctx.fillStyle = gold; spark(-bx * 0.45, by + bh * 0.25, 2, gold);   // a crest on the flank
+    ctx.fillStyle = vg(top - 2, by, ['#eef3f8', '#aab4c0', '#6a7480']); ctx.beginPath(); ctx.moveTo(-bx * 1.0, by - bh * 0.4); ctx.quadraticCurveTo(-bx * 0.95, top - 2, -bx * 0.5, top); ctx.lineTo(-bx * 0.35, by - bh * 0.3); ctx.quadraticCurveTo(-bx * 0.7, by - bh * 0.2, -bx * 1.0, by - bh * 0.4); ctx.fill(); edge(1, 0.5);
+  }
+
+  // ── the saddle: a blanket in the rider's colour, the leather seat, a girth and a stirrup
+  const sy = top + bh * 0.2;
+  ctx.fillStyle = vg(sy - 3, sy + bh + 4, [sh(trim, 0.2), trim, sh(trim, -0.35)]);
+  ctx.beginPath(); ctx.moveTo(-14, sy - 2); ctx.lineTo(13, sy - 2); ctx.lineTo(14, sy + bh * 0.85); ctx.lineTo(0, sy + bh + 3.5); ctx.lineTo(-14, sy + bh * 0.85); ctx.closePath(); ctx.fill(); edge(1, 0.5);
+  ctx.strokeStyle = gold; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(-12, sy + bh * 0.7); ctx.lineTo(0, sy + bh + 1); ctx.lineTo(12, sy + bh * 0.7); ctx.stroke();
+  ctx.fillStyle = '#3a2616'; ctx.fillRect(3, sy + bh * 0.6, 3.2, by + bh * 0.92 - sy - bh * 0.6);   // the girth
+  ctx.fillStyle = vg(sy - 9, sy + 3, ['#a06a3e', '#6a4226', '#3a2414']);
+  ctx.beginPath(); ctx.moveTo(-13, sy + 2); ctx.quadraticCurveTo(-14.5, sy - 8, -9.5, sy - 8.5); ctx.quadraticCurveTo(-5, sy - 2.5, 3, sy - 2.5); ctx.quadraticCurveTo(7.5, sy - 3, 8.5, sy - 9.5); ctx.quadraticCurveTo(13, sy - 9, 13, sy + 2); ctx.closePath(); ctx.fill(); edge(1, 0.6);
+  ctx.fillStyle = gold; circle(-10, sy - 6.5, 1.3); circle(10, sy - 7.5, 1.3); circle(-9, sy + 0.5, 0.9); circle(9, sy + 0.5, 0.9);
+  ctx.strokeStyle = '#3a2616'; ctx.lineWidth = 1.5; seg(0, sy + 1, 0.5, sy + 8 + bh * 0.4); ctx.strokeStyle = '#cfc8b8'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(0.5, sy + 10 + bh * 0.4, 2.4, 0, TAU); ctx.stroke();
+
+  // ───────── necks and heads ─────────
   if (k === 'horse') {
-    const hx = bx + 8, hy = top - 14 + bob;
-    ctx.fillStyle = c.body; poly([bx * 0.45, top + 4, bx * 0.95, by + 2, hx + 2, hy + 4, hx - 4, hy - 6]);
-    ctx.fillStyle = c.mane; poly([bx * 0.4, top + 3, hx - 6, hy - 8, hx - 3, hy - 4, bx * 0.5, top + 7]);
-    ctx.save(); ctx.translate(hx + 3, hy + 1); ctx.rotate(0.55); ctx.fillStyle = c.body; oval(0, 0, 13, 6.5); ctx.fillStyle = c.dark; oval(9, 1, 5, 4.5); if (M.armor) { ctx.fillStyle = '#aab4c0'; rr(-7, -6.5, 14, 5, 2); ctx.fill(); } ctx.restore();
-    ctx.fillStyle = c.body; poly([hx - 4, hy - 5, hx - 2, hy - 14, hx + 1, hy - 5]);
-    ctx.fillStyle = dark; circle(hx + 2, hy - 1, 1.6);
-    if (M.armor) { ctx.fillStyle = '#aab4c0'; poly([bx * 0.55, top + 7, bx * 0.98, by + 4, bx * 1.08, by - 5, bx * 0.72, top + 3]); ctx.fillStyle = '#e6c35a'; circle(bx * 0.85, by - 1, 2.2); }
+    const hx = bx + 8, hy = top - 14 + bob, nod = run ? Math.sin(ph * 2) * 0.06 : Math.sin(t * 1.3 + seed) * 0.03;
+    ctx.beginPath(); ctx.moveTo(bx * 0.28, top + 5); ctx.quadraticCurveTo(bx * 0.62, top - 6, hx - 7, hy - 6); ctx.lineTo(hx + 1, hy + 5); ctx.quadraticCurveTo(bx * 0.96, top + 7, bx * 1.01, by + 4); ctx.lineTo(bx * 0.55, by); ctx.closePath();
+    ctx.fillStyle = vg(hy - 6, by + 4, [lite, c.body, c.dark]); ctx.fill(); edge();
+    if (M.armor) {   // the crinet: plates down its neck
+      for (let i = 0; i < 4; i++) { const [x, y] = qb(bx * 0.34, top + 3, bx * 0.62, top - 5, hx - 7, hy - 4, 0.12 + i * 0.24); ctx.save(); ctx.translate(x, y); ctx.rotate(-0.9); ctx.fillStyle = vg(-4, 4, ['#eef3f8', '#9aa4b0', '#5a6470']); rr(-5, -3.5, 10, 7, 2); ctx.fill(); edge(0.8, 0.6); ctx.fillStyle = gold; circle(0, 0, 1); ctx.restore(); }
+    } else for (let i = 7; i >= 0; i--) {   // the mane, in locks down its crest
+      const u = i / 7, [x, y] = qb(bx * 0.26, top + 4, bx * 0.62, top - 6, hx - 7, hy - 6, u), sw = Math.sin(t * 2 + seed + i) * 0.12 + (run ? -0.25 : 0);
+      leaf(x, y - 1, 9 + (i % 2) * 2, 2.35 + sw, 2.6, i % 2 ? c.mane : sh(c.mane, 0.2));
+    }
+    ctx.save(); ctx.translate(hx + 3, hy + 1); ctx.rotate(0.55 + nod);
+    ctx.beginPath(); ctx.moveTo(-9, -6); ctx.quadraticCurveTo(2, -9, 12, -5.5); ctx.quadraticCurveTo(17, -3.5, 17, 1.5); ctx.quadraticCurveTo(16.5, 6.5, 10, 6.5); ctx.quadraticCurveTo(2, 6.5, -4, 8); ctx.quadraticCurveTo(-11, 7, -11, 0); ctx.quadraticCurveTo(-11, -4, -9, -6); ctx.closePath();
+    ctx.fillStyle = vg(-8, 8, [lite, c.body, c.dark]); ctx.fill(); edge();
+    ctx.save(); ctx.globalAlpha *= 0.55; ctx.fillStyle = c.dark; oval(12, 1.5, 5.5, 4.6); ctx.fillStyle = 'rgba(0,0,0,.25)'; oval(-5, 3, 5.5, 4.5); ctx.restore();
+    if (!M.armor) { ctx.fillStyle = '#f2e6d0'; ctx.beginPath(); ctx.moveTo(-2, -7.5); ctx.quadraticCurveTo(6, -8, 13, -4.5); ctx.lineTo(12, -3); ctx.quadraticCurveTo(5, -5.5, -1, -5.5); ctx.closePath(); ctx.fill(); }   // a blaze
+    ctx.fillStyle = dark; oval(15, 0, 1.4, 1); ctx.strokeStyle = ink; ctx.lineWidth = 0.9; seg(11, 5.2, 16, 4.4);
+    if (M.armor) {   // the chanfron over its face, and a spike
+      ctx.fillStyle = vg(-8, 2, ['#f2f6fa', '#aab4c0', '#6a7480']); ctx.beginPath(); ctx.moveTo(-7, -7.5); ctx.quadraticCurveTo(3, -9.5, 12, -6); ctx.lineTo(13, -1); ctx.quadraticCurveTo(3, -1, -6, 1); ctx.closePath(); ctx.fill(); edge(0.9, 0.7);
+      ctx.strokeStyle = gold; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-6, 0.5); ctx.quadraticCurveTo(3, -1.5, 13, -1.2); ctx.stroke();
+      ctx.fillStyle = '#d8dee6'; shape([-1, -8.5, 1, -14, 3, -8.5]); ctx.fill();
+      ctx.fillStyle = dark; oval(-2, -3, 2.6, 2); eye(-2, -3, 1.4, '#ffe08a');
+    } else eye(-2, -2.8, 1.7);
+    ctx.strokeStyle = sh(trim, -0.25); ctx.lineWidth = 1.4; seg(8, -5.8, 8, 6.4); seg(-7, -6.5, 8, 2); ctx.strokeStyle = gold; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.arc(12, 5.2, 1.6, 0, TAU); ctx.stroke();   // the bridle
+    ctx.restore();
+    const r = 0.55 + nod, bitX = hx + 3 + Math.cos(r) * 12 - Math.sin(r) * 5.2, bitY = hy + 1 + Math.sin(r) * 12 + Math.cos(r) * 5.2;
+    ctx.strokeStyle = sh(trim, -0.35); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(bitX, bitY); ctx.quadraticCurveTo((bitX + 9) / 2, Math.max(bitY, sy) + 5, 9, sy - 6); ctx.stroke();   // the reins, up to the saddle
+    const ear = (x, y, col, inner) => { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x - 2.6, y + 2); ctx.quadraticCurveTo(x - 2.8, y - 6, x + 0.5, y - 9.5); ctx.quadraticCurveTo(x + 2.8, y - 4, x + 2.6, y + 2); ctx.closePath(); ctx.fill(); if (inner) { ctx.fillStyle = sh(c.dark, -0.3); oval(x + 0.2, y - 2.5, 1, 3.5); } };
+    ear(hx - 1, hy - 6, c.dark, false); ear(hx - 4, hy - 6.5, c.body, true);
+    if (M.armor) for (let i = 0; i < 3; i++) leaf(hx - 4, hy - 9, 11 - i * 1.5, -2.2 - i * 0.3 + Math.sin(t * 3 + seed + i) * 0.08, 2.4, i === 1 ? sh(trim, 0.25) : trim);   // a plume
+    else { ctx.fillStyle = c.mane; ctx.beginPath(); ctx.moveTo(hx - 6, hy - 8); ctx.quadraticCurveTo(hx + 2, hy - 7, hx + 1, hy - 1); ctx.quadraticCurveTo(hx - 2, hy - 4, hx - 6, hy - 4); ctx.fill(); }   // the forelock
   } else if (k === 'wolf') {
     const hx = bx + 6, hy = top - 4 + bob;
-    ctx.fillStyle = c.mane; poly([bx * 0.3, top + 2, hx - 2, hy - 6, hx + 4, hy + 8, bx * 0.7, by + 4]);
-    ctx.fillStyle = c.body; circle(hx, hy, 9); rr(hx + 2, hy - 1, 14, 8, 3); ctx.fill();
-    ctx.fillStyle = dark; circle(hx + 16, hy + 1, 2.2);
-    ctx.fillStyle = c.body; poly([hx - 6, hy - 5, hx - 4, hy - 17, hx + 1, hy - 7]); poly([hx - 1, hy - 7, hx + 3, hy - 18, hx + 5, hy - 6]);
-    glowOn('#ffd24a', 6); ctx.fillStyle = '#ffd24a'; circle(hx + 4, hy - 2, 1.8); glowOff();
+    ctx.beginPath(); ctx.moveTo(bx * 0.28, top + 3); ctx.quadraticCurveTo(bx * 0.7, top - 6, hx - 4, hy - 6); ctx.lineTo(hx + 3, hy + 7); ctx.quadraticCurveTo(bx * 0.97, by + 2, bx * 0.85, by + 5); ctx.lineTo(bx * 0.5, by); ctx.closePath();
+    ctx.fillStyle = vg(hy - 6, by + 4, [sh(c.mane, 0.2), c.mane, sh(c.mane, -0.25)]); ctx.fill(); edge();
+    for (let i = 0; i < 5; i++) { const u = i / 4, [x, y] = qb(hx + 3, hy + 7, bx * 0.97, by + 2, bx * 0.85, by + 5, u); leaf(x, y, 6, 1.9 - u * 0.4, 1.8, sh(c.mane, -0.08)); }   // the ruff under its throat
+    ctx.beginPath(); ctx.moveTo(hx - 8, hy - 2); ctx.quadraticCurveTo(hx - 6, hy - 10, hx + 2, hy - 9); ctx.quadraticCurveTo(hx + 8, hy - 7.5, hx + 10, hy - 3.5); ctx.lineTo(hx + 19, hy - 1.5); ctx.quadraticCurveTo(hx + 21.5, hy + 1, hx + 18, hy + 3); ctx.lineTo(hx + 9, hy + 5); ctx.quadraticCurveTo(hx + 2, hy + 10, hx - 5, hy + 6); ctx.quadraticCurveTo(hx - 9, hy + 3, hx - 8, hy - 2); ctx.closePath();
+    ctx.fillStyle = vg(hy - 10, hy + 8, [lite, c.body, c.dark]); ctx.fill(); edge();
+    ctx.fillStyle = c.belly; ctx.beginPath(); ctx.moveTo(hx + 5, hy + 1.5); ctx.lineTo(hx + 18, hy + 2.5); ctx.lineTo(hx + 9, hy + 5); ctx.quadraticCurveTo(hx + 3, hy + 8.5, hx - 2, hy + 6); ctx.closePath(); ctx.fill();
+    leaf(hx - 5, hy + 1, 7, 2.6, 2, c.body); leaf(hx - 5, hy + 4, 6, 2.2, 1.8, c.belly);   // cheek tufts
+    ctx.fillStyle = dark; oval(hx + 19, hy, 2.4, 1.9); ctx.fillStyle = 'rgba(255,255,255,.5)'; circle(hx + 19.6, hy - 0.8, 0.6);
+    ctx.strokeStyle = ink; ctx.lineWidth = 1; seg(hx + 17.5, hy + 3, hx + 9.5, hy + 4.6); ctx.fillStyle = '#f4f0e6'; shape([hx + 13, hy + 3.4, hx + 14.5, hy + 3.2, hx + 13.8, hy + 6]); ctx.fill();
+    const ear = (x, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x - 3.5, hy - 5); ctx.quadraticCurveTo(x - 2.5, hy - 14, x + 0.5, hy - 17); ctx.quadraticCurveTo(x + 3.5, hy - 11, x + 3.5, hy - 5); ctx.closePath(); ctx.fill(); };
+    ear(hx + 2.5, c.dark); ear(hx - 2.5, c.body); ctx.fillStyle = '#3a2a2a'; oval(hx - 2, hy - 9.5, 1.2, 3.5);
+    ctx.strokeStyle = sh(c.dark, -0.35); ctx.lineWidth = 1.3; seg(hx + 1, hy - 5.5, hx + 7, hy - 4.6);
+    eye(hx + 4, hy - 3, 1.8, '#ffd24a');
   } else if (k === 'ram') {
     const hx = bx + 5, hy = top - 2 + bob;
-    ctx.fillStyle = c.belly; circle(bx * 0.75, top + 2, 8);   // the wool of its neck
-    ctx.strokeStyle = c.horn; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(hx - 3, hy - 1, 7.5, -Math.PI * 0.9, Math.PI * 0.75); ctx.stroke(); ctx.lineWidth = 3.5; ctx.beginPath(); ctx.arc(hx - 3, hy - 1, 3.2, Math.PI * 0.75, Math.PI * 1.9); ctx.stroke();
-    ctx.save(); ctx.translate(hx + 7, hy + 3); ctx.rotate(0.5); ctx.fillStyle = c.dark; oval(0, 0, 11, 7); ctx.fillStyle = shade(c.dark, -0.3); oval(8, 1, 3, 3); ctx.restore();
-    ctx.fillStyle = dark; circle(hx + 5, hy, 1.7);
-    ctx.fillStyle = c.belly; circle(hx, hy - 7, 4.5);
+    const wool = (x, y, r) => { ctx.fillStyle = vg(y - r, y + r, [sh(c.belly, 0.06), c.belly, c.mane]); circle(x, y, r); ctx.strokeStyle = sh(c.mane, -0.18); ctx.lineWidth = 0.8; ctx.beginPath(); ctx.arc(x, y + 0.5, r * 0.45, 0.6, 3.4); ctx.stroke(); };
+    for (const [x, y, r] of [[bx * 0.55, top + 4, 8], [bx * 0.78, top + 1, 8], [bx * 0.92, by - 1, 7.5], [hx - 3, hy + 3, 6.5]]) wool(x, y, r);
+    ctx.save(); ctx.translate(hx + 6, hy + 3); ctx.rotate(0.55);
+    ctx.beginPath(); ctx.moveTo(-6, -6); ctx.quadraticCurveTo(4, -8, 11, -4); ctx.quadraticCurveTo(15, -1, 13, 3); ctx.quadraticCurveTo(10, 7, 2, 6); ctx.quadraticCurveTo(-6, 6, -7, 0); ctx.closePath();
+    ctx.fillStyle = vg(-8, 7, [sh(c.dark, 0.3), c.dark, sh(c.dark, -0.3)]); ctx.fill(); edge();
+    ctx.fillStyle = dark; oval(12, 0, 1.6, 1.1); ctx.strokeStyle = ink; ctx.lineWidth = 0.9; seg(9, 4.5, 13, 3); ctx.fillStyle = c.belly; shape([3, 5.5, 8, 5.5, 5, 10]); ctx.fill();   // nostril, mouth, a beard
+    ctx.restore();
+    ctx.fillStyle = sh(c.dark, -0.1); ctx.beginPath(); ctx.ellipse(hx - 6, hy + 1, 5, 2, 0.5, 0, TAU); ctx.fill();   // a floppy ear
+    ctx.fillStyle = '#e0b040'; circle(hx + 4, hy - 0.5, 1.9); ctx.fillStyle = dark; ctx.fillRect(hx + 2.6, hy - 0.9, 2.8, 0.9); ctx.fillStyle = 'rgba(255,255,255,.85)'; circle(hx + 4.6, hy - 1.3, 0.55);   // a goat's eye
+    wool(hx, hy - 7, 4.5);
+    const pts = [], ws = []; for (let i = 0; i <= 12; i++) { const s = i / 12, a = -1.4 - s * 4.3, r = 8.5 - s * 6; pts.push(hx - 4 + Math.cos(a) * r, hy + 1 + Math.sin(a) * r); ws.push(6 - s * 4.2); }
+    limb(pts, ws, vg(hy - 9, hy + 6, [sh(c.horn, 0.35), c.horn, sh(c.horn, -0.35)]));
+    ctx.strokeStyle = sh(c.horn, -0.45); ctx.lineWidth = 0.8; for (let i = 1; i < 12; i++) { const x = pts[i * 2], y = pts[i * 2 + 1], a = -1.4 - i / 12 * 4.3, w = ws[i] / 2; seg(x - Math.cos(a) * w, y - Math.sin(a) * w, x + Math.cos(a) * w, y + Math.sin(a) * w); }   // ridges on the horn
   } else if (k === 'raptor') {
     const hx = bx + 12, hy = top - 16 + bob * 1.4;
-    ctx.strokeStyle = c.body; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(bx * 0.6, by - 2); ctx.quadraticCurveTo(bx + 4, top - 2, hx - 2, hy + 2); ctx.stroke();
-    ctx.save(); ctx.translate(hx + 4, hy); ctx.rotate(0.15); ctx.fillStyle = c.body; rr(-8, -6, 22, 10, 4); ctx.fill(); ctx.fillStyle = c.belly; rr(-4, 1, 17, 4, 2); ctx.fill(); ctx.restore();
-    ctx.fillStyle = c.mane; poly([hx - 8, hy - 4, hx - 14, hy - 14, hx - 4, hy - 6, hx - 6, hy - 16, hx + 2, hy - 5]);
-    ctx.fillStyle = '#ffd24a'; circle(hx + 4, hy - 2, 1.8); ctx.fillStyle = dark; circle(hx + 4.5, hy - 2, 0.9);
-    ctx.strokeStyle = c.dark; ctx.lineWidth = 3; seg(bx * 0.6, by + 2, bx * 0.8, by + 8); seg(bx * 0.8, by + 8, bx * 0.95, by + 6);
+    const p = along(bx * 0.55, by - 2, bx + 4, top - 2, hx - 2, hy + 2, 5);
+    limb(p, lerpW(6, 13, 7.5), vg(hy, by, [lite, c.body, c.dark]));
+    ctx.save(); ctx.globalAlpha *= 0.85; limb(p.map((v, i) => v + (i % 2 ? 3 : 2)), lerpW(6, 6, 3), c.belly); ctx.restore();
+    ctx.fillStyle = c.dark; ctx.save(); ctx.globalAlpha *= 0.6; for (let i = 1; i < 5; i++) { ctx.beginPath(); ctx.arc(p[i * 2] - 1, p[i * 2 + 1] - 1, 2.6, Math.PI, TAU); ctx.fill(); } ctx.restore();
+    ctx.strokeStyle = c.dark; ctx.fillStyle = c.dark; limb([bx * 0.72, by + 1, bx * 0.9, by + 7, bx * 1.02, by + 5.5], [3.4, 2.4, 1.8], c.dark);   // a small arm
+    ctx.fillStyle = '#e8e0c8'; shape([bx * 1.02, by + 4.5, bx * 1.02 + 3, by + 6, bx * 1.02, by + 7]); ctx.fill();
+    for (let i = 0; i < 4; i++) leaf(hx - 4, hy - 4, 11 - i, -2.5 - i * 0.22 + Math.sin(t * 2 + seed + i) * 0.06, 2, i % 2 ? c.mane : sh(c.mane, 0.2));   // its crest of quills
+    ctx.save(); ctx.translate(hx + 4, hy); ctx.rotate(0.15);
+    ctx.beginPath(); ctx.moveTo(-9, -3); ctx.quadraticCurveTo(-6, -8.5, 2, -7.5); ctx.quadraticCurveTo(12, -6.5, 17, -2.5); ctx.quadraticCurveTo(18.5, -0.5, 16, 1); ctx.lineTo(-6, 2); ctx.closePath(); ctx.fillStyle = vg(-8, 2, [lite, c.body, sh(c.body, -0.1)]); ctx.fill(); edge();
+    ctx.beginPath(); ctx.moveTo(-6, 2); ctx.lineTo(16, 1); ctx.quadraticCurveTo(14, 4.5, 8, 5); ctx.quadraticCurveTo(-2, 6, -7, 4); ctx.closePath(); ctx.fillStyle = vg(1, 6, [c.belly, sh(c.belly, -0.2)]); ctx.fill(); edge();
+    ctx.fillStyle = '#f6f2e4'; for (let x = 1; x < 15; x += 2.6) shape([x, 1.4, x + 1.3, 1.3, x + 0.6, 3.2]), ctx.fill();
+    ctx.fillStyle = c.dark; ctx.save(); ctx.globalAlpha *= 0.6; for (const x of [-4, 3]) shape([x, -7.5, x + 3, -7.2, x + 2, -4, x - 0.5, -4.5]), ctx.fill(); ctx.restore();
+    ctx.fillStyle = dark; oval(14.5, -2.6, 1, 0.7);
+    ctx.strokeStyle = sh(c.dark, -0.3); ctx.lineWidth = 1.3; seg(-0.5, -6, 5, -5.2);
+    eye(2, -3.6, 2.1, '#ffd24a', true);
+    ctx.restore();
   } else if (k === 'cat') {
     const hx = bx + 6, hy = top - 3 + bob;
-    ctx.fillStyle = c.body; poly([bx * 0.5, top + 3, hx - 4, hy - 6, hx + 2, hy + 8, bx * 0.85, by + 5]);
-    circle(hx, hy, 10); ctx.fillStyle = c.belly; oval(hx + 7, hy + 3, 6, 4.5);
-    ctx.fillStyle = c.body; poly([hx - 8, hy - 4, hx - 6, hy - 15, hx - 1, hy - 8]); poly([hx - 1, hy - 8, hx + 3, hy - 16, hx + 6, hy - 6]);
-    ctx.fillStyle = '#ffffff'; poly([hx + 6, hy + 5, hx + 8, hy + 17, hx + 9.5, hy + 5]); poly([hx + 9.5, hy + 5, hx + 11, hy + 15, hx + 12.5, hy + 5]);
-    ctx.strokeStyle = c.mane; ctx.lineWidth = 2; seg(hx - 4, hy - 2, hx + 1, hy - 5); seg(hx - 7, hy + 2, hx - 2, hy + 1);
-    glowOn('#7ad8ff', 6); ctx.fillStyle = '#7ad8ff'; circle(hx + 4, hy - 2, 1.9); glowOff();
-    ctx.fillStyle = '#2a2a30'; circle(hx + 13, hy + 1, 1.8);
+    ctx.beginPath(); ctx.moveTo(bx * 0.4, top + 3); ctx.quadraticCurveTo(bx * 0.8, top - 4, hx - 5, hy - 6); ctx.lineTo(hx + 3, hy + 8); ctx.quadraticCurveTo(bx * 0.97, by + 3, bx * 0.87, by + 5); ctx.lineTo(bx * 0.5, by); ctx.closePath();
+    ctx.fillStyle = vg(hy - 6, by + 4, [lite, c.body, c.dark]); ctx.fill(); edge();
+    ctx.strokeStyle = c.mane; ctx.lineWidth = 2; for (const u of [0.35, 0.65]) { const [x, y] = qb(bx * 0.4, top + 3, bx * 0.8, top - 4, hx - 5, hy - 6, u); ctx.beginPath(); ctx.moveTo(x, y + 1); ctx.quadraticCurveTo(x + 4, y + 5, x + 2, y + 9); ctx.stroke(); }
+    ctx.fillStyle = c.belly; ctx.beginPath(); ctx.moveTo(hx - 6, hy + 1); ctx.lineTo(hx - 14, hy + 4); ctx.lineTo(hx - 8, hy + 6); ctx.lineTo(hx - 12, hy + 9.5); ctx.lineTo(hx - 3, hy + 9); ctx.closePath(); ctx.fill();   // the ruff of its cheeks
+    const ear = (x, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x - 4, hy - 6); ctx.quadraticCurveTo(x - 3, hy - 15, x + 1, hy - 15.5); ctx.quadraticCurveTo(x + 4, hy - 11, x + 3.5, hy - 5); ctx.closePath(); ctx.fill(); };
+    ear(hx + 3, c.dark); ear(hx - 3.5, c.body); ctx.fillStyle = '#c8a8b8'; oval(hx - 3, hy - 9.5, 1.3, 2.8); ctx.strokeStyle = c.body; ctx.lineWidth = 1; seg(hx - 2.5, hy - 15, hx - 1.5, hy - 19);
+    ctx.beginPath(); ctx.moveTo(hx - 9, hy); ctx.quadraticCurveTo(hx - 9, hy - 10.5, hx + 1, hy - 10.5); ctx.quadraticCurveTo(hx + 9, hy - 9.5, hx + 12, hy - 3.5); ctx.quadraticCurveTo(hx + 15, hy - 0.5, hx + 14, hy + 3); ctx.quadraticCurveTo(hx + 11, hy + 8, hx + 4, hy + 8); ctx.quadraticCurveTo(hx - 6, hy + 9, hx - 9, hy); ctx.closePath();
+    ctx.fillStyle = vg(hy - 11, hy + 8, [lite, c.body, c.dark]); ctx.fill(); edge();
+    ctx.fillStyle = c.belly; oval(hx + 9, hy + 3.5, 5.5, 4);
+    ctx.strokeStyle = c.mane; ctx.lineWidth = 1.6; seg(hx - 3, hy - 9, hx - 1, hy - 5.5); seg(hx + 1, hy - 10, hx + 2, hy - 6.5); seg(hx - 7, hy + 1, hx - 2.5, hy + 0.5); seg(hx - 6.5, hy + 4, hx - 2, hy + 3);
+    const fang = (x, y, l, a) => { ctx.save(); ctx.globalAlpha *= a; ctx.fillStyle = vg(y, y + l, ['#ffffff', '#cfe0ec']); ctx.beginPath(); ctx.moveTo(x - 1.4, y); ctx.quadraticCurveTo(x - 1, y + l * 0.6, x + 1.2, y + l); ctx.quadraticCurveTo(x + 1.8, y + l * 0.5, x + 1.6, y); ctx.closePath(); ctx.fill(); edge(0.6, 0.5); ctx.restore(); };
+    fang(hx + 11, hy + 5.5, 9, 0.75); fang(hx + 7.5, hy + 5.5, 12, 1);   // the sabres
+    ctx.fillStyle = '#5a6a7a'; shape([hx + 12, hy - 0.5, hx + 15, hy - 0.5, hx + 13.5, hy + 1.8]); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 0.6; for (const d of [-1.5, 0.5, 2.5]) seg(hx + 12, hy + 3 + d * 0.5, hx + 21, hy + 1 + d * 1.6);
+    ctx.strokeStyle = sh(c.dark, -0.4); ctx.lineWidth = 1.3; seg(hx + 1, hy - 5.5, hx + 7, hy - 4.6);
+    eye(hx + 4.5, hy - 2.6, 1.9, '#7ad8ff', true);
+    for (let i = 0; i < 4; i++) { const p = frac(t * 0.35 + i / 4 + seed * 0.13); ctx.save(); ctx.globalAlpha *= Math.sin(p * Math.PI) * 0.8; spark(-bx + frac(i * 0.37 + seed) * bx * 2.2, by - p * 34 + 6, 1.8, '#e8f8ff'); ctx.restore(); }   // frost drifting off it
   } else if (k === 'gryphon') {
     const hx = bx + 6, hy = top - 10 + Math.sin(t * 2 + seed);
-    ctx.fillStyle = c.mane; poly([bx * 0.4, top + 3, hx - 6, hy - 6, hx + 4, hy + 8, bx * 0.85, by + 4]); circle(hx, hy, 9.5);
-    ctx.fillStyle = c.hoof; poly([hx + 7, hy - 4, hx + 18, hy + 1, hx + 13, hy + 7, hx + 8, hy + 4]);
-    ctx.fillStyle = dark; circle(hx + 3, hy - 2, 1.8);
-    ctx.fillStyle = c.mane; poly([hx - 8, hy - 2, hx - 15, hy - 10, hx - 5, hy - 7]);
+    ctx.beginPath(); ctx.moveTo(bx * 0.3, top + 3); ctx.quadraticCurveTo(bx * 0.7, top - 6, hx - 7, hy - 5); ctx.lineTo(hx + 4, hy + 8); ctx.quadraticCurveTo(bx * 0.97, by, bx * 0.87, by + 4); ctx.lineTo(bx * 0.4, by); ctx.closePath();
+    ctx.fillStyle = vg(hy - 6, by + 4, ['#ffffff', c.mane, sh(c.mane, -0.18)]); ctx.fill(); edge();
+    for (let i = 0; i < 8; i++) { const u = i / 7, x = bx * 0.45 + u * (hx - bx * 0.45) + (i % 2) * 3, y = by - 2 - u * (by - hy - 4) + (i % 2) * 3; leaf(x, y, 6, 2.3, 1.8, i % 2 ? sh(c.mane, -0.14) : '#ffffff'); }   // neck feathers
+    for (let i = 0; i < 3; i++) leaf(hx - 6, hy - 3 + i * 2, 8 - i, 3.4 - i * 0.15, 2, i % 2 ? sh(c.mane, -0.14) : c.mane);   // tufts behind its head
+    ctx.beginPath(); ctx.moveTo(hx - 8, hy + 2); ctx.quadraticCurveTo(hx - 9, hy - 9, hx + 1, hy - 9); ctx.quadraticCurveTo(hx + 8, hy - 8.5, hx + 9, hy - 3); ctx.lineTo(hx + 8, hy + 5); ctx.quadraticCurveTo(hx + 1, hy + 9, hx - 8, hy + 2); ctx.closePath();
+    ctx.fillStyle = vg(hy - 9, hy + 8, ['#ffffff', c.mane, sh(c.mane, -0.15)]); ctx.fill(); edge();
+    ctx.beginPath(); ctx.moveTo(hx + 6, hy - 5); ctx.quadraticCurveTo(hx + 17, hy - 6.5, hx + 19.5, hy + 1); ctx.quadraticCurveTo(hx + 19.5, hy + 5.5, hx + 16.5, hy + 6.5); ctx.quadraticCurveTo(hx + 15.5, hy + 2.5, hx + 12, hy + 2); ctx.lineTo(hx + 7, hy + 2); ctx.closePath();
+    ctx.fillStyle = vg(hy - 6, hy + 6, [sh(c.hoof, 0.35), c.hoof, sh(c.hoof, -0.3)]); ctx.fill(); edge();
+    ctx.fillStyle = sh(c.hoof, -0.25); shape([hx + 7, hy + 2, hx + 13, hy + 2.5, hx + 9, hy + 5]); ctx.fill();
+    ctx.fillStyle = dark; circle(hx + 10.5, hy - 2.5, 0.8);
+    ctx.strokeStyle = sh(c.mane, -0.5); ctx.lineWidth = 1.5; seg(hx - 1, hy - 5.8, hx + 6, hy - 4.2);
+    eye(hx + 3, hy - 2.4, 1.8, '#ffb020');
   } else if (k === 'drake') {
     const hx = bx + 14, hy = top - 18 + Math.sin(t * 2 + seed) * 1.5;
-    ctx.strokeStyle = c.body; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(bx * 0.5, by - 4); ctx.quadraticCurveTo(bx + 6, top - 4, hx - 4, hy + 2); ctx.stroke();
-    ctx.save(); ctx.translate(hx + 2, hy); ctx.rotate(0.2); ctx.fillStyle = c.body; rr(-9, -7, 24, 12, 4); ctx.fill(); ctx.fillStyle = c.belly; rr(-4, 2, 19, 3.5, 2); ctx.fill(); ctx.restore();
-    ctx.fillStyle = c.mane; poly([hx - 6, hy - 4, hx - 18, hy - 14, hx - 2, hy - 7]); poly([hx - 2, hy - 6, hx - 10, hy - 18, hx + 2, hy - 7]);
-    glowOn(c.glow, 10); ctx.fillStyle = '#ffe27a'; circle(hx + 4, hy - 2, 2); glowOff();
-    for (let i = 0; i < 3; i++) { const p = (t * 0.8 + i / 3 + seed) % 1; ctx.save(); ctx.globalAlpha *= 1 - p; ctx.fillStyle = c.glow; circle(hx + 19 + p * 10, hy - p * 14, 2.4 * (1 - p) + 0.5); ctx.restore(); }
+    const p = along(bx * 0.5, by - 4, bx + 6, top - 4, hx - 4, hy + 2, 5);
+    ctx.fillStyle = c.mane; for (let i = 1; i < 6; i++) { const x = p[i * 2], y = p[i * 2 + 1]; shape([x - 4, y - 4, x - 3, y - 10, x + 1, y - 4.5]); ctx.fill(); }   // spines down its neck
+    limb(p, lerpW(6, 15, 8.5), vg(hy, by, [lite, c.body, c.dark]));
+    limb(p.map((v, i) => v + (i % 2 ? 3 : 2.5)), lerpW(6, 7, 3), c.belly);
+    ctx.strokeStyle = sh(c.belly, -0.3); ctx.lineWidth = 0.9; for (let i = 1; i < 6; i++) { const x = p[i * 2] + 2.5, y = p[i * 2 + 1] + 3; seg(x - 2.5, y - 1, x + 2.5, y + 1); }
+    const horn = (dx, col) => limb(along(hx - 6 + dx, hy - 5, hx - 14 + dx, hy - 9, hx - 20 + dx, hy - 15, 4), [4.2, 3.4, 2.6, 1.8, 0.8], col);
+    horn(4, sh(c.mane, -0.4));
+    ctx.save(); ctx.translate(hx + 2, hy); ctx.rotate(0.2);
+    ctx.beginPath(); ctx.moveTo(-10, -4); ctx.quadraticCurveTo(-6, -9.5, 2, -8.5); ctx.lineTo(14, -5.5); ctx.quadraticCurveTo(19.5, -4.5, 19.5, -1); ctx.lineTo(17, 1); ctx.lineTo(-6, 3); ctx.closePath(); ctx.fillStyle = vg(-9, 3, [lite, c.body, sh(c.body, -0.15)]); ctx.fill(); edge();
+    ctx.beginPath(); ctx.moveTo(-6, 3); ctx.lineTo(17, 1); ctx.quadraticCurveTo(15, 5, 8, 5.5); ctx.lineTo(-5, 6.5); ctx.closePath(); ctx.fillStyle = vg(1, 7, [sh(c.body, -0.15), c.belly]); ctx.fill(); edge();
+    ctx.fillStyle = '#fff4dc'; for (let x = 3; x < 16; x += 3) shape([x, 1.6, x + 1.4, 1.4, x + 0.7, 3.6]), ctx.fill();
+    ctx.fillStyle = sh(c.body, -0.35); shape([-3, -8, 6, -7.5, 4, -5, -2, -5.3]); ctx.fill();   // its brow plate
+    ctx.fillStyle = c.mane; shape([-6, 4, -14, 1, -12, 7]); ctx.fill();   // a fin at the jaw
+    glowOn(c.glow, 6); ctx.fillStyle = c.glow; circle(17, -3, 0.9); glowOff();
+    eye(2, -4.3, 2, '#ffe27a', true);
+    ctx.restore();
+    horn(0, vg(hy - 16, hy - 4, [sh(c.mane, 0.2), sh(c.mane, -0.15)]));
+    for (let i = 0; i < 4; i++) { const q = frac(t * 0.8 + i / 4 + seed); ctx.save(); ctx.globalAlpha *= 1 - q; glowOn(c.glow, 6); ctx.fillStyle = i % 2 ? c.glow : '#ffe27a'; circle(hx + 21 + q * 10, hy + 1 - q * 14, 2.4 * (1 - q) + 0.5); glowOff(); ctx.restore(); }   // embers from its nose
   }
 }
 // A hero in the saddle, feet of the mount at 0,0 (the hero page; the game does the same in drawActor, with more on top).

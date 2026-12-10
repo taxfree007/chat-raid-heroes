@@ -787,7 +787,7 @@ const mountPrice = M => Math.max(1, Math.round(M.cost * mountCost / 100));
 let mPick = '', mKey = '';   // the mount tapped here, and whose list it was
 function mountArt(M, trim) {
   const cv = document.createElement('canvas'), w = 140, h = 96; cv.width = w; cv.height = h; cv.setAttribute('aria-hidden', 'true');
-  const ctx = cv.getContext('2d'); ctx.translate(w / 2 - 2, h - 6); ctx.scale(0.8, 0.8);
+  const ctx = cv.getContext('2d'), s = Math.min(0.8, 0.88 / (M.z || 1)); ctx.translate(w / 2 - 2, h - 6); ctx.scale(s, s);   // the big ones a little smaller, to fit
   A.drawMount(ctx, M, 'back', 0, false, 1, trim); A.drawMount(ctx, M, 'front', 0, false, 1, trim);
   return cv;
 }
@@ -1657,10 +1657,10 @@ function paintHero(cv, d, ts, M) {
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
   if (!d) return;
   if (M) {   // in the saddle: the mount sets the size
-    const tall = A.mountRaise(M, d) + A.heroHeight(d) + (M.fly || 0) + 26, wide = 2 * M.bx + ({ drake: 110, raptor: 82 }[M.kind] || 56);   // tail to snout
+    const z = M.z || 1, tall = Math.max(A.mountRaise(M, d) + A.heroHeight(d), M.wing ? (M.legH + 2 * M.bh + 48) * z : 0) + (M.fly || 0) + 26, wide = (2 * M.bx + ({ drake: 100, raptor: 76 }[M.kind] || 56)) * z;   // tail to snout, wings up
     const s = Math.min(2.6, (cv.height - 40) / tall, (cv.width - 12) / wide);
     ctx.translate(cv.width / 2, cv.height - 30);
-    ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(0, 4, (M.bx + 14) * s, 12, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(0, 4, (M.bx * z + 14) * s, 12, 0, 0, Math.PI * 2); ctx.fill();
     ctx.scale(s, s);
     A.drawMounted(ctx, d, M, { t: ts / 1000, noPet: true });
     return;
