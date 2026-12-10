@@ -611,7 +611,7 @@ function showHero(login, slot, focus) {
   $('xptext').textContent = max ? 'Max level' : `${d.xp || 0} / ${need} XP to level ${d.level + 1}`;
 
   const stats = $('stats'); stats.textContent = '';
-  for (const [k, v] of [['Health', fmt(st.hp)], ['Damage', fmt(st.dmg)], ['Stamina', fmt(st.sta)], [A.STATS[st.stat], fmt(st.main)], ['Crit chance', st.critPct + '%'], ['Crit damage', st.critDmgPct + '%'], ...(st.speedName ? [[st.speedName[0] + st.speedName.slice(1).toLowerCase(), st.speedPct + '%']] : []), ['Haste', st.hastePct + '%'], ['Armour', st.armorPct + '%'], ['Item level', fmt(A.heroItemLevel(d))], ['Boss kills', fmt(d.kills || 0)], ['Duels won', fmt(d.duels || 0)], ['Brawls won', fmt(d.brawls || 0)], ['Raid clears', fmt(d.raids || 0)]]) {
+  for (const [k, v] of [['Health', fmt(st.hp)], ['Damage', fmt(st.dmg)], ['Stamina', fmt(st.sta)], [A.STATS[st.stat], fmt(st.main)], ['Crit chance', st.critPct + '%'], ['Crit damage', st.critDmgPct + '%'], ...(st.speedName ? [[st.speedName[0] + st.speedName.slice(1).toLowerCase(), st.speedPct + '%']] : []), ['Haste', st.hastePct + '%'], ['Hit', st.hitPct + '%'], ['Armour', st.armorPct + '%'], ['Item level', fmt(A.heroItemLevel(d))], ['Boss kills', fmt(d.kills || 0)], ['Duels won', fmt(d.duels || 0)], ['Brawls won', fmt(d.brawls || 0)], ['Raid clears', fmt(d.raids || 0)]]) {
     const row = el('div'); row.appendChild(el('span', '', k)); row.appendChild(el('b', '', v)); stats.appendChild(row);
   }
   drawSkills(login, h, list.length);
