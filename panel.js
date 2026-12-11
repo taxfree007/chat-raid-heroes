@@ -317,7 +317,7 @@ let shop = null;
 // the daily quests, as the game last reported them: { at, until: when new ones come, items: how many rewards in 100 are
 // items, list: [{ id, n, text }] }. How far a viewer is stands in their record: quest: { at, n: [...] }
 let quests = null;
-// the two skills ticked on the open hero's sheet (ids), and which hero they belong to
+// the skills ticked on the open hero's sheet (ids: two, or three with a full raid set), and which hero they belong to
 let skPick = [], skKey = '';
 // Inside Twitch: the viewer's own login and display name once they have shared their identity with the panel.
 let tw = null, me = '', meName = '', twId = '', loaded = false, offered = false;
@@ -519,7 +519,7 @@ hovArt.width = 176; hovArt.height = 224; hovBox.setAttribute('aria-hidden', 'tru
 hovWrap.appendChild(hovTip); hovWrap.appendChild(hovFx); hovBox.appendChild(hovArt); hovBox.appendChild(hovWrap); document.body.appendChild(hovBox);
 function showHover(box, it, d, spare) {
   hov = { it, cls: d.cls };
-  A.fillTip(hovTip, A.itemLines(it, d.cls, d.level || 1));
+  A.fillTip(hovTip, A.itemLines(it, d.cls, d.level || 1, d));
   if (spare) hovTip.appendChild(el('div', 'tl more', `+${spare} more in the bag: click to choose`));
   hovBox.classList.remove('hidden');
   hovFx.classList.toggle('hidden', !A.hasAura(it));
@@ -611,7 +611,7 @@ function showHero(login, slot, focus) {
   $('xptext').textContent = max ? 'Max level' : `${d.xp || 0} / ${need} XP to level ${d.level + 1}`;
 
   const stats = $('stats'); stats.textContent = '';
-  for (const [k, v] of [['Health', fmt(st.hp)], ['Damage', fmt(st.dmg)], ['Stamina', fmt(st.sta)], [A.STATS[st.stat], fmt(st.main)], ['Crit chance', st.critPct + '%'], ['Crit damage', st.critDmgPct + '%'], ...(st.speedName ? [[st.speedName[0] + st.speedName.slice(1).toLowerCase(), st.speedPct + '%']] : []), ['Haste', st.hastePct + '%'], ['Hit', st.hitPct + '%'], ['Armour', st.armorPct + '%'], ['Item level', fmt(A.heroItemLevel(d))], ['Boss kills', fmt(d.kills || 0)], ['Duels won', fmt(d.duels || 0)], ['Brawls won', fmt(d.brawls || 0)], ['Raid clears', fmt(d.raids || 0)]]) {
+  for (const [k, v] of [['Health', fmt(st.hp)], ['Damage', fmt(st.dmg)], ['Stamina', fmt(st.sta)], [A.STATS[st.stat], fmt(st.main)], ['Crit chance', st.critPct + '%'], ['Crit damage', st.critDmgPct + '%'], ...(st.speedName ? [[st.speedName[0] + st.speedName.slice(1).toLowerCase(), st.speedPct + '%']] : []), ['Haste', st.hastePct + '%'], ['Hit', st.hitPct + '%'], ['Armour', st.armorPct + '%'], ...(st.set ? [['Raid set', `${A.RAID_SETS[st.set.id].word} ${st.set.n}/6`]] : []), ['Item level', fmt(A.heroItemLevel(d))], ['Boss kills', fmt(d.kills || 0)], ['Duels won', fmt(d.duels || 0)], ['Brawls won', fmt(d.brawls || 0)], ['Raid clears', fmt(d.raids || 0)]]) {
     const row = el('div'); row.appendChild(el('span', '', k)); row.appendChild(el('b', '', v)); stats.appendChild(row);
   }
   drawSkills(login, h, list.length);
@@ -716,7 +716,7 @@ function drawItemMenu() {
   if (!it) return;
   if (it !== worn && it !== other) drawSell(it, d, own);
   const lv = A.itemLevel(it), req = A.itemReq(it), low = (d.level || 1) < req && it !== worn && it !== other;
-  A.fillTip($('itmtip'), A.itemLines(it, d.cls, d.level || 1));
+  A.fillTip($('itmtip'), A.itemLines(it, d.cls, d.level || 1, d));
   const diff = worn && it !== worn ? lv - A.itemLevel(worn) : 0;
   $('itmdiff').textContent = it === worn ? 'This is what the hero wears here.' : it === other ? 'Worn as the other ring. Putting it here swaps the two rings.'
     : !worn ? 'This slot is empty.' : slot === 'pet' || slot === 'special' ? `Worn now: ${worn.name} (${A.statLine(worn, d.cls)}).` : diff ? `Item level ${diff > 0 ? '+' + diff : '−' + -diff} against the worn ${worn.name}.` : `The same item level as the worn ${worn.name}.`;
@@ -754,13 +754,14 @@ function skillIcon(id, px) {
 // The hero's two skill slots. Tapping one opens the skill menu for that slot. A changed pick gives a command under
 // the slots that sets it in chat, because only chat proves who is asking.
 let skOpen = null;   // what the slots show: { login, h, count }
-let skAct = '';      // the two in use when they were last drawn
+let skAct = '';      // the ones in use when they were last drawn
 function drawSkills(login, h, count) {
-  const d = h.d, key = login + ':' + h.n, all = A.skillList(d), act = A.activeSkills(d).map(S => S.id), K = A.CLASSES[d.cls];
+  const d = h.d, key = login + ':' + h.n, all = A.skillList(d), act = A.activeSkills(d).map(S => S.id), K = A.CLASSES[d.cls], n = A.skillSlots(d), nw = n === 3 ? 'three' : 'two';
   if (skKey !== key || skPick.join() === skAct) { skKey = key; skPick = act.slice(); }   // another hero, or nothing was changed here: show what is in use now
   skAct = act.join();
   skPick = skPick.filter(id => all.some(S => S.id === id && S.open));
-  for (const id of act) if (skPick.length < 2 && !skPick.includes(id)) skPick.push(id);
+  skPick = skPick.slice(0, n);
+  for (const id of act) if (skPick.length < n && !skPick.includes(id)) skPick.push(id);
   skOpen = { login, h, count };
   const box = $('skills'); box.textContent = '';
   $('sktitle').textContent = `${chars[login].name}'s skills`;
@@ -773,9 +774,14 @@ function drawSkills(login, h, count) {
     b.addEventListener('click', () => openSkillMenu(i));
     box.appendChild(b);
   });
-  const same = skPick[0] === act[0] && skPick[1] === act[1], nums = skPick.map(id => all.find(S => S.id === id).n);
-  $('skhint').textContent = same ? (A.autoSkills(d) ? 'The game picked these two, and picks again when a better skill unlocks. ' : '') + 'The hero uses both on its own when they are ready, sooner at a higher level. Tap a slot to read the skills and change it.'
-    : `Paste this in stream chat as ${d.name} to use these two. Sent in the middle of a fight, it takes effect as soon as the fight is over (in a dungeon, before the next room).`;
+  if (n < 3) {   // the third slot comes with all six pieces of a raid set
+    const b = el('div', 'skslot locked'), s = A.setOf(d); b.title = 'A third skill slot: wear all six pieces of a raid set. The last boss of a raid drops them.';
+    b.appendChild(el('span', 'ic', '🔒')); b.appendChild(el('b', '', 'Third slot'));
+    b.appendChild(el('small', '', s ? `Raid set ${s.n}/6` : '6-piece raid set')); box.appendChild(b);
+  }
+  const same = skPick.join() === act.join(), nums = skPick.map(id => all.find(S => S.id === id).n);
+  $('skhint').textContent = same ? (A.autoSkills(d) ? `The game picked these ${nw}, and picks again when a better skill unlocks. ` : '') + `The hero uses ${n === 3 ? 'all three' : 'both'} on its own when they are ready, sooner at a higher level. Tap a slot to read the skills and change it.`
+    : `Paste this in stream chat as ${d.name} to use these ${nw}. Sent in the middle of a fight, it takes effect as soon as the fight is over (in a dungeon, before the next room).`;
   $('skpick').classList.toggle('hidden', same);
   if (!same) { $('skcmd').value = '!skills ' + nums.join(' ') + (h.on || count < 2 ? '' : ' hero' + (h.n + 1)); $('skcopy').textContent = 'Copy'; $('sksend').textContent = 'Send'; }
 }
@@ -822,13 +828,13 @@ function drawMounts(login, d) {
 }
 // The skill menu: all seven skills of the class, to read and to put in the slot that was tapped.
 function openSkillMenu(slot) {
-  const { login, h, count } = skOpen, d = h.d, all = A.skillList(d), K = A.CLASSES[d.cls], dlg = $('skmenu'), other = 1 - slot;
+  const { login, h, count } = skOpen, d = h.d, all = A.skillList(d), K = A.CLASSES[d.cls], dlg = $('skmenu');
   $('skmtitle').textContent = `Skill slot ${slot + 1}`;
   $('skmhelp').textContent = 'Tap a skill to put it in this slot. The hero uses it on its own whenever it is ready.';
   const box = $('skmlist'); box.textContent = '';
   let first = null;
   for (const S of all) {
-    const here = skPick[slot] === S.id, there = skPick[other] === S.id;
+    const here = skPick[slot] === S.id, other = skPick.indexOf(S.id), there = other >= 0 && !here;
     const b = el('button', 'sk' + (here ? ' on' : '') + (S.open ? '' : ' locked')); b.type = 'button';
     b.setAttribute('aria-pressed', here ? 'true' : 'false'); if (!S.open) b.setAttribute('aria-disabled', 'true');
     b.appendChild(skillIcon(S.id, 44));

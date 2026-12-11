@@ -105,6 +105,43 @@ const UNIQUES = {
   rootsong: { name: 'Rootsong', slot: 'weapon', cls: 'druid', type: 'staff', style: 1, tint: 2, fx: 'venom', extra: ['haste', 'cdmg'], proc: 'grove', chance: 12, word: 'Treant!',
     text: v => `${v}% chance with every attack or heal to call a treant that fights and heals beside you for 8 seconds (one at a time).` },
 };
+// Raid sets: three sets of six armour pieces, one for each armour type. Only the last boss of a raid drops them (Dravaxis
+// and Vael'Sorrow, setDrops in game.js). Each piece is a Mythic with Crit and Hit (SET_HIT: 15 for the whole set).
+// Worn together they give bonuses: two (stats, in statsOf), four (an effect each time a skill is used, setProc in
+// game.js) and six pieces (a third skill slot, skillSlots). style and tint keep every piece of a set alike.
+// two: the 2-piece stats in %: hp (more health), armor (and armorCap, how far it raises ARMOR_CAP), crit, speed, haste.
+const SET_SLOTS = ['head', 'shoulders', 'chest', 'gloves', 'belt', 'legs'];
+const SET_HIT = { head: 3, chest: 3, legs: 3, shoulders: 2, gloves: 2, belt: 2 };
+const SET_COLOR = '#ffd76a';
+const RAID_SETS = {
+  oathsworn: { name: 'Oathsworn Battleplate', word: 'Oathsworn', armor: 'plate', style: 2, tint: 6, fx: 'holy', proc: 'Oath Ward',
+    pieces: { head: 'Greathelm', shoulders: 'Pauldrons', chest: 'Breastplate', gloves: 'Gauntlets', belt: 'Girdle', legs: 'Legplates' },
+    two: { hp: 10, armor: 5, armorCap: 5 },
+    bonus: ['+10% health and +5% Armour, and your Armour can reach 35%.', 'Every skill you use also shields you for 12% of your health for 6 seconds.', 'A third skill slot.'] },
+  nightglass: { name: 'Nightglass Harness', word: 'Nightglass', armor: 'leather', style: 0, tint: 4, fx: 'shadow', proc: 'Nightglass Frenzy',
+    pieces: { head: 'Hood', shoulders: 'Mantle', chest: 'Jerkin', gloves: 'Grips', belt: 'Sash', legs: 'Leggings' },
+    two: { crit: 5, speed: 10 },
+    bonus: ['+5% Crit and +10% Attack Speed.', 'After every skill you use, your automatic attacks come 40% faster for 4 seconds.', 'A third skill slot.'] },
+  starbound: { name: 'Starbound Vestments', word: 'Starbound', armor: 'cloth', style: 1, tint: 1, fx: 'frost', proc: 'Starbound Echo',
+    pieces: { head: 'Cowl', shoulders: 'Mantle', chest: 'Robe', gloves: 'Handwraps', belt: 'Cord', legs: 'Leggings' },
+    two: { haste: 10, crit: 5 },
+    bonus: ['+10% Haste and +5% Crit.', 'Every skill you use has a 25% chance to be ready again at once.', 'A third skill slot.'] },
+};
+const SET_AT = [2, 4, 6];   // how many pieces each bonus needs
+const SET_PROC = { oathsworn: { shield: 0.12, secs: 6 }, nightglass: { speed: 0.4, secs: 4 }, starbound: { chance: 25 } };   // the 4-piece effects, used in game.js
+const raidSetFor = cls => Object.keys(RAID_SETS).find(k => RAID_SETS[k].armor === CLASSES[cls].armor);
+const setPieceName = (id, slot) => RAID_SETS[id].word + ' ' + RAID_SETS[id].pieces[slot];
+const setCount = (d, id) => SET_SLOTS.reduce((n, s) => n + (d && d.gear && d.gear[s] && d.gear[s].set === id ? 1 : 0), 0);
+function setOf(d) {   // the raid set the hero wears most of: { id, n }, or null
+  let best = null;
+  for (const id in RAID_SETS) { const n = setCount(d, id); if (n && (!best || n > best.n)) best = { id, n }; }
+  return best;
+}
+const skillSlots = d => { const s = setOf(d); return s && s.n >= 6 ? 3 : 2; };   // the 6-piece bonus: a third skill
+// Should item it take old's place when the game puts gear on by itself? Raid set pieces build up: one goes on over
+// anything but a stronger piece of the same set, and a worn set piece is never swapped for an ordinary item (a
+// viewer can still change it with !equip).
+const beats = (old, it) => !old || (it.set ? old.set !== it.set || old.power < it.power : !old.set && old.power < it.power);
 const cap = s => s[0].toUpperCase() + s.slice(1);
 const typeLabel = it => it.slot === 'weapon' ? cap(it.type) : it.slot === 'trinket' ? 'Trinket' : it.slot === 'pet' ? 'Pet' : it.slot === 'special' ? (SPECIAL_DATA[it.type] ? SPECIAL_CLASS[SPECIAL_DATA[it.type].cls].word : 'Special') : it.slot === 'ring' ? 'Ring' : it.slot === 'back' ? 'Cloak' : `${cap(it.type)} ${cap(it.slot)}`;
 const MAX_LEVEL = 60;
@@ -163,7 +200,8 @@ const goldOf = c => Math.max(0, Math.floor(+(c && c.gold)) || 0);   // a viewer'
 const itemReq = it => (it && RARITY[it.rarity] && RARITY[it.rarity].req) || 0;
 // An item described line by line, as the loot card and the hero page's item menu show it: { k: kind of line, text,
 // color, right, rcolor }. level (optional) is the hero looking at it; a level requirement it does not meet is marked.
-function itemLines(it, cls, level) {
+// d (optional): that hero, so a raid set piece shows how much of the set it wears and which bonuses are on.
+function itemLines(it, cls, level, d) {
   const R = RARITY[it.rarity], g = itemStats(it, cls), out = [];
   out.push({ k: it.rarity === 'unique' ? 'name uq' : 'name', text: it.name, color: R ? R.color : '' });   // a Unique's name runs in every colour (CSS .uq)
   out.push({ k: 'ilvl', text: 'Item Level ' + itemLevel(it), right: R ? R.name : '', rcolor: R ? R.color : '' });
@@ -178,6 +216,13 @@ function itemLines(it, cls, level) {
   if (g.hit) out.push({ k: 'equip', text: `Equip: ${g.hit}% less chance to miss a boss (Hit).` });
   if (g.armor) out.push({ k: 'equip', text: `Equip: You take ${g.armor}% less damage (Armour).` });
   const U = it.rarity === 'unique' && UNIQUES[it.unique]; if (U) out.push({ k: 'unique', text: 'Unique: ' + U.text(U.chance), color: R.color });
+  const RS = it.set && RAID_SETS[it.set];
+  if (RS) {   // the set: its name, the bonuses (green when on) and, for a hero, the six pieces two to a row (the worn ones lit)
+    const n = d ? setCount(d, it.set) : 0, lit = s => (d && d.gear && d.gear[s] && d.gear[s].set === it.set ? '#ffe9a8' : '#7d7668');
+    out.push({ k: 'set', text: RS.name, color: SET_COLOR, right: d ? `${n}/6` : 'Raid Set', rcolor: SET_COLOR });
+    if (d) for (let i = 0; i < 6; i += 2) { const p = SET_SLOTS[i], q = SET_SLOTS[i + 1]; out.push({ k: 'setp', text: RS.pieces[p], color: lit(p), right: RS.pieces[q], rcolor: lit(q) }); }
+    RS.bonus.forEach((b, i) => out.push({ k: 'equip', text: `(${SET_AT[i]}) Set: ${b}`, color: n >= SET_AT[i] ? '#1eff00' : '#8d8578' }));
+  }
   if (it.skill) out.push({ k: 'equip', text: `Teaches whoever wins it a ${it.rarity === 'unique' ? 'Mythic ' : R ? R.name + ' ' : ''}skill.` });
   if (it.fx && FX[it.fx]) out.push({ k: 'fx', text: 'Element: ' + cap(it.fx), color: FX[it.fx] });
   const req = itemReq(it);
@@ -199,8 +244,10 @@ function statsOf(d, noPet) {
   let sta = Math.round(K.hp / 10 * L), main = Math.round(K.dmg * L), crit = BASE_CRIT, haste = 0, cdmg = 0, armor = 0, speed = 0, hit = 0;
   for (const s of SLOTS) if (d.gear[s]) { const g = itemStats(d.gear[s], d.cls); sta += g.sta || 0; main += g[K.stat] || 0; crit += g.crit > 0 ? g.crit : 0; haste += g.haste > 0 ? g.haste : 0; cdmg += g.cdmg > 0 ? g.cdmg : 0; armor += g.armor > 0 ? g.armor : 0; speed += g.speed > 0 ? g.speed : 0; hit += g.hit > 0 ? g.hit : 0; }
   const pet = noPet ? null : petBuff(d.gear.pet), sb = noPet ? null : specialBuff(d.gear.special), spec = sb && sb.cls === d.cls ? sb : null, up = kind => (pet && pet.kind === kind ? pet.v : 0);
-  crit = Math.min(CRIT_CAP, crit + up('crit')); haste = Math.min(HASTE_CAP, haste + up('haste') + (spec ? spec.haste : 0)); cdmg = Math.min(CDMG_CAP, cdmg); armor = Math.min(ARMOR_CAP, armor); speed = Math.min(SPEED_CAP, speed); hit = Math.min(HIT_CAP, hit);
-  return { sta, main, stat: K.stat, pet, spec, hp: Math.round(sta * 10 * (1 + up('hp') / 100)), dmg: main, critPct: crit, crit: crit / 100, hastePct: haste, haste: haste / 100, speedPct: speed, speed: speed / 100, speedName: speedName(K.stat),
+  const set = noPet ? null : setOf(d), T = (set && set.n >= 2 && RAID_SETS[set.id].two) || {};   // a raid set's 2-piece bonus: not in the boss's sizing either
+  crit += T.crit || 0; haste += T.haste || 0; speed += T.speed || 0; armor += T.armor || 0;
+  crit = Math.min(CRIT_CAP, crit + up('crit')); haste = Math.min(HASTE_CAP, haste + up('haste') + (spec ? spec.haste : 0)); cdmg = Math.min(CDMG_CAP, cdmg); armor = Math.min(ARMOR_CAP + (T.armorCap || 0), armor); speed = Math.min(SPEED_CAP, speed); hit = Math.min(HIT_CAP, hit);
+  return { sta, main, stat: K.stat, pet, spec, set, hp: Math.round(sta * 10 * (1 + up('hp') / 100) * (1 + (T.hp || 0) / 100)), dmg: main, critPct: crit, crit: crit / 100, hastePct: haste, haste: haste / 100, speedPct: speed, speed: speed / 100, speedName: speedName(K.stat),
     critMult: CRIT_MULT + cdmg / 100, critDmgPct: Math.round(CRIT_MULT * 100) + cdmg, armorPct: armor, armor: armor / 100, hitPct: hit };   // critMult: what a critical hit multiplies damage by
 }
 const heroHeight = d => { const L = lookOf(d); return 46 * RACES[d.race].h * HEIGHTS[L.height][1] + RACES[d.race].head * 2 * HEAD_SIZES[L.head][1]; };
@@ -528,7 +575,7 @@ function skillList(d) {
     return Object.assign({ n: i + 1, open, need: typeof u === 'number' ? (u > 1 ? 'Level ' + u : '') : u === 'mythic' ? 'Win a Mythic item' : 'Win a Legendary skill item' }, S);
   });
 }
-// The two skills in use. A pick that is not unlocked any more (the item was replaced) falls back to the automatic ones.
+// The skills in use: two, or three with a full raid set (skillSlots). A pick that is not unlocked any more (the item was replaced) falls back to the automatic ones.
 // A hero whose viewer never chose uses the first two of AUTO_SKILLS that are unlocked, so new skills come into use by themselves.
 const AUTO_SKILLS = {   // what helps a whole raid most, measured with chatRaid's simulations; healers keep something that heals or protects while that costs little
   warrior: ['bladestorm', 'mortal', 'wall'], paladin: ['hammer', 'hands', 'crusader'], hunter: ['wyrm', 'rapid', 'volley', 'aimed'],
@@ -537,9 +584,9 @@ const AUTO_SKILLS = {   // what helps a whole raid most, measured with chatRaid'
 };
 const autoSkills = d => !(Array.isArray(d.skills) && d.skills.length);   // true: nobody chose, the game does
 function activeSkills(d) {
-  const list = skillList(d), out = [];
-  for (const id of Array.isArray(d.skills) ? d.skills : []) { const S = list.find(x => x.id === id && x.open); if (S && !out.includes(S) && out.length < 2) out.push(S); }
-  for (const S of AUTO_SKILLS[d.cls].map(id => list.find(x => x.id === id)).concat(list)) if (out.length < 2 && S.open && !out.includes(S)) out.push(S);
+  const list = skillList(d), out = [], max = skillSlots(d);
+  for (const id of Array.isArray(d.skills) ? d.skills : []) { const S = list.find(x => x.id === id && x.open); if (S && !out.includes(S) && out.length < max) out.push(S); }
+  for (const S of AUTO_SKILLS[d.cls].map(id => list.find(x => x.id === id)).concat(list)) if (out.length < max && S.open && !out.includes(S)) out.push(S);
   return out;
 }
 
@@ -2943,7 +2990,7 @@ function drawMounted(c, d, M, pose = {}) {
   c.restore();
 }
 
-window.ChatRaidArt = { sellPrice, buyPrice, goldOf, ITEM_SLOTS, slotsFor, SLOT_WEIGHT, HASTE_CAP, HIT_CAP, MISS, RINGS, CLOAKS, SKILLS, SKILL_UNLOCKS, skillStat, skillList, activeSkills, autoSkills, drawSkillIcon,
+window.ChatRaidArt = { RAID_SETS, SET_SLOTS, SET_HIT, SET_COLOR, SET_AT, SET_PROC, raidSetFor, setPieceName, setCount, setOf, skillSlots, beats, sellPrice, buyPrice, goldOf, ITEM_SLOTS, slotsFor, SLOT_WEIGHT, HASTE_CAP, HIT_CAP, MISS, RINGS, CLOAKS, SKILLS, SKILL_UNLOCKS, skillStat, skillList, activeSkills, autoSkills, drawSkillIcon,
   RACES, RACE_KEYS, CLASSES, CLASS_KEYS, SLOTS, SLOT_NAMES, ICONS, RARITY, RARITY_KEYS, MAX_LEVEL, xpNeed, typeLabel, gearPower, itemLevel, heroItemLevel, itemKey, allItems, ownedCopy, itemsFor, itemReq, itemLines, fillTip, STATS, rollStats, itemStats, mainStat, statLine, statsOf, heroHeight, shade,
   starterName, BODIES, HAIR_STYLES, HAIR_COLORS, BEARDS, EYES, MARKS, DYES, BUILDS, HEIGHTS, FACES, FEATURE, FEATURE_SIZES, ACCESSORIES, ACCENTS, PET_DATA, PET_KINDS, petsOf, petBuff, makePet, SPECIAL_CLASS, SPECIAL_DATA, SPECIAL_KINDS, SPECIAL_RAR, specialsOf, specialBuff, makeSpecial, drawCompanion: (c, it, t, seed, p) => { ctx = c; return drawCompanion(it, t, seed, p); }, HEAD_SIZES, JAWS, EYE_SHAPES, BROWS, NOSES, RAGS, RAG_STYLES, FEET,
   LOOK_FIELDS, defaultLook, lookOf, relook, encodeLook, decodeLook, drawHero, drawCat, drawItem, itemAura, hasAura, UNIQUES, MOUNTS, MOUNT_IDS, mountRaise, drawMount: (c, ...a) => { ctx = c; return drawMount(...a); }, drawMounted, FX, TINTS, BASE_CRIT, CRIT_CAP, CRIT_MULT, CDMG_CAP, ARMOR_CAP, SPEED_CAP, WEAPON_NAMES, ARMOR_NAMES, TRINKETS };
