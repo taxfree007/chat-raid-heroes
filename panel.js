@@ -70,42 +70,81 @@ function setTheme(id, keep) {
 // change their order) and Free (drag each box anywhere on the page). Hide works in both. Free needs a wide screen:
 // on a phone or in the Twitch panel the page falls back to the columns and keeps the free places for later.
 // Each box is wrapped in a holder that carries its title bar, so the bar stays when the box is redrawn with new data.
+// The middle column is three boxes too (fixed: never hidden or folded): in Columns they stay in the middle, in Free
+// they move like the others. Every other box folds down to its title: tap the title or the − button (kept per browser).
 const LAYOUT_KEY = 'chatRaidPanel.layout';
-const BOXES = [['skillbox', 'Skills'], ['mountbox', 'Mounts'], ['top', 'Top players'], ['trialrec', 'Strength trial records'], ['battlelog', 'Battle log'],
+const BOXES = [['topbar', 'Search and settings', true], ['heroes', 'Heroes', true], ['mainbox', 'Hero sheet', true],
+  ['skillbox', 'Skills'], ['mountbox', 'Mounts'], ['achbox', 'Achievements'], ['top', 'Top players'], ['trialrec', 'Strength trial records'], ['battlelog', 'Battle log'],
   ['quests', 'Daily quests'], ['stmade', 'Heroes created'], ['stnow', 'This session'], ['shop', 'Shop']];
 const arrange = (() => {
-  const cols = { L: $('tops'), R: $('side') }, holders = {}, home = {}, page = document.querySelector('.page');
+  const cols = { L: $('tops'), R: $('side'), M: document.querySelector('.wrap') }, holders = {}, home = {}, page = document.querySelector('.page');
   const layer = el('div', 'freelayer'); page.appendChild(layer);
   const wide = matchMedia('(min-width: 1080px)');
   const narrowOnly = /(^|\.)ext-twitch\.tv$/.test(location.hostname) || new URLSearchParams(location.search).has('ext');
-  const SNAP = 10, FREE_W = 296, MIN_W = 220, MAX_W = 760, MIN_H = 90;
+  const SNAP = 10, FREE_W = 296, MID_W = 420, MIN_W = 220, MAX_W = 760, MIN_H = 90;
+  const defW = id => (home[id] === 'M' ? MID_W : FREE_W);
+  // autoMid: middle boxes placed by the page, not by hand. They stay one under the other as they grow and shrink
+  // (the Heroes box is empty until a hero is open), until the viewer drags or sizes one.
+  const autoMid = new Set();
+  const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => settle()) : null;
+  function settle() {
+    if (!autoMid.size || !freeOn() || !state || !state.pos) return;
+    const ids = BOXES.map(B => B[0]).filter(id => autoMid.has(id) && state.pos[id]); if (!ids.length) return;
+    let y = state.pos[ids[0]].y, moved = false;
+    for (const id of ids) {
+      const p = state.pos[id], hh = holders[id].offsetHeight;
+      if (p.y !== y) { p.y = y; holders[id].style.top = y + 'px'; moved = true; }
+      y += hh ? hh + 8 : 0;
+    }
+    if (moved) save();
+  }
   const nameOf = id => BOXES.find(b => b[0] === id)[1];
-  for (const [id, name] of BOXES) {
+  for (const [id, name, fixed] of BOXES) {
     const card = $(id); if (!card) continue;
-    const h = el('div', 'box'); h.dataset.box = id;
+    const h = el('div', 'box' + (fixed ? ' fixed' : '')); h.dataset.box = id; h.fixed = !!fixed;
     const bar = el('div', 'boxbar');
     const grip = el('span', 'boxgrip', '⠿'); grip.setAttribute('aria-hidden', 'true');
     bar.append(grip, el('b', '', name));
     const btn = (text, label, fn, cls) => { const b = el('button', cls || '', text); b.type = 'button'; b.title = label; b.setAttribute('aria-label', label + ': ' + name); b.addEventListener('click', fn); bar.appendChild(b); return b; };
-    btn('▲', 'Move up', () => step(h, -1), 'mv');
-    btn('▼', 'Move down', () => step(h, 1), 'mv');
-    btn('⇄', 'Move to the other side', () => { const to = h.parentNode === cols.L ? cols.R : cols.L; to.appendChild(h); save(); }, 'mv');
-    h.eye = btn('', '', () => { h.classList.toggle('off'); eye(h); save(); });
+    if (!fixed) {
+      btn('▲', 'Move up', () => step(h, -1), 'mv');
+      btn('▼', 'Move down', () => step(h, 1), 'mv');
+      btn('⇄', 'Move to the other side', () => { const to = h.parentNode === cols.L ? cols.R : cols.L; to.appendChild(h); save(); }, 'mv');
+      h.eye = btn('', '', () => { h.classList.toggle('off'); eye(h); save(); });
+    }
     card.before(h); h.append(bar, card);
+    if (!fixed) {   // fold: the − button, or a tap on the box's own title
+      h.mini = el('button', 'boxmin'); h.mini.type = 'button'; h.appendChild(h.mini);
+      h.mini.addEventListener('click', () => setMin(h, !h.classList.contains('min')));
+      h.addEventListener('click', e => {
+        if (document.body.classList.contains('arranging')) return;
+        const hd = card.querySelector('h2'); if (!hd || !hd.contains(e.target) || e.target.closest('button, a, input, select')) return;
+        setMin(h, !h.classList.contains('min'));
+      });
+    }
     const grow = el('div', 'boxsize'); grow.title = 'Drag to change the size. Double-click: back to the usual size'; grow.setAttribute('aria-hidden', 'true');
     grow.addEventListener('pointerdown', e => resize(h, e));
     grow.addEventListener('dblclick', () => { const p = state && state.pos && state.pos[id]; if (p) { delete p.w; delete p.h; save(); } if (freeOn()) placeFree(); });
     h.appendChild(grow);
-    home[id] = card.closest('aside') === cols.R ? 'R' : 'L';
-    holders[id] = h; eye(h);
+    home[id] = card.closest('aside') === cols.R ? 'R' : card.closest('aside') ? 'L' : 'M';
+    holders[id] = h; eye(h); miniLabel(h);
     bar.addEventListener('pointerdown', e => { if (!e.target.closest('button')) drag(h, e); });
   }
+  function miniLabel(h) {
+    if (!h.mini) return;
+    const min = h.classList.contains('min'), name = nameOf(h.dataset.box);
+    h.mini.textContent = min ? '+' : '−'; h.mini.title = min ? 'Open this box' : 'Fold this box down to its title';
+    h.mini.setAttribute('aria-label', (min ? 'Open: ' : 'Fold: ') + name); h.mini.setAttribute('aria-expanded', min ? 'false' : 'true');
+  }
+  function setMin(h, on) { h.classList.toggle('min', on); miniLabel(h); save(); }
   function eye(h) {
+    if (!h.eye) return;
     const off = h.classList.contains('off');
     h.eye.textContent = off ? 'Show' : 'Hide'; h.eye.title = off ? 'Show this box' : 'Hide this box';
     h.eye.setAttribute('aria-label', h.eye.title + ': ' + nameOf(h.dataset.box)); h.eye.setAttribute('aria-pressed', off ? 'true' : 'false');
   }
   let state = read();
+  if (state && Array.isArray(state.auto)) for (const id of state.auto) autoMid.add(id);
   function read() {
     try { const L = JSON.parse(localStorage.getItem(LAYOUT_KEY) || 'null'); if (L && L.v === 1) return L; } catch (e) { /* no storage */ }
     return null;
@@ -117,6 +156,8 @@ const arrange = (() => {
     if (!freeOn()) for (const k of ['L', 'R']) state[k] = [...cols[k].children].filter(h => h.dataset.box).map(h => h.dataset.box);
     else state.F = [...layer.children].map(h => h.dataset.box);
     state.off = Object.keys(holders).filter(id => holders[id].classList.contains('off'));
+    state.min = Object.keys(holders).filter(id => holders[id].classList.contains('min'));
+    state.auto = [...autoMid];
     try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(state)); } catch (e) { /* no storage */ }
     $('layreset').classList.remove('hidden');
   }
@@ -132,7 +173,7 @@ const arrange = (() => {
   // the columns: a saved order first; boxes it does not know (added to the page later) go to the end of their usual side
   function placeCols() {
     const ok = state && Array.isArray(state.L) && Array.isArray(state.R), placed = new Set();
-    for (const k of ['L', 'R']) for (const id of ok ? state[k] : []) if (holders[id] && !placed.has(id)) { cols[k].appendChild(holders[id]); placed.add(id); }
+    for (const k of ['L', 'R']) for (const id of ok ? state[k] : []) if (holders[id] && home[id] !== 'M' && !placed.has(id)) { cols[k].appendChild(holders[id]); placed.add(id); }
     for (const [id] of BOXES) if (holders[id] && !placed.has(id)) { cols[home[id]].appendChild(holders[id]); placed.add(id); }
     for (const id in holders) { holders[id].removeAttribute('style'); holders[id].classList.remove('sized'); }
   }
@@ -142,8 +183,18 @@ const arrange = (() => {
     const W = page.clientWidth, order = (state.F || []).filter(id => holders[id]);
     for (const [id] of BOXES) if (holders[id] && !order.includes(id)) order.push(id);
     state.pos = state.pos || {};
+    // the middle boxes with no place yet start where they stand in the middle column, one under the other (the
+    // Heroes box keeps room for itself while no hero is open), so a layout made before they could move stays as it was
+    const mid = BOXES.map(B => B[0]).filter(id => holders[id] && home[id] === 'M' && !state.pos[id]);
+    if (mid.length) {
+      const pr = page.getBoundingClientRect(), wr = cols.M.getBoundingClientRect(), first = holders[mid[0]].getBoundingClientRect();
+      const x = Math.round(wr.left - pr.left + (wr.width - MID_W) / 2 - W / 2);
+      let y = first.height ? Math.max(0, Math.round(first.top - pr.top)) : 10;
+      for (const id of mid) { state.pos[id] = { x, y }; y += holders[id].offsetHeight + 8; autoMid.add(id); }
+    }
+    for (const id of autoMid) if (ro) ro.observe(holders[id]);
     const put = (id, p) => {
-      const h = holders[id], w = Math.min(W, p.w || FREE_W);   // a size set by hand, or the usual width with the height the box needs
+      const h = holders[id], w = Math.min(W, p.w || defW(id));   // a size set by hand, or the usual width with the height the box needs
       layer.appendChild(h);
       h.style.left = Math.max(0, Math.min(W - w, Math.round(W / 2 + p.x))) + 'px';
       h.style.top = Math.max(0, Math.round(p.y)) + 'px';
@@ -159,13 +210,14 @@ const arrange = (() => {
       state.pos[id] = { x, y: Math.ceil((y + 10) / SNAP) * SNAP }; put(id, state.pos[id]); known.push(id);
     }
     for (const id of order) layer.appendChild(holders[id]);   // the saved stacking order: the last one moved is on top
+    settle();
   }
   function render() {
     const free = freeOn();
     document.body.classList.toggle('free', free);
     if (free) placeFree(); else placeCols();
-    const off = new Set(state && Array.isArray(state.off) ? state.off : []);
-    for (const id in holders) { holders[id].classList.toggle('off', off.has(id)); eye(holders[id]); }
+    const off = new Set(state && Array.isArray(state.off) ? state.off : []), min = new Set(state && Array.isArray(state.min) ? state.min : []);
+    for (const id in holders) { holders[id].classList.toggle('off', off.has(id)); eye(holders[id]); holders[id].classList.toggle('min', !!holders[id].mini && min.has(id)); miniLabel(holders[id]); }
     $('layreset').classList.toggle('hidden', !state);
     modeButtons();
   }
@@ -174,6 +226,7 @@ const arrange = (() => {
   function setMode(mode) {
     if (!state) state = blank();
     if (mode === 'free' && state.mode !== 'free') {
+      for (const id in holders) if (home[id] === 'M' && !(state.pos && state.pos[id])) autoMid.add(id);
       const was = document.body.classList.contains('arranging');
       document.body.classList.remove('arranging');
       const pr = page.getBoundingClientRect(), W = page.clientWidth;
@@ -206,6 +259,7 @@ const arrange = (() => {
   // Free: the box goes where it is dropped, on a 10 px grid, and comes to the front.
   function drag(h, e) {
     if (!document.body.classList.contains('arranging') || e.button > 0) return;
+    if (h.fixed && !freeOn()) return;   // the middle boxes move only in Free
     e.preventDefault();
     const r = h.getBoundingClientRect(), dy = e.clientY - r.top, dx = e.clientX - r.left;
     const free = freeOn();
@@ -245,6 +299,7 @@ const arrange = (() => {
         if (!state) state = blank();
         state.pos = state.pos || {};
         state.pos[h.dataset.box] = Object.assign(state.pos[h.dataset.box] || {}, { x: parseFloat(h.style.left) - page.clientWidth / 2, y: parseFloat(h.style.top) });
+        autoMid.delete(h.dataset.box);   // placed by hand now
       } else { gap.replaceWith(h); h.removeAttribute('style'); }
       save();
     };
@@ -268,7 +323,7 @@ const arrange = (() => {
     const up = () => {
       removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
       h.classList.remove('lift');
-      p.w = parseFloat(h.style.width); if (tall) p.h = parseFloat(h.style.height);
+      p.w = parseFloat(h.style.width); if (tall) p.h = parseFloat(h.style.height); autoMid.delete(id);
       save();
     };
     addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
@@ -284,7 +339,7 @@ const arrange = (() => {
   $('arrangedone').addEventListener('click', () => setOn(false));
   $('modecols').addEventListener('click', () => setMode('cols'));
   $('modefree').addEventListener('click', () => setMode('free'));
-  $('layreset').addEventListener('click', () => { try { localStorage.removeItem(LAYOUT_KEY); } catch (e) { /* no storage */ } state = null; render(); });
+  $('layreset').addEventListener('click', () => { try { localStorage.removeItem(LAYOUT_KEY); } catch (e) { /* no storage */ } state = null; autoMid.clear(); render(); });
   addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('arranging') && !document.querySelector('dialog[open]')) setOn(false); });
   wide.addEventListener('change', render);
   let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (freeOn() !== document.body.classList.contains('free')) render(); else if (freeOn()) placeFree(); if (document.body.classList.contains('arranging')) setOn(true); }, 150); });

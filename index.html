@@ -9,6 +9,7 @@
 <body>
 <div class="page">
 <div class="wrap">
+  <section id="topbar" class="topbar" aria-label="Search and settings">
   <header>
     <h1 id="title">Chat Raid</h1>
     <form id="find">
@@ -29,7 +30,31 @@
   <button id="mine" type="button" class="wide hidden">Show my hero</button>
   <button id="design" type="button" class="wide">Design a new hero</button>
   <div id="note" class="note hidden"></div>
+  </section>
 
+  <section id="heroes" class="card herobox hidden" aria-label="Heroes">
+    <p class="dim mempty">The heroes of the viewer you open show here.</p>
+    <button id="back" class="linkbtn" type="button">← All heroes</button>
+    <h3 id="hcount" class="grp"></h3>
+    <div id="hlist" class="heroes"></div>
+    <div id="hname" class="hname"></div>
+    <div id="httl" class="httl hidden"></div>
+    <div id="hsub" class="hsub"></div>
+    <div id="hgold" class="hgold" title="Gold from sold items, ambushes and daily quests. All of a viewer's heroes share it."></div>
+    <div id="hstate" class="hstate hidden"></div>
+    <button id="joinbtn" type="button" class="wide send hidden" title="Sends !join: your hero walks onto the screen and takes part in the next fight">Join the battle</button>
+    <div id="pick" class="pick hidden">
+      <label class="cmdlabel" for="pcmd">To play this hero, paste this in stream chat</label>
+      <div class="cmd">
+        <input id="pcmd" readonly spellcheck="false">
+        <button id="pcopy" type="button">Copy</button>
+        <button id="psend" type="button" class="send hidden">Send</button>
+      </div>
+      <p id="phelp" class="dim"></p>
+    </div>
+  </section>
+
+  <div id="mainbox" class="mainbox">
   <section id="builder" class="card hidden">
     <button id="bback" class="linkbtn" type="button">← Back</button>
     <h2 id="btitle">Design your hero</h2>
@@ -55,24 +80,6 @@
   </section>
 
   <section id="hero" class="card hidden">
-    <button id="back" class="linkbtn" type="button">← All heroes</button>
-    <h3 id="hcount" class="grp"></h3>
-    <div id="hlist" class="heroes"></div>
-    <div id="hname" class="hname"></div>
-    <div id="httl" class="httl hidden"></div>
-    <div id="hsub" class="hsub"></div>
-    <div id="hgold" class="hgold" title="Gold from sold items, ambushes and daily quests. All of a viewer's heroes share it."></div>
-    <div id="hstate" class="hstate hidden"></div>
-    <button id="joinbtn" type="button" class="wide send hidden" title="Sends !join: your hero walks onto the screen and takes part in the next fight">Join the battle</button>
-    <div id="pick" class="pick hidden">
-      <label class="cmdlabel" for="pcmd">To play this hero, paste this in stream chat</label>
-      <div class="cmd">
-        <input id="pcmd" readonly spellcheck="false">
-        <button id="pcopy" type="button">Copy</button>
-        <button id="psend" type="button" class="send hidden">Send</button>
-      </div>
-      <p id="phelp" class="dim"></p>
-    </div>
     <div class="doll">
       <div class="col" id="colL"></div>
       <div class="dollm">
@@ -91,6 +98,7 @@
   </section>
 
   <section id="roster" class="card"></section>
+  </div>
 </div>
 <aside id="tops" class="side hidden" aria-label="Top list">
   <section id="skillbox" class="card herobox hidden" aria-label="Skills">
