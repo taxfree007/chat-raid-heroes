@@ -59,6 +59,7 @@
     <h3 id="hcount" class="grp"></h3>
     <div id="hlist" class="heroes"></div>
     <div id="hname" class="hname"></div>
+    <div id="httl" class="httl hidden"></div>
     <div id="hsub" class="hsub"></div>
     <div id="hgold" class="hgold" title="Gold from sold items, ambushes and daily quests. All of a viewer's heroes share it."></div>
     <div id="hstate" class="hstate hidden"></div>
@@ -117,6 +118,22 @@
         <button id="msend" type="button" class="send hidden">Send</button>
       </div>
     </div>
+  </section>
+  <section id="achbox" class="card herobox hidden" aria-label="Achievements">
+    <h2 id="atitle">Achievements</h2>
+    <p id="aintro" class="dim"></p>
+    <h3 class="agrp">Titles</h3>
+    <div id="atls" class="atls"></div>
+    <div id="apick" class="pick hidden">
+      <p id="ahint" class="dim"></p>
+      <div id="arow" class="cmd">
+        <input id="acmd" readonly spellcheck="false" aria-label="Chat command for this title">
+        <button id="acopy" type="button">Copy</button>
+        <button id="asend" type="button" class="send hidden">Send</button>
+      </div>
+    </div>
+    <h3 class="agrp">Progress</h3>
+    <div id="achs" class="achs"></div>
   </section>
   <section id="top" class="card"></section>
   <section id="trialrec" class="card hidden"></section>

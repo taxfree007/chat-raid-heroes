@@ -2990,7 +2990,44 @@ function drawMounted(c, d, M, pose = {}) {
   c.restore();
 }
 
-window.ChatRaidArt = { RAID_SETS, SET_SLOTS, SET_HIT, SET_COLOR, SET_AT, SET_PROC, raidSetFor, setPieceName, setCount, setOf, skillSlots, beats, sellPrice, buyPrice, goldOf, ITEM_SLOTS, slotsFor, SLOT_WEIGHT, HASTE_CAP, HIT_CAP, MISS, RINGS, CLOAKS, SKILLS, SKILL_UNLOCKS, skillStat, skillList, activeSkills, autoSkills, drawSkillIcon,
+// ───────────────────────── achievements and titles ─────────────────────────
+// Long-term goals of a viewer: all their heroes count together. The game keeps the counts in d.ach (id → number),
+// from the day achievements came in: nothing played before counts. Four steps each; some steps give a title, worn
+// over the name on stream with !title (the hero page has the buttons). d.title: the key of the title worn.
+// state: a count read off the hero data itself (heroes at the top level, mounts owned). The game keeps the highest
+// it has been in d.ach, so a step once reached stays.
+const ACH = [
+  { id: 'boss',   name: 'Boss Hunter',     text: 'bosses beaten',              steps: [100, 500, 1500, 4000], titles: { 3: 'the Bossbane', 4: 'the Unending' } },
+  { id: 'raid',   name: 'Raider',          text: 'raid clears',                steps: [1, 10, 25, 60],        titles: { 3: 'Raidwarden', 4: 'the Raidborn' } },
+  { id: 'wyrm',   name: 'Wyrmhollow',      text: 'Wyrmhollow clears',          steps: [1, 5, 15, 30],         titles: { 4: 'Wyrmslayer' } },
+  { id: 'cath',   name: 'Cathedral',       text: 'Cathedral clears',           steps: [1, 5, 15, 30],         titles: { 4: 'the Choirbreaker' } },
+  { id: 'delve',  name: 'Delver',          text: 'dungeon rooms beaten',       steps: [25, 150, 500, 1500],   titles: { 4: 'the Deep Delver' } },
+  { id: 'duel',   name: 'Duelist',         text: 'duels won',                  steps: [5, 25, 75, 200],       titles: { 3: 'the Duelist', 4: 'Blademaster' } },
+  { id: 'brawl',  name: 'Brawler',         text: 'brawls won',                 steps: [5, 25, 75, 200],       titles: { 4: 'Last One Standing' } },
+  { id: 'ambush', name: 'Ambush Breaker',  text: 'ambushes beaten',            steps: [10, 50, 150, 400],     titles: { 4: 'the Unsurprised' } },
+  { id: 'trial',  name: 'Tested',          text: 'strength trials fought',     steps: [5, 25, 60, 150],       titles: { 4: 'the Tested' } },
+  { id: 'quest',  name: 'Errand Runner',   text: 'daily quests done',          steps: [10, 50, 200, 500],     titles: { 4: 'Friend of the Inn' } },
+  { id: 'dmg',    name: 'Heavy Hitter',    text: 'damage done',                steps: [1e6, 1e7, 1e8, 1e9],   titles: { 4: 'Worldbreaker' } },
+  { id: 'heal',   name: 'Lifebinder',      text: 'healing done',               steps: [5e5, 5e6, 5e7, 5e8],   titles: { 4: 'the Lifebinder' } },
+  { id: 'fall',   name: 'Floor Inspector', text: 'times fallen in a fight',    steps: [50, 250, 1000, 3000],  titles: { 4: 'Floor Inspector' } },
+  { id: 'days',   name: 'Old Guard',       text: 'streams joined',             steps: [10, 30, 100, 250],     titles: { 3: 'the Regular', 4: 'Old Guard' } },
+  { id: 'myth',   name: "Fortune's Pet",   text: 'Mythic or Unique items won', steps: [1, 5, 15, 40],         titles: { 4: 'the Fortunate' } },
+  { id: 'lv60',   name: 'Many Faces',      text: `heroes at level ${MAX_LEVEL}`, steps: [1, 2, 3, 5],         titles: { 4: 'the Many-Faced' },
+    state: d => [d].concat(Array.isArray(d.alts) ? d.alts : []).filter(h => h && h.cls && h.level >= MAX_LEVEL).length },
+  { id: 'mounts', name: 'Stablemaster',    text: 'mounts owned',               steps: [2, 4, 6, 8],           titles: { 4: 'Stablemaster' },
+    state: d => (Array.isArray(d.mounts) ? d.mounts.filter(k => MOUNTS[k]).length : 0) },
+];
+const ROMAN = ['', 'I', 'II', 'III', 'IV'];
+const ACH_BY = {}; for (const X of ACH) ACH_BY[X.id] = X;
+const titleKey = t => t.toLowerCase().replace(/^the /, '').replace(/[^a-z]/g, '');   // 'the Deep Delver' → 'deepdelver', as in !title deepdelver
+const TITLES = {};   // key → { key, name, A, step }
+for (const X of ACH) for (const k of Object.keys(X.titles)) { const key = titleKey(X.titles[k]); TITLES[key] = { key, name: X.titles[k], A: X, step: +k }; }
+const achValue = (d, X) => { const v = +((d && d.ach) || {})[X.id] || 0; return X.state && d ? Math.max(v, X.state(d)) : v; };
+const achStep = (X, v) => X.steps.filter(n => v >= n).length;   // 0 to 4
+const achTitles = d => Object.values(TITLES).filter(T => achStep(T.A, achValue(d, T.A)) >= T.step);   // the ones earned
+const wornTitle = d => (d && d.title && TITLES[d.title] ? TITLES[d.title].name : '');   // checked when it is put on: earned steps never go back
+
+window.ChatRaidArt = { ACH, ACH_BY, ROMAN, TITLES, titleKey, achValue, achStep, achTitles, wornTitle, RAID_SETS, SET_SLOTS, SET_HIT, SET_COLOR, SET_AT, SET_PROC, raidSetFor, setPieceName, setCount, setOf, skillSlots, beats, sellPrice, buyPrice, goldOf, ITEM_SLOTS, slotsFor, SLOT_WEIGHT, HASTE_CAP, HIT_CAP, MISS, RINGS, CLOAKS, SKILLS, SKILL_UNLOCKS, skillStat, skillList, activeSkills, autoSkills, drawSkillIcon,
   RACES, RACE_KEYS, CLASSES, CLASS_KEYS, SLOTS, SLOT_NAMES, ICONS, RARITY, RARITY_KEYS, MAX_LEVEL, xpNeed, typeLabel, gearPower, itemLevel, heroItemLevel, itemKey, allItems, ownedCopy, itemsFor, itemReq, itemLines, fillTip, STATS, rollStats, itemStats, mainStat, statLine, statsOf, heroHeight, shade,
   starterName, BODIES, HAIR_STYLES, HAIR_COLORS, BEARDS, EYES, MARKS, DYES, BUILDS, HEIGHTS, FACES, FEATURE, FEATURE_SIZES, ACCESSORIES, ACCENTS, PET_DATA, PET_KINDS, petsOf, petBuff, makePet, SPECIAL_CLASS, SPECIAL_DATA, SPECIAL_KINDS, SPECIAL_RAR, specialsOf, specialBuff, makeSpecial, drawCompanion: (c, it, t, seed, p) => { ctx = c; return drawCompanion(it, t, seed, p); }, HEAD_SIZES, JAWS, EYE_SHAPES, BROWS, NOSES, RAGS, RAG_STYLES, FEET,
   LOOK_FIELDS, defaultLook, lookOf, relook, encodeLook, decodeLook, drawHero, drawCat, drawItem, itemAura, hasAura, UNIQUES, MOUNTS, MOUNT_IDS, mountRaise, drawMount: (c, ...a) => { ctx = c; return drawMount(...a); }, drawMounted, FX, TINTS, BASE_CRIT, CRIT_CAP, CRIT_MULT, CDMG_CAP, ARMOR_CAP, SPEED_CAP, WEAPON_NAMES, ARMOR_NAMES, TRINKETS };
