@@ -3020,14 +3020,45 @@ const ACH = [
 const ROMAN = ['', 'I', 'II', 'III', 'IV'];
 const ACH_BY = {}; for (const X of ACH) ACH_BY[X.id] = X;
 const titleKey = t => t.toLowerCase().replace(/^the /, '').replace(/[^a-z]/g, '');   // 'the Deep Delver' → 'deepdelver', as in !title deepdelver
-const TITLES = {};   // key → { key, name, A, step }
-for (const X of ACH) for (const k of Object.keys(X.titles)) { const key = titleKey(X.titles[k]); TITLES[key] = { key, name: X.titles[k], A: X, step: +k }; }
+// The frame around a title, 1 to 4: Bronze for a step III title, Silver for step IV, and these, the hardest, higher.
+const TITLE_TIER = { deepdelver: 3, blademaster: 3, lastonestanding: 3, unsurprised: 3, lifebinder: 3, unending: 4, raidborn: 4, worldbreaker: 4, oldguard: 4 };
+const TITLES = {};   // key → { key, name, A, step, tier }
+for (const X of ACH) for (const k of Object.keys(X.titles)) { const key = titleKey(X.titles[k]); TITLES[key] = { key, name: X.titles[k], A: X, step: +k, tier: TITLE_TIER[key] || (+k >= 4 ? 2 : 1) }; }
+const TITLE_FRAMES = [null,
+  { name: 'Bronze', text: '#f0c79a', edge: '#b9773f', fill: 'rgba(40,22,10,.72)' },
+  { name: 'Silver', text: '#f2f5fa', edge: '#cfd6e2', fill: 'rgba(22,26,34,.78)' },
+  { name: 'Gold',   text: '#ffe08a', edge: '#ffcc4d', fill: 'rgba(48,32,6,.82)' },
+  { name: 'Mythic', text: '#fff1c4', edge: '#ffcc4d', edge2: '#c77dff', fill: 'rgba(36,12,52,.86)' },
+];
+function drawTitle(c, text, x, y, tier, t = 0) {   // a title in its frame, centred on x, y (the middle of the plate); t: seconds, for the Mythic shine
+  const F = TITLE_FRAMES[tier] || TITLE_FRAMES[1];
+  c.save(); c.font = 'italic 600 11px "Segoe UI", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  const w = c.measureText(text).width + (tier >= 3 ? 18 : 14), h = 15, l = x - w / 2, top = y - h / 2, r = tier === 1 ? 3 : 7;
+  if (tier >= 3) {   // Gold and Mythic: a point out of each end
+    c.shadowColor = tier === 4 ? F.edge2 : F.edge; c.shadowBlur = tier === 4 ? 6 + 3 * Math.sin(t * 3) : 5;
+    c.fillStyle = tier === 4 ? F.edge2 : F.edge;
+    for (const s of [-1, 1]) { const ex = x + s * w / 2; c.beginPath(); c.moveTo(ex - s * 2, y - 5); c.lineTo(ex + s * 8, y); c.lineTo(ex - s * 2, y + 5); c.closePath(); c.fill(); }
+  }
+  c.beginPath(); c.roundRect(l, top, w, h, r); c.fillStyle = F.fill; c.fill(); c.shadowBlur = 0;
+  if (tier === 4) { const g = c.createLinearGradient(l, 0, l + w, 0), p = 0.1 + 0.8 * ((t * 0.4) % 1); g.addColorStop(0, F.edge2); g.addColorStop(p, '#fff6d0'); g.addColorStop(1, F.edge2); c.strokeStyle = g; }
+  else c.strokeStyle = F.edge;
+  c.lineWidth = tier === 1 ? 1 : 1.5; c.stroke();
+  if (tier >= 3) { c.lineWidth = 0.75; c.globalAlpha = 0.6; c.strokeStyle = F.edge; c.beginPath(); c.roundRect(l + 2.5, top + 2.5, w - 5, h - 5, Math.max(1, r - 2.5)); c.stroke(); c.globalAlpha = 1; }   // a second line inside
+  if (tier === 2) { c.fillStyle = F.edge; for (const s of [-1, 1]) { const ex = x + s * w / 2; c.beginPath(); c.moveTo(ex, y - 3.5); c.lineTo(ex + 3, y); c.lineTo(ex, y + 3.5); c.lineTo(ex - 3, y); c.closePath(); c.fill(); } }   // a stud on each end
+  if (tier === 4) for (const s of [-1, 1]) {   // two sparks that twinkle
+    const a = 0.5 + 0.5 * Math.sin(t * 4 + s * 1.7), sx = x + s * (w / 2 - 3), sy = top - 1, k = 2.5 + a * 1.5;
+    c.globalAlpha = a; c.fillStyle = '#fff6d0'; c.beginPath(); c.moveTo(sx, sy - k); c.lineTo(sx + 0.8, sy - 0.8); c.lineTo(sx + k, sy); c.lineTo(sx + 0.8, sy + 0.8); c.lineTo(sx, sy + k); c.lineTo(sx - 0.8, sy + 0.8); c.lineTo(sx - k, sy); c.lineTo(sx - 0.8, sy - 0.8); c.closePath(); c.fill(); c.globalAlpha = 1;
+  }
+  if (tier === 4) { c.shadowColor = F.edge2; c.shadowBlur = 4; }
+  c.fillStyle = F.text; c.fillText(text, x, y + 0.5);
+  c.restore();
+}
 const achValue = (d, X) => { const v = +((d && d.ach) || {})[X.id] || 0; return X.state && d ? Math.max(v, X.state(d)) : v; };
 const achStep = (X, v) => X.steps.filter(n => v >= n).length;   // 0 to 4
 const achTitles = d => Object.values(TITLES).filter(T => achStep(T.A, achValue(d, T.A)) >= T.step);   // the ones earned
 const wornTitle = d => (d && d.title && TITLES[d.title] ? TITLES[d.title].name : '');   // checked when it is put on: earned steps never go back
 
-window.ChatRaidArt = { ACH, ACH_BY, ROMAN, TITLES, titleKey, achValue, achStep, achTitles, wornTitle, RAID_SETS, SET_SLOTS, SET_HIT, SET_COLOR, SET_AT, SET_PROC, raidSetFor, setPieceName, setCount, setOf, skillSlots, beats, sellPrice, buyPrice, goldOf, ITEM_SLOTS, slotsFor, SLOT_WEIGHT, HASTE_CAP, HIT_CAP, MISS, RINGS, CLOAKS, SKILLS, SKILL_UNLOCKS, skillStat, skillList, activeSkills, autoSkills, drawSkillIcon,
+window.ChatRaidArt = { ACH, ACH_BY, ROMAN, TITLES, TITLE_FRAMES, drawTitle, titleKey, achValue, achStep, achTitles, wornTitle, RAID_SETS, SET_SLOTS, SET_HIT, SET_COLOR, SET_AT, SET_PROC, raidSetFor, setPieceName, setCount, setOf, skillSlots, beats, sellPrice, buyPrice, goldOf, ITEM_SLOTS, slotsFor, SLOT_WEIGHT, HASTE_CAP, HIT_CAP, MISS, RINGS, CLOAKS, SKILLS, SKILL_UNLOCKS, skillStat, skillList, activeSkills, autoSkills, drawSkillIcon,
   RACES, RACE_KEYS, CLASSES, CLASS_KEYS, SLOTS, SLOT_NAMES, ICONS, RARITY, RARITY_KEYS, MAX_LEVEL, xpNeed, typeLabel, gearPower, itemLevel, heroItemLevel, itemKey, allItems, ownedCopy, itemsFor, itemReq, itemLines, fillTip, STATS, rollStats, itemStats, mainStat, statLine, statsOf, heroHeight, shade,
   starterName, BODIES, HAIR_STYLES, HAIR_COLORS, BEARDS, EYES, MARKS, DYES, BUILDS, HEIGHTS, FACES, FEATURE, FEATURE_SIZES, ACCESSORIES, ACCENTS, PET_DATA, PET_KINDS, petsOf, petBuff, makePet, SPECIAL_CLASS, SPECIAL_DATA, SPECIAL_KINDS, SPECIAL_RAR, specialsOf, specialBuff, makeSpecial, drawCompanion: (c, it, t, seed, p) => { ctx = c; return drawCompanion(it, t, seed, p); }, HEAD_SIZES, JAWS, EYE_SHAPES, BROWS, NOSES, RAGS, RAG_STYLES, FEET,
   LOOK_FIELDS, defaultLook, lookOf, relook, encodeLook, decodeLook, drawHero, drawCat, drawItem, itemAura, hasAura, UNIQUES, MOUNTS, MOUNT_IDS, mountRaise, drawMount: (c, ...a) => { ctx = c; return drawMount(...a); }, drawMounted, FX, TINTS, BASE_CRIT, CRIT_CAP, CRIT_MULT, CDMG_CAP, ARMOR_CAP, SPEED_CAP, WEAPON_NAMES, ARMOR_NAMES, TRINKETS };

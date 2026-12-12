@@ -597,7 +597,7 @@ function showHero(login, slot, focus) {
   }
 
   $('hname').textContent = d.name; $('hname').style.color = K.color;
-  const ttl = A.wornTitle(chars[login]); $('httl').textContent = ttl; $('httl').classList.toggle('hidden', !ttl);   // a viewer's title, on every one of their heroes
+  const tt = A.TITLES[chars[login].title]; $('httl').textContent = ''; if (tt) $('httl').appendChild(titleTag(tt)); $('httl').classList.toggle('hidden', !tt);   // a viewer's title, on every one of their heroes
   $('hsub').textContent = (list.length > 1 ? `Hero ${h.n + 1} · ` : '') + titleOf(d);
   $('hgold').textContent = `🪙 ${fmt(A.goldOf(chars[login]))} gold`;
   $('colL').textContent = ''; $('colR').textContent = ''; $('colM').textContent = '';
@@ -832,6 +832,7 @@ function drawMounts(login, d) {
 // Long-term goals of the viewer, all their heroes together (ACH in heroart.js). Each has four steps; some steps give
 // a title, worn over the name on stream with !title. Tap a title for what it takes, or for the command to wear it.
 let aKey = '', aPick = '';
+const titleTag = T => el('span', 'tf tf' + T.tier, T.name);   // a title in its frame (the same four as on stream)
 const achNum = n => (n >= 1e9 ? +(n / 1e9).toFixed(1) + 'B' : n >= 1e6 ? +(n / 1e6).toFixed(1) + 'M' : n >= 1e5 ? Math.round(n / 1e3) + 'k' : fmt(n));
 function drawAch(login) {
   if (aKey !== login) { aKey = login; aPick = ''; }
@@ -842,7 +843,7 @@ function drawAch(login) {
   const tl = $('atls'); tl.textContent = '';
   for (const T of Object.values(A.TITLES)) {
     const has = got.has(T.key), on = has && c.title === T.key;
-    const b = el('button', 'atl' + (has ? ' got' : '') + (on ? ' on' : '') + (aPick === T.key ? ' sel' : ''), (has ? '🏆 ' : '🔒 ') + T.name); b.type = 'button';
+    const b = el('button', 'atl' + (has ? ' got' : ' off') + (on ? ' on' : '') + (aPick === T.key ? ' sel' : '')); b.type = 'button'; b.appendChild(titleTag(T));
     b.setAttribute('aria-pressed', aPick === T.key ? 'true' : 'false');
     b.setAttribute('aria-label', `${T.name}: ${on ? 'worn' : has ? 'earned' : 'not earned yet'}`);
     b.addEventListener('click', () => { aPick = aPick === T.key ? '' : T.key; drawAch(login); const again = [...$('atls').children].find(x => x.textContent.endsWith(T.name)); if (again) again.focus(); });
@@ -850,10 +851,10 @@ function drawAch(login) {
   }
   const T = aPick && A.TITLES[aPick]; let cmd = '', text = '';
   if (T) {
-    const need = `${T.A.name} ${A.ROMAN[T.step]}: ${achNum(T.A.steps[T.step - 1])} ${T.A.text}`;
-    if (!got.has(T.key)) text = `${T.name} comes with ${need}.`;
+    const need = `${T.A.name} ${A.ROMAN[T.step]}: ${achNum(T.A.steps[T.step - 1])} ${T.A.text}`, frame = `a ${A.TITLE_FRAMES[T.tier].name} frame`;
+    if (!got.has(T.key)) text = `${T.name}, in ${frame}, comes with ${need}.`;
     else if (c.title === T.key) { cmd = '!title off'; text = `${who} wears ${T.name} over the name on stream (from ${need}). This command takes it off.`; }
-    else { cmd = '!title ' + T.key; text = `${who} earned ${T.name} with ${need}. Send this in stream chat as ${who} to wear it over the name on stream.`; }
+    else { cmd = '!title ' + T.key; text = `${who} earned ${T.name} with ${need}. Send this in stream chat as ${who} to wear it over the name on stream, in ${frame}.`; }
   }
   $('apick').classList.toggle('hidden', !T); $('ahint').textContent = text; $('arow').classList.toggle('hidden', !cmd);
   if (cmd && $('acmd').value !== cmd) { $('acmd').value = cmd; $('acopy').textContent = 'Copy'; $('asend').textContent = 'Send'; }

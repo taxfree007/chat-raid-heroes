@@ -239,13 +239,32 @@ button.slot:hover, button.slot:focus-visible { background: var(--tile3); filter:
 
 /* skills: two square slots; a tap opens the skill menu for that slot */
 .mounts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-top: 6px; }
-.httl { margin-top: -2px; color: #ffd76a; font-style: italic; font-weight: 600; font-size: 14px; }
+.httl { margin: 2px 0 4px; font-size: 13px; text-align: center; }
+.tf { position: relative; display: inline-block; padding: 1px 10px; font-style: italic; font-weight: 600; line-height: 1.35; white-space: nowrap; }
+.tf1 { color: #f0c79a; border: 1px solid #b9773f; border-radius: 3px; background: rgba(40,22,10,.72); }
+.tf2 { color: #f2f5fa; border: 1.5px solid #cfd6e2; border-radius: 9px; background: rgba(22,26,34,.78); }
+.tf2::before, .tf2::after { content: ''; position: absolute; top: 50%; width: 5px; height: 5px; background: #cfd6e2; transform: translateY(-50%) rotate(45deg); }
+.tf2::before { left: -3.5px; } .tf2::after { right: -3.5px; }
+.tf3, .tf4 { margin: 0 7px; padding: 1px 12px; border-radius: 9px; }
+.tf3 { color: #ffe08a; border: 1.5px solid #ffcc4d; background: rgba(48,32,6,.82); box-shadow: 0 0 6px rgba(255,204,77,.55), inset 0 0 0 2px rgba(48,32,6,.82), inset 0 0 0 2.75px rgba(255,204,77,.55); }
+.tf3::before, .tf3::after, .tf4::before, .tf4::after { content: ''; position: absolute; top: 50%; width: 9px; height: 10px; transform: translateY(-50%); background: #ffcc4d; }
+.tf3::before, .tf4::before { left: -9px; clip-path: polygon(0 50%, 100% 0, 100% 100%); }
+.tf3::after, .tf4::after { right: -9px; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.tf4 { color: #fff1c4; border: 1.5px solid transparent; text-shadow: 0 0 5px #c77dff;
+  background: linear-gradient(rgba(36,12,52,.92), rgba(36,12,52,.92)) padding-box, linear-gradient(90deg, #c77dff, #fff6d0, #c77dff, #ffcc4d, #c77dff) border-box;
+  background-size: 100% 100%, 300% 100%; animation: tfshine 4s linear infinite, tfglow 2s ease-in-out infinite; }
+.tf4::before, .tf4::after { background: #c77dff; }
+@keyframes tfshine { to { background-position: 0 0, 300% 0; } }
+@keyframes tfglow { 0%, 100% { box-shadow: 0 0 4px rgba(199,125,255,.5); } 50% { box-shadow: 0 0 10px rgba(199,125,255,.9); } }
+@media (prefers-reduced-motion: reduce) { .tf4 { animation: none; } }
 .agrp { margin: 10px 0 4px; font-size: 13px; color: var(--text2); }
 .atls { display: flex; flex-wrap: wrap; gap: 4px; }
-.atl { padding: 2px 8px; border-radius: 12px; border: 1px solid var(--edge3); background: var(--tile); color: var(--text3); font-size: 12px; }
-.atl.got { color: #ffd76a; border-color: #8a6d2a; }
-.atl.on { background: #4a3a12; border-color: #ffd76a; }
-.atl.sel { outline: 2px solid var(--text2); outline-offset: 1px; }
+.atls { gap: 6px 4px; }
+.atl { padding: 2px 5px; border: 0; border-radius: 10px; background: none; color: inherit; font-size: 12px; }
+.atl.off .tf { filter: grayscale(1); opacity: .45; animation: none; }
+.atl.on .tf { outline: 2px solid #7dff8a; outline-offset: 2px; }
+.atl.sel { background: rgba(255,255,255,.1); }
+.atl:focus-visible { outline: 2px solid var(--text2); }
 .achs { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 5px; }
 .ach { padding: 4px 7px 5px; border: 1px solid var(--edge3); border-radius: 7px; background: var(--tile); }
 .ach.max { border-color: #8a6d2a; }
