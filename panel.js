@@ -70,10 +70,12 @@ function setTheme(id, keep) {
 // change their order) and Free (drag each box anywhere on the page). Hide works in both. Free needs a wide screen:
 // on a phone or in the Twitch panel the page falls back to the columns and keeps the free places for later.
 // Each box is wrapped in a holder that carries its title bar, so the bar stays when the box is redrawn with new data.
-// The middle column is three boxes too (fixed: never hidden or folded): in Columns they stay in the middle, in Free
-// they move like the others. Every other box folds down to its title: tap the title or the − button (kept per browser).
+// The middle column is three boxes too, never hidden or folded. The hero list and the hero sheet stay in the middle in
+// Columns; Search and settings ('move') can go up and down the middle or into a side column there (on a wide screen:
+// on a phone or in the Twitch panel the sides sit under the page, so it stays on top). In Free all three move like the
+// others. Every other box folds down to its title: tap the title or the − button (kept per browser).
 const LAYOUT_KEY = 'chatRaidPanel.layout';
-const BOXES = [['topbar', 'Search and settings', true], ['heroes', 'Heroes', true], ['mainbox', 'Hero sheet', true],
+const BOXES = [['topbar', 'Search and settings', 'move'], ['heroes', 'Heroes', true], ['mainbox', 'Hero sheet', true],
   ['skillbox', 'Skills'], ['mountbox', 'Mounts'], ['achbox', 'Achievements'], ['top', 'Top players'], ['trialrec', 'Strength trial records'], ['battlelog', 'Battle log'],
   ['quests', 'Daily quests'], ['stmade', 'Heroes created'], ['stnow', 'This session'], ['shop', 'Shop']];
 const arrange = (() => {
@@ -99,9 +101,11 @@ const arrange = (() => {
     if (moved) save();
   }
   const nameOf = id => BOXES.find(b => b[0] === id)[1];
-  for (const [id, name, fixed] of BOXES) {
+  const sideOK = () => wide.matches && !narrowOnly;   // side columns stand beside the page (not under it)
+  for (const [id, name, kind] of BOXES) {
     const card = $(id); if (!card) continue;
-    const h = el('div', 'box' + (fixed ? ' fixed' : '')); h.dataset.box = id; h.fixed = !!fixed;
+    const fixed = kind === true, keep = !!kind;   // fixed: stays in the middle in Columns; keep: never hidden or folded
+    const h = el('div', 'box' + (fixed ? ' fixed' : '') + (keep ? ' keep' : '')); h.dataset.box = id; h.fixed = fixed; h.keep = keep;
     const bar = el('div', 'boxbar');
     const grip = el('span', 'boxgrip', '⠿'); grip.setAttribute('aria-hidden', 'true');
     bar.append(grip, el('b', '', name));
@@ -109,11 +113,12 @@ const arrange = (() => {
     if (!fixed) {
       btn('▲', 'Move up', () => step(h, -1), 'mv');
       btn('▼', 'Move down', () => step(h, 1), 'mv');
-      btn('⇄', 'Move to the other side', () => { const to = h.parentNode === cols.L ? cols.R : cols.L; to.appendChild(h); save(); }, 'mv');
-      h.eye = btn('', '', () => { h.classList.toggle('off'); eye(h); save(); });
+      if (keep) btn('⇄', 'Move to the middle, the left or the right', () => swap(h), 'mv');
+      else btn('⇄', 'Move to the other side', () => { const to = h.parentNode === cols.L ? cols.R : cols.L; to.appendChild(h); save(); }, 'mv');
+      if (!keep) h.eye = btn('', '', () => { h.classList.toggle('off'); eye(h); save(); });
     }
     card.before(h); h.append(bar, card);
-    if (!fixed) {   // fold: the − button, or a tap on the box's own title
+    if (!keep) {   // fold: the − button, or a tap on the box's own title
       h.mini = el('button', 'boxmin'); h.mini.type = 'button'; h.appendChild(h.mini);
       h.mini.addEventListener('click', () => setMin(h, !h.classList.contains('min')));
       h.addEventListener('click', e => {
@@ -149,12 +154,26 @@ const arrange = (() => {
     try { const L = JSON.parse(localStorage.getItem(LAYOUT_KEY) || 'null'); if (L && L.v === 1) return L; } catch (e) { /* no storage */ }
     return null;
   }
-  const blank = () => ({ v: 1, mode: 'cols', L: [], R: [], off: [], pos: {}, F: [] });
+  const blank = () => ({ v: 1, mode: 'cols', L: [], R: [], M: [], off: [], pos: {}, F: [] });
+  const sideAt = id => (home[id] === 'M' && holders[id] && !holders[id].fixed);   // a middle box that may stand in a side column
+  // ⇄ on Search and settings: middle → left → right → middle (only the middle where the sides sit under the page)
+  function swap(h) {
+    const at = h.parentNode, to = !sideOK() ? cols.M : at === cols.M ? cols.L : at === cols.L ? cols.R : cols.M;
+    if (to === at) return;
+    to.prepend(h); save(); h.scrollIntoView({ block: 'nearest' });
+  }
   const freeOn = () => !!state && state.mode === 'free' && wide.matches && !narrowOnly;
   function save() {
     if (!state) state = blank();
-    if (!freeOn()) for (const k of ['L', 'R']) state[k] = [...cols[k].children].filter(h => h.dataset.box).map(h => h.dataset.box);
-    else state.F = [...layer.children].map(h => h.dataset.box);
+    if (!freeOn()) {
+      const was = { L: state.L || [], R: state.R || [] };
+      for (const k of ['L', 'R']) {
+        state[k] = [...cols[k].children].filter(h => h.dataset.box).map(h => h.dataset.box);
+        // where the sides sit under the page a middle box is kept in the middle, but its side place is remembered
+        if (!sideOK()) was[k].forEach((id, i) => { if (sideAt(id) && !state[k].includes(id)) state[k].splice(Math.min(i, state[k].length), 0, id); });
+      }
+      state.M = [...cols.M.children].filter(h => h.dataset.box).map(h => h.dataset.box);
+    } else state.F = [...layer.children].map(h => h.dataset.box);
     state.off = Object.keys(holders).filter(id => holders[id].classList.contains('off'));
     state.min = Object.keys(holders).filter(id => holders[id].classList.contains('min'));
     state.auto = [...autoMid];
@@ -166,14 +185,21 @@ const arrange = (() => {
     const f = document.activeElement;
     const list = [...h.parentNode.children].filter(x => x === h || x.offsetParent !== null);
     const i = list.indexOf(h), j = i + dir;
-    if (j < 0 || j >= list.length) { const to = h.parentNode === cols.L ? cols.R : cols.L; if (dir < 0) to.appendChild(h); else to.prepend(h); }
+    if (j < 0 || j >= list.length) {
+      if (h.parentNode === cols.M) { if (!sideOK()) return; if (dir < 0) cols.L.appendChild(h); else cols.R.prepend(h); }
+      else { const to = h.parentNode === cols.L ? cols.R : cols.L; if (dir < 0) to.appendChild(h); else to.prepend(h); }
+    }
     else if (dir < 0) list[j].before(h); else list[j].after(h);
     save(); if (f && h.contains(f)) f.focus({ preventScroll: true }); h.scrollIntoView({ block: 'nearest' });
   }
   // the columns: a saved order first; boxes it does not know (added to the page later) go to the end of their usual side
   function placeCols() {
     const ok = state && Array.isArray(state.L) && Array.isArray(state.R), placed = new Set();
-    for (const k of ['L', 'R']) for (const id of ok ? state[k] : []) if (holders[id] && home[id] !== 'M' && !placed.has(id)) { cols[k].appendChild(holders[id]); placed.add(id); }
+    for (const k of ['L', 'R']) for (const id of ok ? state[k] : []) if (holders[id] && (home[id] !== 'M' || (sideAt(id) && sideOK())) && !placed.has(id)) { cols[k].appendChild(holders[id]); placed.add(id); }
+    // the middle: its saved order; a middle box not in it (one kept in a side column on a wider screen) goes back to its usual place
+    const ids = BOXES.map(B => B[0]), mid = (state && Array.isArray(state.M) ? state.M : []).filter(id => holders[id] && home[id] === 'M' && !placed.has(id));
+    for (const id of ids) if (holders[id] && home[id] === 'M' && !placed.has(id) && !mid.includes(id)) { const i = mid.findIndex(m => ids.indexOf(m) > ids.indexOf(id)); mid.splice(i < 0 ? mid.length : i, 0, id); }
+    for (const id of mid) { cols.M.appendChild(holders[id]); placed.add(id); }
     for (const [id] of BOXES) if (holders[id] && !placed.has(id)) { cols[home[id]].appendChild(holders[id]); placed.add(id); }
     for (const id in holders) { holders[id].removeAttribute('style'); holders[id].classList.remove('sized'); }
   }
@@ -246,7 +272,7 @@ const arrange = (() => {
         state.pos[id] = { x, y: Math.ceil(((bottom[x] || 0) + 10) / SNAP) * SNAP }; bottom[x] = state.pos[id].y + 200;
       }
     }
-    state.mode = mode; save(); render();
+    state.mode = mode; render(); save();   // placed first, so the save reads the columns as they are (not the free layer)
   }
   function modeButtons() {
     const free = freeOn(), can = wide.matches && !narrowOnly;   // shows what is in use here: a phone always has columns
@@ -279,7 +305,8 @@ const arrange = (() => {
       } else {
         h.style.left = ev.clientX - dx + 'px'; h.style.top = ev.clientY - dy + 'px';
         let best = null, bd = Infinity;
-        for (const c of [cols.L, cols.R]) {
+        const where = !h.keep ? [cols.L, cols.R] : sideOK() ? [cols.M, cols.L, cols.R] : [cols.M];   // Search and settings may also go up and down the middle
+        for (const c of where) {
           if (c.offsetParent === null) continue;
           const cr = c.getBoundingClientRect();
           const d = Math.hypot(Math.max(cr.left - ev.clientX, 0, ev.clientX - cr.right), Math.max(cr.top - ev.clientY, 0, ev.clientY - cr.bottom));

@@ -440,7 +440,12 @@ body.arranging .pgrid > button.plift { cursor: grabbing; opacity: .8; box-shadow
 .mainbox > section:last-child, .topbar { margin-bottom: 0; }
 body.arranging:not(.free) .box.fixed { outline: none; background: none; }   /* in Columns the middle stays as it is */
 body.arranging:not(.free) .box.fixed > .boxbar { display: none; }
-.freelayer .topbar { padding: 8px 8px 0; border: 1px solid var(--edge2); border-radius: 10px; background: var(--bg); }   /* a box of its own in Free */
+.freelayer .topbar, .side .topbar { padding: 8px 8px 0; border: 1px solid var(--edge2); border-radius: 10px; background: var(--bg); }   /* a box of its own in Free or a side column */
+.side .topbar { padding-bottom: 8px; margin-bottom: 8px; }
+/* in a side column it is as narrow as the Twitch panel: the same compact strips */
+.side .topbar .themes { padding: 3px 6px; gap: 4px; flex-wrap: wrap; }
+.side .topbar .themes > span { display: none; }
+.side .topbar #fonts button { width: 27px; }
 /* folding a box down to its title */
 .boxmin { position: absolute; top: 9px; right: 9px; z-index: 2; width: 22px; height: 20px; padding: 0; border-radius: 5px; font-size: 15px; line-height: 1; opacity: .6; }
 .boxmin:hover, .boxmin:focus-visible { opacity: 1; }
