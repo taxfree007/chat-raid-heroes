@@ -1657,6 +1657,110 @@ document.addEventListener('keydown', e => {
   if (act) { e.preventDefault(); say(ACTS[act]); }
 });
 
+// ───────────────────────── the target dummy ─────────────────────────
+// The hero on this sheet hits a straw dummy (dummy.js: the overlay's fight rules for one hero and a target that never
+// fights back). The fight runs until Stop, or until the window closes. Nothing is saved and nothing is sent to chat.
+const DM = window.ChatRaidDummy;
+let dum = null;   // { d, level, F, on, last, ui }
+function openDummy() {
+  if (!shown || !DM) return;
+  const d = JSON.parse(JSON.stringify(shown)), level = dum ? dum.level : 'medium';
+  dum = { d, level, F: DM.start(d, level), on: false, last: 0, ui: 0 };
+  $('dumtitle').textContent = `Target dummy · ${d.name}`; $('dumtitle').style.color = A.CLASSES[d.cls].color;
+  dumLevels(); dumUI();
+  const dlg = $('dumenu'); if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+}
+function dumLevels() {
+  const box = $('dumlvl'); box.textContent = '';
+  for (const L of DM.LEVELS) {
+    const b = el('button', L.id === dum.level ? 'on' : ''); b.type = 'button'; b.setAttribute('aria-pressed', L.id === dum.level ? 'true' : 'false');
+    b.appendChild(document.createTextNode(L.name)); b.appendChild(el('small', '', `misses ${L.miss}%`));
+    b.addEventListener('click', () => { dum.level = L.id; dumReset(); dumLevels(); });
+    box.appendChild(b);
+  }
+  const L = DM.LEVELS.find(x => x.id === dum.level), hit = A.statsOf(dum.d).hitPct || 0, left = Math.max(0, L.miss - hit);
+  $('dummiss').textContent = `A ${L.name.toLowerCase()} dodges ${L.miss}% of hits. ${hit ? `${dum.d.name}'s ${hit}% Hit takes that to ${left}%.` : `${dum.d.name} has no Hit, which would take that down.`}`;
+}
+function dumReset() { const on = dum.on; dum.F = DM.start(dum.d, dum.level); dum.on = on; dum.last = 0; dumUI(); }
+function dumGo(on) { dum.on = on; dum.last = 0; $('dumgo').textContent = on ? 'Stop' : dum.F.t > 0 ? 'Go on' : 'Start'; }
+const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+function dumUI() {
+  const F = dum.F, t = F.t, tries = F.hits + F.misses;
+  $('dumgo').textContent = dum.on ? 'Stop' : t > 0 ? 'Go on' : 'Start';
+  $('dumdps').textContent = t >= 1 ? fmt(F.total / t) : '–';
+  const sum = $('dumsum'); sum.textContent = '';
+  for (const [k, v] of [['Time', mmss(t)], ['Damage', fmt(F.total)], ['Hits', fmt(F.hits)], ['Crit rate', F.hits ? Math.round(100 * F.crits / F.hits) + '%' : '–'], ['Missed', tries ? `${F.misses} · ${(100 * F.misses / tries).toFixed(1)}%` : '–']]) {
+    const c = el('div'); c.appendChild(el('span', '', k)); c.appendChild(el('b', '', v)); sum.appendChild(c);
+  }
+  const tab = $('dumtab'); tab.textContent = '';
+  const rows = Object.entries(F.src).sort((p, q) => q[1].dmg - p[1].dmg); if (!rows.length) return;
+  const head = el('div', 'dumrow head'); head.setAttribute('role', 'row');
+  for (const h of ['Source', 'Damage', 'Share', 'Hits', 'Crit']) head.appendChild(el(h === 'Source' ? 'b' : 'span', '', h));
+  tab.appendChild(head);
+  for (const [name, S] of rows) {
+    const r = el('div', 'dumrow'); r.setAttribute('role', 'row');
+    const bar = el('i'); bar.style.width = (100 * S.dmg / rows[0][1].dmg) + '%'; r.appendChild(bar);
+    r.appendChild(el('b', '', name)); r.appendChild(el('span', '', fmt(S.dmg))); r.appendChild(el('span', '', Math.round(100 * S.dmg / F.total) + '%'));
+    r.appendChild(el('span', '', fmt(S.hits))); r.appendChild(el('span', '', Math.round(100 * S.crits / S.hits) + '%'));
+    tab.appendChild(r);
+  }
+}
+function dumTick(ts) {   // runs the fight in real time and draws it
+  const now = ts / 1000;
+  if (dum.on) { let dt = Math.min(0.25, dum.last ? now - dum.last : 0); while (dt > 1e-4) { const s = Math.min(1 / 60, dt); DM.step(dum.F, s); dt -= s; } }
+  dum.last = now;
+  drawDummy(now);
+  if (now - dum.ui > 0.3) { dum.ui = now; dumUI(); }
+}
+function drawDummy(t) {
+  const cv = $('dumart'), c = cv.getContext('2d'), W = cv.width, H = cv.height, F = dum.F, a = F.a, b = F.b, d = dum.d, gy = H - 42;
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H);
+  const hx = 170, dx = 430;
+  // the hero, facing the dummy
+  const s = Math.min(1.9, (gy - 70) / (A.heroHeight(d) + 30));
+  c.save(); c.translate(hx, gy); c.fillStyle = 'rgba(0,0,0,.4)'; c.beginPath(); c.ellipse(0, 3, 24 * s, 8, 0, 0, Math.PI * 2); c.fill();
+  c.scale(s, s);
+  const pose = { t, lunge: a.lunge, petAct: a.petAct, specAct: a.specAct, seed: 1 };
+  if (a.form === 'cat') A.drawCat(c, d, pose); else A.drawHero(c, d, pose);
+  c.restore();
+  // its skill bars: each fills as the skill recharges and turns gold when it is ready
+  const n = Math.max(2, a.skl.length), bw = 72 / n;
+  c.fillStyle = 'rgba(0,0,0,.75)'; c.fillRect(hx - 37, gy + 14, 74, 7);
+  a.skl.forEach((S, i) => { if (!S) return; const f = 1 - Math.min(1, a.cd[i] / S.cd); c.fillStyle = f >= 1 ? (Math.sin(t * 10 + i * 2) > 0 ? '#ffe14a' : '#fff6c2') : ['#4aa3ff', '#c08cff', '#ffd76a'][i]; c.fillRect(hx - 36 + i * bw, gy + 15, (bw - 1) * f, 5); });
+  c.font = '600 11px "Segoe UI", sans-serif'; c.textAlign = 'center'; c.fillStyle = '#d8c9a8';
+  c.fillText(a.skl.map(S => S && S.name).filter(Boolean).join(' · '), hx, gy + 34);
+  if (a.used) { c.globalAlpha = Math.min(1, a.used.t * 1.5); c.font = '700 16px "Segoe UI", sans-serif'; outlinedText(c, a.used.name + '!', hx, gy - (A.heroHeight(d) + 34) * s, a.used.col); c.globalAlpha = 1; }
+  // the dummy: a post, a straw sack with a target on it, and a sack for a head; it rocks when it is hit
+  c.save(); c.translate(dx, gy); c.rotate(Math.sin(t * 30) * b.hurt * 0.35 + Math.sin(t * 1.3) * 0.01);
+  c.fillStyle = 'rgba(0,0,0,.4)'; c.beginPath(); c.ellipse(0, 3, 40, 9, 0, 0, Math.PI * 2); c.fill();
+  c.fillStyle = '#6b4a2a'; c.fillRect(-6, -150, 12, 152); c.fillRect(-56, -118, 112, 10);
+  c.fillStyle = '#4a3019'; c.fillRect(-30, -4, 60, 8);
+  c.fillStyle = '#c9a25a'; rrect(c, -36, -126, 72, 96, 22); c.fill();
+  c.strokeStyle = '#8f6c32'; c.lineWidth = 2; for (let i = 0; i < 5; i++) { c.beginPath(); c.moveTo(-30 + i * 15, -122); c.lineTo(-26 + i * 13, -34); c.stroke(); }
+  for (const [r, col] of [[26, '#f3ead6'], [20, '#c0392b'], [13, '#f3ead6'], [6, '#c0392b']]) { c.fillStyle = col; c.beginPath(); c.arc(0, -80, r, 0, Math.PI * 2); c.fill(); }
+  c.fillStyle = '#c9a25a'; c.beginPath(); c.arc(0, -150, 20, 0, Math.PI * 2); c.fill(); c.strokeStyle = '#8f6c32'; c.stroke();
+  c.strokeStyle = '#3a2a14'; c.lineWidth = 2.5; for (const x of [-7, 7]) { c.beginPath(); c.moveTo(x - 3, -155); c.lineTo(x + 3, -149); c.moveTo(x + 3, -155); c.lineTo(x - 3, -149); c.stroke(); }
+  c.fillStyle = '#a3763a'; c.fillRect(-14, -132, 28, 6);
+  if (b.markT > 0) { c.font = '18px "Segoe UI Emoji", sans-serif'; c.fillText('🎯', 34, -150); }
+  if (b.stagger > 0) { c.font = '16px "Segoe UI Emoji", sans-serif'; c.fillText('💫', -34, -165); }
+  c.restore();
+  // its health: runs down every minute and fills again
+  const L = DM.LEVELS.find(x => x.id === dum.level), bx = dx - 60, by = gy - 205;
+  c.fillStyle = 'rgba(0,0,0,.75)'; c.fillRect(bx, by, 120, 10); c.fillStyle = b.hp < 0.3 ? '#e04a3a' : '#58d05a'; c.fillRect(bx + 1, by + 1, 118 * b.hp, 8);
+  c.font = '600 11px "Segoe UI", sans-serif'; c.fillStyle = '#d8c9a8'; c.textAlign = 'center'; c.fillText(`Training dummy · ${L.name}`, dx, by - 5);
+  // the numbers
+  for (const f of F.fx) {
+    const k = f.age / 1.3, al = Math.max(0, 1 - k * k);
+    c.globalAlpha = al; c.font = `700 ${f.size}px "Segoe UI", sans-serif`;
+    if (f.kind === 'say') outlinedText(c, f.text, hx + (f.x - 0.5) * 70, gy - (A.heroHeight(d) + 60) * s - f.age * 28 - f.y * 10, f.col);
+    else outlinedText(c, f.text, dx + (f.x - 0.5) * 130, gy - 85 - f.y * 50 - f.age * 35, f.col);
+  }
+  c.globalAlpha = 1;
+  if (!dum.on && F.t === 0) { c.font = '600 15px "Segoe UI", sans-serif'; outlinedText(c, 'Press Start', W / 2, 26, '#f0cf7a'); }
+  else if (!dum.on) { c.font = '600 15px "Segoe UI", sans-serif'; outlinedText(c, 'Paused', W / 2, 26, '#f0cf7a'); }
+}
+function outlinedText(c, text, x, y, col) { c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = 'rgba(0,0,0,.85)'; c.lineJoin = 'round'; c.strokeText(text, x, y); c.fillStyle = col; c.fillText(text, x, y); }
+function rrect(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
 // ───────────────────────── animated portraits ─────────────────────────
 function paintHero(cv, d, ts, M) {
   const ctx = cv.getContext('2d');
@@ -1691,6 +1795,7 @@ function paintAll(ts) {
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 176, 224);
     A.drawItem(c, shOpen, d && shOpen.classes.includes(d.cls) ? d.cls : shOpen.classes[0], 176, 224, ts / 1000, tipAura($('shmfx'), $('shmtip'), shOpen, ts));
   }
+  if (dum && $('dumenu').open) dumTick(ts);
   if (screen === 'hero') paintHero($('portrait'), shown, ts, shownRide);
   else if (screen === 'builder') paintHero($('bportrait'), previewHero(), ts);
 }
@@ -1719,6 +1824,11 @@ $('find').addEventListener('submit', e => {
 $('back').addEventListener('click', showRoster);
 $('design').addEventListener('click', () => openBuilder(screen === 'hero' ? current : remembered(), -1));   // always a new hero
 $('custom').addEventListener('click', () => openBuilder(current, curSlot));
+$('dummy').addEventListener('click', openDummy);
+$('dumclose').addEventListener('click', () => $('dumenu').close());
+$('dumenu').addEventListener('close', () => { if (dum) dumGo(false); });
+$('dumgo').addEventListener('click', () => dumGo(!dum.on));
+$('dumreset').addEventListener('click', () => { dumReset(); dumGo(false); });
 $('bback').addEventListener('click', () => {
   if (baseHero()) showHero(B.base, B.slot);
   else if (B.step > 0) { B.step--; drawBuilder('step' + B.step); }

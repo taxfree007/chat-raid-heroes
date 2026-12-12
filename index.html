@@ -84,6 +84,7 @@
     <div class="xp"><i id="xpbar"></i><span id="xptext"></span></div>
     <div class="stats" id="stats"></div>
     <button id="custom" type="button" class="wide">Change this hero's look</button>
+    <button id="dummy" type="button" class="wide">Test damage on the target dummy</button>
     <button id="duel" type="button" class="wide hidden"></button>
     <button id="delhero" type="button" class="wide danger hidden">Delete this hero…</button>
   </section>
@@ -237,10 +238,31 @@
   </div>
 </dialog>
 
+<dialog id="dumenu" class="sheet dumsheet" aria-labelledby="dumtitle">
+  <div class="sheetin">
+    <div class="sheethead">
+      <h2 id="dumtitle">Target dummy</h2>
+      <button id="dumclose" type="button">Close</button>
+    </div>
+    <div id="dumlvl" class="dumlvl" role="group" aria-label="Which kind of boss the dummy stands in for"></div>
+    <p id="dummiss" class="dim dummiss"></p>
+    <canvas id="dumart" width="600" height="260" aria-hidden="true"></canvas>
+    <div class="dumbar">
+      <button id="dumgo" type="button" class="send">Start</button>
+      <button id="dumreset" type="button">Reset</button>
+      <div class="dumdps"><b id="dumdps">–</b><span>damage per second</span></div>
+    </div>
+    <div id="dumsum" class="dumsum"></div>
+    <div id="dumtab" class="dumtab" role="table" aria-label="Damage by source"></div>
+    <p class="dim">Same rules as a boss fight on stream: attacks, the skills this hero uses, crits, Haste, speed, Hit, its pet, special item, Unique items and raid set. The dummy never fights back, so there is nothing to dodge and nobody to heal. Its health runs down every minute and fills again, so skills that hit harder on a weak boss work as often as in a real fight. Nothing here changes your hero.</p>
+  </div>
+</dialog>
+
 <!-- Twitch's helper has to be the first script of a panel extension; outside Twitch it does nothing -->
 <script src="https://extension-files.twitch.tv/helper/v1/twitch-ext.min.js"></script>
 <script src="config.js"></script>
 <script src="heroart.js"></script>
+<script src="dummy.js"></script>
 <script src="panel.js"></script>
 </body>
 </html>
