@@ -93,7 +93,7 @@
     <div class="stats" id="stats"></div>
     <button id="custom" type="button" class="wide">Change this hero's look</button>
     <button id="dummy" type="button" class="wide">Test damage on the target dummy</button>
-    <button id="duel" type="button" class="wide hidden"></button>
+    <button id="duel" type="button" class="wide">Duels</button>
     <button id="delhero" type="button" class="wide danger hidden">Delete this hero…</button>
   </section>
 
@@ -263,6 +263,31 @@
   </div>
 </dialog>
 
+<dialog id="duelmenu" class="sheet dumsheet" aria-labelledby="dueltitle">
+  <div class="sheetin">
+    <div class="sheethead">
+      <h2 id="dueltitle">Duels</h2>
+      <button id="duelclose" type="button">Close</button>
+    </div>
+    <form id="duelform" class="duelform">
+      <label for="duelwho">Duel</label>
+      <input id="duelwho" type="text" autocomplete="off" spellcheck="false" maxlength="40" placeholder="any hero's name">
+      <button id="duelgo" type="submit" class="send">Duel!</button>
+    </form>
+    <p id="duelmsg" class="dim duelmsg"></p>
+    <canvas id="duelart" width="600" height="280" aria-hidden="true"></canvas>
+    <div class="dumbar">
+      <button id="duelagain" type="button">Watch again</button>
+      <button id="duelspeed" type="button">Speed 1×</button>
+      <button id="duelskip" type="button">Skip to the end</button>
+      <div class="dumdps"><b id="dueltime">–</b><span id="duelsub">seconds</span></div>
+    </div>
+    <h3 class="duelh">Recent duels</h3>
+    <div id="duellist" class="duellist"></div>
+    <p class="dim">The stream's game fights every duel the moment it is sent, so the stream has to be on. The fight comes back here within a minute. Duels follow the same rules as on stream: attacks, the two skills a hero uses, crits, Haste, speed, armour, pets and special items, with class damage evened out so that level and gear decide. Duels won count for the top list and the duel achievement, at most three a day over the same viewer.</p>
+  </div>
+</dialog>
+
 <dialog id="dumenu" class="sheet dumsheet" aria-labelledby="dumtitle">
   <div class="sheetin">
     <div class="sheethead">
@@ -288,6 +313,7 @@
 <script src="config.js"></script>
 <script src="heroart.js"></script>
 <script src="dummy.js"></script>
+<script src="duel.js"></script>
 <script src="panel.js"></script>
 </body>
 </html>

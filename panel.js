@@ -393,6 +393,7 @@ let raidNow = null;
 let trial = null;
 // the battle log: the game's messages as the overlay last saved them, [{ t: when, p: [text, or [text, colour]] }], oldest first
 let blog = [];
+let duels = [];   // the last duels fought, from the data (see the duels section)
 // the shop, as the game last reported it: { at: when it was filled, minutes: how long that lasts, bag: spare items a
 // hero can hold for one slot, items: [an item, or { id, sold: who bought it, login }] }
 let shop = null;
@@ -504,6 +505,7 @@ async function load(fresh) {
       raidNow = j.raid && typeof j.raid === 'object' && Array.isArray(j.raid.roster) ? j.raid : null;
       trial = j.trial && typeof j.trial === 'object' ? j.trial : null;
       blog = Array.isArray(j.log) ? j.log : [];
+      duels = Array.isArray(j.duels) ? j.duels.filter(R => R && Array.isArray(R.p) && Array.isArray(R.ev)) : [];
       setShop(j.shop); setQuests(j.quests);
       note('');
     } else if (realTwitch) {   // a panel with no repo set has nothing to show; samples would look like real heroes
@@ -522,6 +524,7 @@ async function load(fresh) {
         { might: 9, secs: 131, dmg: 205000, heroes: 9, mvp: 'Mirela', winner: 'Pip', at: Date.now() - 3 * 86400e3 },
         { might: 5, secs: 68.2, dmg: 41000, heroes: 4, mvp: 'Bryn', winner: 'Bryn', at: Date.now() - 6 * 86400e3 }] };
       blog = has ? (Array.isArray(local.log) ? local.log : []) : SAMPLE_LOG();
+      duels = has ? (Array.isArray(local.duels) ? local.duels : []) : sampleDuels();
       setShop(has ? local.shop && Object.assign({ minutes: 30 }, local.shop) : { at: Date.now() - 11 * 60000, minutes: 30, items: SAMPLE_SHOP });
       setQuests(has ? local.quests && Object.assign({ items: 35 }, local.quests) : { at: 1, until: Date.now() + 5.4 * 3600e3, items: 35, list: [{ id: 'chat', n: 10, text: 'Chat 10 times' }, { id: 'boss', n: 3, text: 'Beat 3 bosses' }, { id: 'ambush', n: 2, text: 'Beat 2 ambushes' }] });
       if (!has && chars.thunk) chars.thunk.quest = { at: 1, n: [10, 1, 0] };
@@ -534,7 +537,7 @@ async function load(fresh) {
   loaded = true;
   drawStats(); drawTrials(); drawLog(); drawShop(); drawQuests();
   if (screen !== 'builder') render();
-  freshItemMenu(); freshShopMenu();
+  freshItemMenu(); freshShopMenu(); duelLoaded();
 }
 
 function findHero(text) {
@@ -704,8 +707,7 @@ function showHero(login, slot, focus) {
   $('psend').classList.toggle('hidden', !own); $('sksend').classList.toggle('hidden', !own); $('msend').classList.toggle('hidden', !own); $('asend').classList.toggle('hidden', !own);
   $('psend').textContent = 'Send';
   $('joinbtn').classList.toggle('hidden', !(own && h.on));   // the hero in play can walk onto the stream from here
-  $('duel').classList.toggle('hidden', !foe);
-  if (foe) $('duel').textContent = `Challenge ${d.name} to a duel`;
+  $('duel').textContent = foe ? `Duel ${d.name}` : 'Duels';
   $('delhero').classList.toggle('hidden', !own);
   $('delhero').textContent = list.length > 1 ? `Delete hero ${h.n + 1}…` : 'Delete this hero…';
   show('hero');
@@ -1594,7 +1596,7 @@ async function post(text) {
   if (m.is_sent) return { ok: true };
   return { dup: why.code === 'msg_duplicate', msg: 'Twitch did not post it: ' + (DROPPED[why.code] || why.message || 'no reason given') + '.' };
 }
-function playMsg(text, bad) { const p = $('playmsg'); p.textContent = text; p.className = 'playmsg' + (bad ? ' bad' : ''); }
+function playMsg(text, bad) { if (duo && $('duelmenu').open && bad) duelSay(text, bad); const p = $('playmsg'); p.textContent = text; p.className = 'playmsg' + (bad ? ' bad' : ''); }
 // Sends one chat command as the logged-in viewer. forms are spellings the game treats alike: Twitch drops a
 // message that repeats one of the sender's within 30 seconds, so a repeat goes out in the next spelling, in order.
 async function say(forms, done) {
@@ -1628,7 +1630,7 @@ function sendBox(inputId, buttonId) { say($(inputId).value, () => { $(buttonId).
 // the two doors and Dravaxis's heads. A key press does the same as its button.
 const ACTS = {
   roll: ['!roll', '!roll1', '!roll2', '!roll3', '!roll4', '!roll5'],   // the game takes any number
-  me: ['!me', '!stats', '!gear'], duel: ['!duel', '!accept'], brawl: ['!brawl', '!teamfight'], leave: ['!leave'], join: ['!join', '!play'],
+  me: ['!me', '!stats', '!gear'], brawl: ['!brawl', '!teamfight'], leave: ['!leave'], join: ['!join', '!play'],
   raid: ['!raid', '!raid me', '!raid in'],   // any word after !raid still signs up
   candle: ['!candle', '!candle now', '!candle go', '!candle up'], sing: ['!sing', '!sing now', '!sing loud', '!sing along'], rift: ['!rift', '!rift in', '!rift go', '!rift now'],   // the Cathedral
   jump: ['!jump', '!dodge', '!jump now', '!d'], left: ['!left', '!move left', '!walk left', '!step left'], right: ['!right', '!move right', '!walk right', '!step right'],
@@ -1755,7 +1757,7 @@ function drawPlay() {
   add('roll', btn('', 'Roll', 'Sends !roll (then !roll1, !roll2 and so on, so Twitch posts every one): roll for the item on screen', ACTS.roll));
   add('leave', btn('', 'Leave', 'Sends !leave: your hero walks off screen. Join brings it back', ACTS.leave));
   add('me', btn('', 'Spot my hero', 'Sends !me: a spotlight on your hero on stream, with your level, gear and skills', ACTS.me));
-  add('duel', btn('', 'Accept duel', 'Sends !duel: accept a challenge', ACTS.duel));
+  { const b = el('button', '', 'Duel'); b.type = 'button'; b.title = 'Opens the duels: challenge any hero, and watch the fights'; b.addEventListener('click', () => { if (!arranging()) openDuel(''); }); add('duel', b); }
   const need = (brawl && brawl.players) || 10;
   add('brawl', btn('', rest ? `Brawl (${rest} min)` : 'Brawl', `Sends !brawl: sign up for the team fight. It starts when ${need} heroes are in, and the winning team spins for an item.`
     + (rest ? ` The brawlers are resting for about ${rest} more ${rest === 1 ? 'minute' : 'minutes'}.` : ''), ACTS.brawl));
@@ -1888,6 +1890,150 @@ function drawDummy(t) {
 }
 function outlinedText(c, text, x, y, col) { c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = 'rgba(0,0,0,.85)'; c.lineJoin = 'round'; c.strokeText(text, x, y); c.fillStyle = col; c.fillText(text, x, y); }
 function rrect(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+// ───────────────────────── duels ─────────────────────────
+// A duel is fought by the stream's game (duel.js, run by the overlay): the page sends !duel <name> as the logged-in
+// viewer, waits for the fight to come back in the data (duels: the last ones fought, with what happened in them), and
+// plays it back here. Any duel in the list can be watched again.
+// A fight: { at, p: [login, login], n: [names], c: [classes], l: [levels], w: the winner's side, secs, hp: [max health],
+// k: 1 when the win counted, ev: [[tenths of a second, side, kind, amount, crit, text, health 0, health 1], ...] }
+const DUEL_WAIT = [6, 12, 20, 30, 45, 65, 90];   // seconds after a challenge at which the page asks GitHub for the newest data
+const DUEL_COOL = 30;   // the game takes one challenge every 30 seconds from each viewer
+let duo = null;   // the duel window: { R, t, i, speed, last, fx, hp, lunge, hurt, done, win, wait }
+const duelKey = R => R.at + ':' + R.p.join('>');
+function openDuel(to) {
+  if (!duo) duo = { R: null, t: 0, i: 0, speed: 1, last: 0, fx: [], hp: [1, 1], lunge: [0, 0], hurt: [0, 0], done: false, win: -1, wait: null, sentAt: 0 };
+  $('duelwho').value = to && to !== me && chars[to] ? chars[to].name : '';
+  duelForm();
+  if (!duo.R || to) { const R = duels.slice().reverse().find(x => !to || x.p.includes(to)) || duels[duels.length - 1]; if (R) duelPlay(R); }
+  duelList();
+  const dlg = $('duelmenu'); if (!dlg.open) { if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', ''); }
+}
+function duelSay(text, bad) { const p = $('duelmsg'); p.textContent = text || ''; p.className = 'dim duelmsg' + (bad ? ' bad' : ''); }
+function duelForm() {
+  const ok = !!auth && !!chars[me];
+  $('duelwho').disabled = !ok; $('duelgo').disabled = !ok;
+  if (duo.wait) return;
+  duelSay(ok ? 'Type the name of any hero, yours against theirs.' : auth ? 'You need a hero to duel. Design one, or type !join in chat.' : canLogin ? 'Log in with Twitch to challenge a hero. Anybody can watch the duels below.' : 'Anybody can watch the duels below.');
+}
+function duelSend(e) {
+  e.preventDefault();
+  if (!auth) return duelSay('Log in with Twitch first.', true);
+  if (!chars[me]) return duelSay('You need a hero to duel.', true);
+  const text = $('duelwho').value.trim(), to = findHero(text);
+  if (!to) return duelSay(text ? `No hero called "${text}".` : 'Type the name of the hero to duel.', true);
+  if (to === me) return duelSay('That is your own hero. Pick somebody else.', true);
+  const left = Math.ceil(DUEL_COOL - (Date.now() - duo.sentAt) / 1000);
+  if (left > 0) return duelSay(`One duel every ${DUEL_COOL} seconds: wait ${left} more.`, true);
+  say(['!duel ' + to, '!challenge ' + to, '!duel @' + to], () => {
+    duo.sentAt = Date.now();
+    duo.wait = { from: me, to, known: new Set(duels.map(duelKey)), timers: DUEL_WAIT.map(s => setTimeout(() => load(true), s * 1000)), until: Date.now() + (DUEL_WAIT[DUEL_WAIT.length - 1] + 5) * 1000 };
+    duelSay(`Challenge sent: ${chars[me].name} against ${chars[to].name}. The stream fights it out now; the fight shows here when it comes back (up to a minute).`);
+    if (auth.mock && window.ChatRaidDuel) setTimeout(() => duelMock(me, to), 1500);   // the preview has no stream: it fights here
+  });
+}
+function sampleDuels() {   // the preview's samples: two fights between sample heroes
+  const L = Object.keys(chars); if (L.length < 2 || !window.ChatRaidDuel) return [];
+  return [[L[0], L[1], 40], [L[2] || L[1], L[0], 7]].map(([p, q, min]) => { const F = window.ChatRaidDuel.fight(chars[p], chars[q]); return { at: Date.now() - min * 60000, p: [p, q], n: [chars[p].name, chars[q].name], c: [chars[p].cls, chars[q].cls], l: [chars[p].level, chars[q].level], w: F.w, secs: F.secs, hp: F.hp, k: 1, ev: F.ev }; });
+}
+function duelMock(p, q) {   // preview only: what the overlay would do
+  const F = window.ChatRaidDuel.fight(chars[p], chars[q]);
+  duels = duels.concat({ at: Date.now(), p: [p, q], n: [chars[p].name, chars[q].name], c: [chars[p].cls, chars[q].cls], l: [chars[p].level, chars[q].level], w: F.w, secs: F.secs, hp: F.hp, k: 1, ev: F.ev }).slice(-15);
+  duelLoaded();
+}
+function duelLoaded() {   // new data came in
+  if (!duo) return;
+  const W = duo.wait;
+  if (W) {
+    const R = duels.slice().reverse().find(x => x.p[0] === W.from && x.p[1] === W.to && !W.known.has(duelKey(x)));
+    if (R) { for (const t of W.timers) clearTimeout(t); duo.wait = null; duelSay(''); duelPlay(R); }
+    else if (Date.now() > W.until) { duo.wait = null; duelSay('No answer from the stream. Is it on? If the fight comes later, it shows in the list below.', true); }
+  }
+  if ($('duelmenu').open) duelList();
+}
+function duelHero(R, i) {   // the hero as it is now; the one of that class if the viewer plays another one now
+  const list = heroesOf(R.p[i]), h = list.find(x => x.on && x.d.cls === R.c[i]) || list.find(x => x.d.cls === R.c[i]);
+  return h ? h.d : { name: R.n[i], race: 'human', cls: R.c[i], level: R.l[i], gear: {} };
+}
+function duelPlay(R) {
+  Object.assign(duo, { R, t: -1.4, i: 0, last: 0, fx: [], hp: [1, 1], lunge: [0, 0], hurt: [0, 0], done: false, win: -1 });
+  $('dueltitle').textContent = `${R.n[0]} vs ${R.n[1]}`;
+  duelList();
+}
+function duelEvent(R, e) {
+  const [, s, k, amt, crit, text, h0, h1] = e, o = 1 - s;
+  duo.hp = [h0 / R.hp[0], h1 / R.hp[1]];
+  const fx = (i, txt, col, size) => { duo.fx.push({ i, txt, col, size, age: 0, x: Math.random(), y: Math.random() }); if (duo.fx.length > 40) duo.fx.shift(); };
+  if (k === 'h') { duo.lunge[s] = 1; duo.hurt[o] = 1; fx(o, (text ? text + ' ' : '') + fmt(amt) + (crit ? '!' : ''), crit ? '#ff9a2e' : text ? '#ffe14a' : '#ffffff', crit ? 23 : text ? 19 : 16); }
+  else if (k === 'm') fx(s, '+' + fmt(amt) + (text ? ' ' + text : ''), '#7dff8a', 16);
+  else if (k === 'b') fx(s, text, '#bfe6ff', 16);
+  else if (k === 's') fx(s, text === 'Shield' ? 'Shield ' + fmt(amt) : text, text === 'Shield' ? '#bfe6ff' : '#ffd76a', 16);
+  else if (k === 'r') fx(s, text, '#ff9a2e', 22);
+  else if (k === 'w') { duo.done = true; duo.win = s; }
+}
+function duelSkip() {
+  const R = duo.R; if (!R) return;
+  while (duo.i < R.ev.length) duelEvent(R, R.ev[duo.i++]);
+  duo.t = R.secs; duo.fx = [];
+}
+function duoTick(ts) {
+  const now = ts / 1000, dt = Math.min(0.1, duo.last ? now - duo.last : 0), R = duo.R; duo.last = now;
+  if (R && !duo.done) { duo.t += dt * duo.speed; while (duo.i < R.ev.length && R.ev[duo.i][0] / 10 <= duo.t) duelEvent(R, R.ev[duo.i++]); }
+  for (const k of [0, 1]) { duo.lunge[k] = Math.max(0, duo.lunge[k] - dt * 5); duo.hurt[k] = Math.max(0, duo.hurt[k] - dt * 4); }
+  for (const f of duo.fx) f.age += dt * Math.max(1, duo.speed * 0.7);
+  duo.fx = duo.fx.filter(f => f.age < 1.3);
+  $('dueltime').textContent = R ? Math.max(0, Math.min(duo.t, R.secs)).toFixed(1) : '–';
+  $('duelsub').textContent = R ? `of ${R.secs.toFixed(1)} seconds` : 'seconds';
+  drawDuel(now);
+}
+function drawDuel(t) {
+  const cv = $('duelart'), c = cv.getContext('2d'), W = cv.width, H = cv.height, gy = H - 30, R = duo.R;
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H);
+  c.font = '600 15px "Segoe UI", sans-serif';
+  if (!R) { outlinedText(c, duo.wait ? 'Waiting for the stream…' : 'No duels yet. Challenge somebody!', W / 2, H / 2, '#f0cf7a'); return; }
+  for (const i of [0, 1]) {
+    const d = duelHero(R, i), x = i ? W - 160 : 160, dir = i ? -1 : 1, s = Math.min(1.75, (gy - 95) / (A.heroHeight(d) + 30));
+    const dead = duo.done && duo.win !== i, won = duo.done && duo.win === i;
+    c.save(); c.translate(x + dir * duo.lunge[i] * 16, gy);
+    if (won) { const g = c.createRadialGradient(0, -60, 5, 0, -60, 110); g.addColorStop(0, 'rgba(255,225,74,.35)'); g.addColorStop(1, 'rgba(255,225,74,0)'); c.fillStyle = g; c.fillRect(-120, -180, 240, 200); }
+    c.fillStyle = 'rgba(0,0,0,.4)'; c.beginPath(); c.ellipse(0, 3, 26 * s, 8, 0, 0, Math.PI * 2); c.fill();
+    c.scale(s * dir, s);
+    if (duo.hurt[i] > 0) c.globalAlpha = 1 - 0.4 * duo.hurt[i] * (Math.sin(t * 60) > 0 ? 1 : 0.3);
+    A.drawHero(c, d, { t: t + i * 0.7, lunge: duo.lunge[i], dead, seed: i + 1 });
+    c.restore();
+    // name, level and health
+    const bx = i ? W - 250 : 30, by = 32, f = Math.max(0, Math.min(1, duo.hp[i]));
+    c.font = '700 14px "Segoe UI", sans-serif'; c.textAlign = i ? 'right' : 'left';
+    c.lineWidth = 4; c.strokeStyle = 'rgba(0,0,0,.85)'; c.lineJoin = 'round';
+    const label = `${R.n[i]} · level ${R.l[i]} ${A.CLASSES[R.c[i]].name}`, lx = i ? bx + 220 : bx;
+    c.strokeText(label, lx, by - 7); c.fillStyle = A.CLASSES[R.c[i]].color; c.fillText(label, lx, by - 7);
+    c.fillStyle = 'rgba(0,0,0,.75)'; c.fillRect(bx, by, 220, 13);
+    c.fillStyle = f < 0.3 ? '#e04a3a' : '#58d05a'; c.fillRect(i ? bx + 1 + 218 * (1 - f) : bx + 1, by + 1, 218 * f, 11);
+    c.font = '600 10.5px "Segoe UI", sans-serif'; c.textAlign = 'center'; c.fillStyle = '#fff'; c.fillText(`${fmt(f * R.hp[i])} / ${fmt(R.hp[i])}`, bx + 110, by + 10.5);
+  }
+  for (const f of duo.fx) {
+    const k = f.age / 1.3, x = (f.i ? W - 160 : 160) + (f.x - 0.5) * 90, y = gy - 150 - f.y * 40 - f.age * 38;
+    c.globalAlpha = Math.max(0, 1 - k * k); c.font = `700 ${f.size}px "Segoe UI", sans-serif`; outlinedText(c, f.txt, x, y, f.col);
+  }
+  c.globalAlpha = 1;
+  if (duo.t < 0) { c.font = '700 30px "Segoe UI", sans-serif'; outlinedText(c, duo.t < -0.6 ? 'Duel!' : 'Fight!', W / 2, H / 2 - 20, '#ffe14a'); }
+  if (duo.done) {
+    c.font = '700 26px "Segoe UI", sans-serif'; outlinedText(c, `${R.n[duo.win]} wins!`, W / 2, H / 2 - 30, '#ffe14a');
+    c.font = '600 13px "Segoe UI", sans-serif'; outlinedText(c, `${R.n[1 - duo.win]} bites the dust` + (R.k ? '' : ' · not counted: they met three times today'), W / 2, H / 2 - 8, '#d8c9a8');
+  }
+}
+const agoText = at => { const m = Math.max(0, Math.round((Date.now() - at) / 60000)); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
+function duelList() {
+  const box = $('duellist'); box.textContent = '';
+  if (!duels.length) { box.appendChild(el('p', 'dim', 'Nobody has fought a duel here yet.')); return; }
+  for (const R of duels.slice().reverse()) {
+    const row = el('div', 'duelrow' + (duo && duo.R && duelKey(duo.R) === duelKey(R) ? ' on' : '')), w = R.w, b = el('b');
+    const nm = (i) => { const s = el('span', '', R.n[i]); s.style.color = A.CLASSES[R.c[i]] ? A.CLASSES[R.c[i]].color : ''; s.style.fontSize = '13px'; s.style.fontWeight = '700'; return s; };
+    b.appendChild(nm(w)); b.appendChild(document.createTextNode(' beat ')); b.appendChild(nm(1 - w));
+    row.appendChild(b); row.appendChild(el('span', '', `${Math.round(R.secs)} s · ${agoText(R.at)}`));
+    const go = el('button', '', 'Watch'); go.type = 'button'; go.addEventListener('click', () => duelPlay(R)); row.appendChild(go);
+    box.appendChild(row);
+  }
+}
 // ───────────────────────── animated portraits ─────────────────────────
 function paintHero(cv, d, ts, M) {
   const ctx = cv.getContext('2d');
@@ -1923,6 +2069,7 @@ function paintAll(ts) {
     A.drawItem(c, shOpen, d && shOpen.classes.includes(d.cls) ? d.cls : shOpen.classes[0], 176, 224, ts / 1000, tipAura($('shmfx'), $('shmtip'), shOpen, ts));
   }
   if (dum && $('dumenu').open) dumTick(ts);
+  if (duo && $('duelmenu').open) duoTick(ts);
   if (screen === 'hero') paintHero($('portrait'), shown, ts, shownRide);
   else if (screen === 'builder') paintHero($('bportrait'), previewHero(), ts);
 }
@@ -2010,7 +2157,12 @@ $('sksend').addEventListener('click', () => sendBox('skcmd', 'sksend'));
 $('msend').addEventListener('click', () => sendBox('mcmd', 'msend'));
 $('asend').addEventListener('click', () => sendBox('acmd', 'asend'));
 $('joinbtn').addEventListener('click', () => say(ACTS.join));
-$('duel').addEventListener('click', () => say(['!duel ' + current, '!challenge ' + current]));
+$('duel').addEventListener('click', () => openDuel(current));
+$('duelclose').addEventListener('click', () => $('duelmenu').close());
+$('duelform').addEventListener('submit', duelSend);
+$('duelagain').addEventListener('click', () => { if (duo.R) duelPlay(duo.R); });
+$('duelskip').addEventListener('click', duelSkip);
+$('duelspeed').addEventListener('click', () => { duo.speed = duo.speed === 1 ? 2 : duo.speed === 2 ? 0.5 : 1; $('duelspeed').textContent = `Speed ${duo.speed === 0.5 ? '½' : duo.speed}×`; });
 $('twlogin').addEventListener('click', logIn);
 $('twout').addEventListener('click', logOut);
 if (canLogin) $('mine').addEventListener('click', () => { if (me) goMine(); });
