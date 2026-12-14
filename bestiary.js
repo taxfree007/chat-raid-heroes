@@ -172,11 +172,21 @@ function lootBoss(box, e) {
   }
   para(box, 'Now and then it also drops a special item for one of the classes that fought it' + (e.group === 'easy' ? '.' : ', more often the harder the boss.'), 'btext dim');
 }
+const STILL = matchMedia('(prefers-reduced-motion: reduce)');   // no moving pictures for people who turned motion off
+// see-through webm clips: Safari and every iPhone/iPad browser show them on black, so those keep the still pictures
+const CLIPS = !!document.createElement('video').canPlayType('video/webm; codecs="vp9"') && !/iPhone|iPad|iPod/.test(navigator.userAgent) && !/^((?!chrome|chromium|crios|android|edg|fxios|firefox).)*safari/i.test(navigator.userAgent);
 function open(id, push = true) {
   const e = ENTRIES.find(x => x.id === id); if (!e) return;
   const box = $('bbody'); box.textContent = ''; $('btitle').textContent = e.name;
   const top = el('div', 'btop');
-  if (e.img) { const im = el('img', 'bbig'); im.src = 'bestiary/' + e.img; im.alt = ''; top.appendChild(im); }
+  if (e.img) {
+    const im = el('img', 'bbig'); im.src = 'bestiary/' + e.img; im.alt = ''; top.appendChild(im);
+    if (e.anim && CLIPS && !STILL.matches) {   // the moving one takes the still picture's place once it plays
+      const v = el('video', 'bbig'); v.muted = true; v.loop = true; v.playsInline = true; v.autoplay = true; v.preload = 'auto'; v.setAttribute('aria-hidden', 'true');
+      v.addEventListener('playing', () => { if (im.isConnected) im.replaceWith(v); }, { once: true });
+      v.src = 'bestiary/' + e.anim; v.play().catch(() => {});
+    }
+  }
   const info = el('div', 'binfo');
   info.appendChild(el('div', 'bsubt', e.title));
   const meta = el('div', 'bmeta'); const t = el('span', 'btag', TAG[e.tag]); t.style.setProperty('--c', tagColor(e)); meta.appendChild(t);
