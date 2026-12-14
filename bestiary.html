@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chat Raid — Bestiary</title>
+<link rel="stylesheet" href="panel.css?v=20261214a">
+<style>
+/* the bestiary: a wider page than the hero sheet, a grid of cards, one sheet per enemy */
+body:not(.ext) .wrap.bwrap, .wrap.bwrap { max-width: 1000px; width: auto; margin: 0 auto; }
+.bhead { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 4px; }
+.bhead h1 { font-size: 22px; }
+.bhead a { color: var(--text2); text-decoration: none; font-size: 13px; }
+.bhead a:hover { color: #fff; }
+#bcount { margin: 0 0 8px; }
+#bsearch { width: 100%; background: var(--well); color: #fff; border: 1px solid var(--edge2); border-radius: 6px; padding: 8px 10px; font-size: 14px; margin-bottom: 8px; }
+#bsearch:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.bfilt { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
+.chip { padding: 4px 10px; font-size: 12.5px; border-radius: 14px; border-color: var(--edge2); background: rgba(0,0,0,.3); color: var(--text2); }
+.chip.on { color: #000; background: var(--c, var(--gold)); border-color: var(--c, var(--gold)); font-weight: 700; }
+.chip:hover:not(.on) { color: #fff; }
+.bgrp { margin: 16px 0 6px; font: 700 15px var(--head); color: var(--c); letter-spacing: 1.5px; text-transform: uppercase; border-bottom: 1px solid var(--edge3); padding-bottom: 3px; }
+.bsub { margin: 10px 0 5px; font: 700 13px var(--head); color: var(--text2); }
+.bgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(146px, 1fr)); gap: 8px; }
+.bcard { display: flex; flex-direction: column; align-items: stretch; text-align: left; padding: 6px 6px 8px; border-radius: 9px;
+  background: linear-gradient(var(--card1), var(--card2)); border: 1px solid var(--edge2); box-shadow: inset 0 0 18px rgba(0,0,0,.5); }
+.bcard:hover { background: linear-gradient(var(--card1), var(--card2)); border-color: var(--gold); transform: translateY(-1px); }
+.bpic { height: 118px; display: flex; align-items: flex-end; justify-content: center; margin-bottom: 4px;
+  background: radial-gradient(ellipse at 50% 85%, rgba(255,255,255,.06), transparent 70%); border-radius: 6px; }
+.bpic img { max-width: 100%; max-height: 118px; object-fit: contain; }
+.bname { font: 700 14px var(--head); color: var(--gold); line-height: 1.2; }
+.btitle { font-size: 12px; color: var(--text3); margin: 1px 0 5px; line-height: 1.25; }
+.bmeta { display: flex; flex-wrap: wrap; gap: 4px; margin-top: auto; }
+.btag { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 9px; color: #000; background: var(--c); }
+.bel, .belc { font-size: 11px; padding: 1px 6px; border-radius: 9px; background: rgba(0,0,0,.35); border: 1px solid var(--edge3); color: var(--text2); white-space: nowrap; }
+/* the sheet */
+.sheet.bsheet { width: min(640px, calc(100vw - 12px)); }
+.btop { display: flex; gap: 12px; align-items: flex-end; margin: 6px 0 4px; flex-wrap: wrap; }
+.bbig { max-width: min(300px, 100%); max-height: 260px; object-fit: contain; flex: none; }
+.binfo { flex: 1; min-width: 190px; }
+.bsubt { font: italic 14px var(--head); color: var(--text2); margin-bottom: 6px; }
+.belrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px; font-size: 12.5px; }
+.bellab { color: var(--text3); min-width: 62px; }
+.belc[data-el="fire"] { border-color: #ff6a1a; } .belc[data-el="frost"] { border-color: #8ff0ff; } .belc[data-el="thunder"] { border-color: #4d8dff; }
+.belc[data-el="venom"] { border-color: #6fe04a; } .belc[data-el="shadow"] { border-color: #b45cff; } .belc[data-el="holy"] { border-color: #ffe58a; }
+.belc[data-el="arcane"] { border-color: #ff4fc8; } .belc[data-el="blood"] { border-color: #ff2f45; }
+.bh { margin: 14px 0 4px; font: 700 12px var(--head); color: var(--gold); letter-spacing: 1.5px; text-transform: uppercase; }
+.btext { margin: 4px 0; font-size: 13.5px; line-height: 1.45; color: var(--text); }
+.btext.dim { color: var(--text3); font-size: 12.5px; }
+.bmoves { margin: 4px 0; padding-left: 18px; font-size: 13.5px; line-height: 1.45; }
+.bmoves li { margin: 2px 0; color: var(--text2); }
+.bmoves b { color: var(--text); }
+.bmoves li.heavy { list-style: '⚠ '; }
+.bmoves li.tip { list-style: '📜 '; }
+.bloot { margin: 6px 0 8px; }
+.bloot-l { font-size: 12px; color: var(--text3); margin-bottom: 3px; }
+.bbar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; border: 1px solid #000; }
+.bleg { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 3px; font-size: 12px; color: var(--text2); }
+@media (max-width: 420px) { .bgrid { grid-template-columns: repeat(2, 1fr); } .bpic { height: 96px; } .bpic img { max-height: 96px; } }
+</style>
+</head>
+<body>
+<div class="wrap bwrap">
+  <div class="bhead"><h1>Bestiary</h1><a id="bback" href="index.html">← Back to the heroes</a></div>
+  <p id="bcount" class="dim"></p>
+  <input id="bsearch" type="search" placeholder="Search a boss, an element, a move or a dungeon" autocomplete="off" spellcheck="false" aria-label="Search the bestiary">
+  <div id="bfilt" class="bfilt" role="group" aria-label="Show"></div>
+  <div id="blist"></div>
+</div>
+
+<dialog id="bsheet" class="sheet bsheet" aria-labelledby="btitle">
+  <div class="sheetin">
+    <div class="sheethead">
+      <h2 id="btitle"></h2>
+      <button id="bclose" type="button">Close</button>
+    </div>
+    <div id="bbody"></div>
+  </div>
+</dialog>
+
+<script src="config.js?v=20261214a"></script>
+<script src="bestiary-data.js?v=20261214a"></script>
+<script src="bestiary.js?v=20261214a"></script>
+</body>
+</html>

@@ -66,6 +66,9 @@ button:hover { background: var(--btn2); }
 #fonts button.on { background: var(--btn2); border-color: var(--gold); box-shadow: none; }
 
 .wide { display: block; width: 100%; margin-bottom: 8px; font-weight: 700; }
+a.wide { text-align: center; text-decoration: none; color: #fff; background: var(--btn); border: 1px solid var(--edge); border-radius: 5px; padding: 6px 10px; }
+a.wide:hover { background: var(--btn2); }
+a.wide:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
 /* deleting a hero: a red button, and a big warning that needs DELETE typed */
 button.danger { background: #6e1a1a; border-color: #ff5a4a; color: #fff; }
 button.danger:hover { background: #8e2222; }
