@@ -224,8 +224,8 @@ function lootBoss(box, e) {
     if (e.own && e.lastOf && e.lastOf.length) {   // Season 1: its own pieces, as the last boss of its dungeon
       const D = dungeon(e.lastOf[0]);
       para(box, `As the last boss of ${D.name}, every Legendary and Mythic item it drops is one of its own: ${list(e.own.map(k => SLOT_WORD[k]))}. Each is named after it, burns with ${EL[e.element][1].toLowerCase()} and has a look of its own. Its Epic and lower items are random, and so is its loot when it turns up in a random room.`, 'btext own');
-      para(box, 'In a random room its Legendary and Mythic items often burn with its element.' + (e.tier >= 3 ? ' Hard and Mythic bosses drop one item more than the others.' : ''));
-    } else para(box, `Legendary and Mythic items often burn with its element, ${EL[e.element][1].toLowerCase()}.` + (e.tier >= 3 ? ' Hard and Mythic bosses drop one item more than the others.' : ''));
+      para(box, 'In a random room its Legendary and Mythic items often burn with its element.');
+    } else para(box, `Legendary and Mythic items often burn with its element, ${EL[e.element][1].toLowerCase()}.`);
   }
   if (e.own) ownLoot(box, e);
   if (e.group === 'raid' && e.last && !e.starter) raidSets(box);
@@ -297,7 +297,6 @@ function moonLoot(box, e) {   // Morrowmaw's own treasures
 let lootSlot = '';
 function drawLoot(box, q) {
   if (!ART) { box.appendChild(el('p', 'dim', 'The item pictures could not load. Open a boss to read what it drops.')); return; }
-  para(box, 'The last boss of every dungeon, and of Harrowfield Farm, drops Legendary and Mythic pieces of its own, always in the same slots. Pick a slot to see where it drops, or click a boss for more.', 'btext dim');
   const chipsRow = el('div', 'bfilt');
   for (const s of [''].concat(SLOT_ORDER)) {
     const b = el('button', 'chip' + (lootSlot === s ? ' on' : ''), s ? SLOT_NAME[s] : 'Every slot'); b.type = 'button';
@@ -319,7 +318,7 @@ function drawLoot(box, q) {
       const row = el('button', 'blrow'); row.type = 'button'; row.addEventListener('click', () => open(r.boss.id));
       const head = el('div', 'blhead');
       if (r.boss.img) { const im = el('img', 'blpic'); im.src = 'bestiary/' + r.boss.img; im.alt = ''; im.loading = 'lazy'; head.appendChild(im); }
-      const tx = el('div'); tx.appendChild(el('div', 'bname', r.name)); tx.appendChild(el('div', 'btitle', `${r.sub} · last boss ${r.boss.name}`));
+      const tx = el('div'); tx.appendChild(el('div', 'bname', r.name)); tx.appendChild(el('div', 'btitle', `${r.sub} · ${r.boss.name}`));
       const m = el('div', 'bmeta'); m.appendChild(elChip(r.boss.element)); tx.appendChild(m);
       head.appendChild(tx); row.appendChild(head);
       const items = el('div', 'blitems');
@@ -443,7 +442,6 @@ $('bsheet').addEventListener('cancel', () => { if (location.hash) history.pushSt
 window.addEventListener('popstate', () => { const id = location.hash.slice(1); if (id) open(id, false); else close(); });
 $('bsearch').addEventListener('input', drawList);
 
-$('bcount').textContent = `${B.bosses.length} bosses, ${B.world ? 'the Hungering Moon, ' : ''}${B.gangs.length} ambush gangs, ${B.trash.length} raid gangs and the Colossus of the Trial.`;
 drawFilters(); drawList();
 if (location.hash.length > 1) open(location.hash.slice(1), false);
 loadGrow();
