@@ -55,7 +55,7 @@ function tally(F, name, dmg, crit) {
 // a buff or a weakness with an end (setFor/during in game.js)
 const setFor = (o, name, v, secs) => { if (!(o[name + 'T'] > 0) || v >= o[name + 'K']) o[name + 'K'] = v; o[name + 'T'] = Math.max(o[name + 'T'] || 0, secs); };
 const during = (o, name) => (o[name + 'T'] > 0 ? o[name + 'K'] : 0);
-const howled = a => (1 + Math.max(a.howl > 0 ? a.howlK : 0, during(a, 'shout'))) * (1 + during(a, 'fury'));
+const howled = a => (1 + Math.max(a.howl > 0 ? a.howlK : 0, during(a, 'shout'))) * (1 + during(a, 'fury')) * (1 + during(a, 'valor') + (a.form === 'cat' ? specUp(a, 'boarform') : 0));
 const ampOf = a => (a.ampT > 0 ? a.ampK : 1);
 const critOf = (a, st, plus = 0) => clamp(st.crit + (a.critT > 0 ? a.critK : 0) + plus, 0, 1);
 const rollHit = (a, st, mult, plus) => { const crit = Math.random() < critOf(a, st, plus); return [st.dmg * mult * (crit ? st.critMult : 1), crit]; };
@@ -90,6 +90,7 @@ function hitBoss(F, dmg, crit, src, small) {
 function strike(F, dmg, crit, src) {   // melee or ranged: here both land at once
   const a = F.a; dmg *= ampOf(a);
   hitBoss(F, dmg, crit, src);
+  const k = during(a, 'voidE'); if (k > 0) later(F, 0.22, () => hitBoss(F, dmg * k, crit, a.spec.name, true));   // a Void Elemental's rift
   if (meleeNow(a)) specForm(F);
 }
 const hit = (F, st, mult, src, plus) => strike(F, ...rollHit(F.a, st, mult, plus), src);
@@ -287,7 +288,7 @@ const SPEC_ACT = {
   windfury(F, v) { setFor(F.a, 'wind', v, 1.6); },
   imp: (F, v) => specHit(F, v),
   voidwalker: F => specHit(F, 0.3),
-  felhound: (F, v) => specHit(F, v, { then() { const a = F.a; for (let i = 0; i < a.cd.length; i++) if (a.cd[i] > 0.5) a.cd[i] -= 0.5; } }),
+  felhound: (F, v) => specHit(F, v, { then() { const a = F.a, s = Math.min(0.5, v * 1.3); for (let i = 0; i < a.cd.length; i++) if (a.cd[i] > s) a.cd[i] -= s; } }),
   doomguard: (F, v) => specHit(F, v),
   saber: (F, v) => specHit(F, v, { plus: 0.15 }),
   boar: (F, v) => specHit(F, v, { then() { setFor(F.b, 'cow', 0.1, 4); } }),
@@ -305,6 +306,19 @@ const SPEC_ACT = {
     const a = F.a, i = a.cd[0] >= a.cd[1] ? 0 : 1; if (a.cd[i] < 1.5) return false;
     a.cd[i] = 0; a.specAct = 1; say(F, '🔮 Ready!', a.spec.col);
   },
+  rally() {},
+  sunder(F, v) { setMark(F.b, v, 6); say(F, '🔨 Sundering Shout!', F.a.spec.col); },
+  valororb(F, v) { setFor(F.a, 'valor', v, 6); say(F, '⚔️ Valor!', F.a.spec.col); },
+  purgeorb: F => { if (!hurtOnes(F, 1).length) return false; heal(F, F.a.st.dmg * F.a.spec.v / 100); },
+  tide(F, v) { setFor(F.a, 'tide', v, 1.6); },
+  bats(F, v) { const a = F.a, n = Math.min(3, Math.ceil(((a.batN || 0) + 1) / 2)); a.batN = (a.batN || 0) + 1; specHit(F, v * n); },
+  eye: (F, v) => specHit(F, v * (1 + clamp(1 - F.b.hp / F.b.maxHp, 0, 1))),
+  panther: (F, v) => specHit(F, v, { plus: F.b.hp > F.b.maxHp * 0.7 ? 1 : 0 }),
+  spider: (F, v) => specHit(F, v),
+  hope: F => { if (!hurtOnes(F, 1).length) return false; heal(F, F.a.st.dmg * F.a.spec.v / 100); },
+  grace: () => false,
+  earthel: () => false,
+  voidel(F, v) { setFor(F.a, 'voidE', v, 3); say(F, '🌀 Rift!', F.a.spec.col); },
 };
 function specTick(F, dt) {
   const a = F.a, S = a.spec; if (!S) return;
@@ -318,11 +332,14 @@ function specLanded(F, dmg, crit) {   // a rogue's poison on every hit that land
   if (S.type === 'crippling') setFor(F.b, 'cow', S.v / 100, 4);
   else if (S.type === 'leeching') heal(F, dmg * S.v / 100);
   else if (S.type === 'volatile' && crit) return dmg * S.v / 100;
+  else if (S.type === 'quicksilver') { for (let i = 0; i < a.cd.length; i++) if (a.cd[i] > 0) a.cd[i] = Math.max(0.01, a.cd[i] - S.v / 100); }
+  else if (S.type === 'corrosive') { const n = a.corrT > 0 ? a.corrN || 0 : 0; a.corrN = Math.min(5, n + 1); a.corrT = 5; return dmg * n * S.v / 100; }
   return 0;
 }
 function specForm(F) {   // what a Druid's animal adds to each claw
   const a = F.a, S = a.spec; if (!S || S.cls !== 'druid' || a.form !== 'cat') return;
   if (S.type === 'owlbear') specHit(F, S.v / 100);
+  else if (S.type === 'wolfform' && Math.random() < S.v / 100) { specHit(F, 0.5); specHit(F, 0.5); }
 }
 
 // ── one step of the fight ──
@@ -333,10 +350,10 @@ function step(F, dt) {
   for (let i = b.timers.length - 1; i >= 0; i--) { const T = b.timers[i]; T.t -= dt; if (T.t <= 0) { b.timers.splice(i, 1); T.fn(); } }
   b.lust = Math.max(0, b.lust - dt); b.sated = Math.max(0, b.sated - dt); b.markT = Math.max(0, b.markT - dt); b.cowT = Math.max(0, b.cowT - dt);
   b.stagger = Math.max(0, b.stagger - dt); b.hurt = Math.max(0, b.hurt - dt);
-  for (const k of ['ampT', 'critT', 'rush', 'nightT', 'howl', 'shoutT', 'furyT', 'windT', 'skinT', 'formHold']) if (a[k] > 0) a[k] = Math.max(0, a[k] - dt);
+  for (const k of ['ampT', 'critT', 'rush', 'nightT', 'howl', 'shoutT', 'furyT', 'windT', 'skinT', 'formHold', 'valorT', 'tideT', 'voidET', 'corrT']) if (a[k] > 0) a[k] = Math.max(0, a[k] - dt);
   a.lunge = Math.max(0, a.lunge - dt * 5); a.glow = Math.max(0, a.glow - dt); a.petAct = Math.max(0, a.petAct - dt * 1.6); a.specAct = Math.max(0, a.specAct - dt * 1.6);
   if (a.used && (a.used.t -= dt) <= 0) a.used = null;
-  for (let i = 0; i < a.cd.length; i++) if (a.cd[i] > 0 && (a.cd[i] -= dt * (1 + (a.haste || 0))) <= 0) a.cd[i] = 0;
+  for (let i = 0; i < a.cd.length; i++) if (a.cd[i] > 0 && (a.cd[i] -= dt * (1 + (a.haste || 0) + during(a, 'tide'))) <= 0) a.cd[i] = 0;
   petTick(F, dt);
   a.atkT -= dt * (b.lust > 0 ? 1.5 : 1) * (a.rush > 0 ? 3 : 1) * formSpeed(a);
   if (a.atkT <= 0) { a.atkT = ATK_INT * rand(0.85, 1.15); act(F); }

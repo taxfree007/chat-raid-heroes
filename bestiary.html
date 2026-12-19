@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Chat Raid — Bestiary</title>
-<link rel="stylesheet" href="panel.css?v=20261214d">
+<link rel="stylesheet" href="panel.css?v=20261219p">
 <style>
 /* the bestiary: a wider page than the hero sheet, a grid of cards, one sheet per enemy */
 body:not(.ext) .wrap.bwrap, .wrap.bwrap { max-width: 1000px; width: auto; margin: 0 auto; }
@@ -61,7 +61,8 @@ body:not(.ext) .wrap.bwrap, .wrap.bwrap { max-width: 1000px; width: auto; margin
 </head>
 <body>
 <div class="wrap bwrap">
-  <div class="bhead"><h1>Bestiary</h1><a id="bback" href="index.html">← Back to the heroes</a></div>
+  <nav class="navtabs" aria-label="Pages"><a id="bback" href="index.html"><span class="ico">⚔️ </span>Hero</a><a id="brealm" href="index.html#realm"><span class="ico">👑 </span>Realm</a><a id="baltar" href="index.html#altar"><span class="ico">🔥 </span>Sacrifice</a><a id="bench" href="index.html#ench"><span class="ico">✨ </span>Enchant</a><a href="bestiary.html" aria-current="page"><span class="ico">📖 </span>Wiki</a><a href="hall.html"><span class="ico">🏆 </span>Hall<span class="long"> of Fame</span></a></nav>
+  <div class="bhead"><h1>Bestiary</h1></div>
   <p id="bcount" class="dim"></p>
   <input id="bsearch" type="search" placeholder="Search a boss, an element, a move or a dungeon" autocomplete="off" spellcheck="false" aria-label="Search the bestiary">
   <div id="bfilt" class="bfilt" role="group" aria-label="Show"></div>
@@ -78,8 +79,8 @@ body:not(.ext) .wrap.bwrap, .wrap.bwrap { max-width: 1000px; width: auto; margin
   </div>
 </dialog>
 
-<script src="config.js?v=20261214d"></script>
-<script src="bestiary-data.js?v=20261214d"></script>
-<script src="bestiary.js?v=20261214d"></script>
+<script src="config.js?v=20261219p"></script>
+<script src="bestiary-data.js?v=20261219p"></script>
+<script src="bestiary.js?v=20261219p"></script>
 </body>
 </html>

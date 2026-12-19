@@ -9,7 +9,7 @@
 const A = window.ChatRaidArt;
 const { CLASSES } = A;
 
-const ATK_INT = 1.8, DUEL_DMG = 0.75, HOLD_MAX = 3, CAT_SKILLS = ['shred', 'bite'], CAT_SWINGS = 5, CASTER_SECS = 3.6;
+const ATK_INT = 1.8, DUEL_DMG = 0.9, HOLD_MAX = 3, CAT_SKILLS = ['shred', 'bite'], CAT_SWINGS = 5, CASTER_SECS = 3.6;
 const PVP_ARMOR = 0.6, PVP_MEND = 0.5, PVP_SPEC = 0.55, PVP_SMEND = 0.25, RUSH_AT = 30, MAX_SECS = 120, STEP = 1 / 30;
 const PRACTICE = { level: 30, cast: [[1.2, 3], [0.2, 0.5]] };
 
@@ -25,7 +25,7 @@ const shadowOf = a => a.d.cls === 'priest' && a.skl.some(S => S && S.id === 'sha
 const healOf = a => (shadowOf(a) ? 0 : CLASSES[a.d.cls].heal || 0);
 const meleeNow = a => (a.d.cls === 'druid' ? a.form === 'cat' : CLASSES[a.d.cls].range === 'melee');
 const formSpeed = a => (a.form === 'cat' ? 1 + specUp(a, 'raptor') : 1) * (1 + (a.swift || 0));
-const howled = a => (1 + Math.max(a.howl > 0 ? a.howlK : 0, during(a, 'shout'))) * (1 + during(a, 'fury') * 0.7);
+const howled = a => (1 + Math.max(a.howl > 0 ? a.howlK : 0, during(a, 'shout'))) * (1 + during(a, 'fury') * 0.7) * (1 + during(a, 'valor') * 0.7 + (a.form === 'cat' ? specUp(a, 'boarform') : 0));
 // The overlay's evening out of class damage, and on top of it a little more or less for each class, measured on fights
 // between heroes of the same level and gear (so that every class wins about half its duels).
 const TUNE = { warrior: 1.02, paladin: 1.02, hunter: 1.024, rogue: 1.04, priest: 0.945, shaman: 1.044, mage: 0.977, warlock: 0.927, druid: 1.03 };
@@ -69,7 +69,7 @@ const catWaits = (a, S) => a.d.cls === 'druid' && CAT_SKILLS.includes(S.id) && !
 const skillForm = (a, S) => shift(a, CAT_SKILLS.includes(S.id) ? 'cat' : '', CAT_SKILLS.includes(S.id) ? 0 : CASTER_SECS * 0.7);
 
 // ── what gets through (pvpTake) and what lands (duelLand) ──
-function specGuard(o, by) { return (1 - (specUp(o, 'voidwalker') + (o.form === 'cat' ? specUp(o, 'bear') : 0)) * PVP_SPEC) * (1 - during(o, 'skin')) * (1 - (by ? during(by, 'cow') : 0)); }
+function specGuard(o, by) { return (1 - (specUp(o, 'voidwalker') + (o.form === 'cat' ? specUp(o, 'bear') + (specUp(o, 'boarform') ? 0.1 : 0) : 0)) * PVP_SPEC) * (1 - during(o, 'skin')) * (1 - during(o, 'stone')) * (1 - (by ? during(by, 'cow') : 0)); }
 function take(F, o, dmg, by) {
   dmg *= (1 - petUp(o, 'guard')) * (1 - o.armor * PVP_ARMOR) * specGuard(o, by);
   if (o.orbs > 0 && o.spec && o.spec.type === 'aegis' && dmg >= o.maxHp * 0.025) { o.orbs--; if (!(o.orbT > 0)) o.orbT = o.spec.v; dmg *= 0.5; log(F, o, 'b', 0, 0, 'Blocked!'); }
@@ -88,7 +88,7 @@ function land(F, a, o, dmg, crit, text) {
 function duelHit(F, a, o, mult, text, again) {
   const K = CLASSES[a.d.cls], st = a.st;
   if (!text && healOf(a) && a.hp < a.maxHp * 0.75 && Math.random() < healOf(a) * 0.4) {   // healers patch themselves up now and then
-    shift(a, '', CASTER_SECS); heal(F, a, st.dmg * 0.8); return;
+    shift(a, '', CASTER_SECS); heal(F, a, st.dmg * 0.8 * mult); return;
   }
   const rush = 1 + Math.max(0, F.t - RUSH_AT) / 10;
   let dmg = st.dmg * rand(0.8, 1.2) * mult * DUEL_DMG * even(a) * rush * howled(a);
@@ -96,6 +96,7 @@ function duelHit(F, a, o, mult, text, again) {
   if (K.hybrid && !text) druidSwing(a);
   if (!text && !again && Math.random() < during(a, 'wind')) { log(F, a, 's', 0, 0, 'Windfury!'); duelHit(F, a, o, mult, '', true); if (o.dead) return; }
   land(F, a, o, dmg, crit, text);
+  if (during(a, 'voidE') > 0 && !o.dead) land(F, a, o, dmg * during(a, 'voidE'), crit, '🌀');   // a Void Elemental's rift
   if (meleeNow(a) && !o.dead) specForm(F, a);
 }
 function duelSkill(F, a, i) {   // every skill is a hit; healing and defensive ones also patch their owner up
@@ -103,7 +104,7 @@ function duelSkill(F, a, i) {   // every skill is a hit; healing and defensive o
   a.cd[i] = S.cd * 0.7; skillForm(a, S);
   const mend = S.kind === 'heal' ? 0.22 : S.kind === 'dmg' ? 0 : 0.1;
   if (mend) heal(F, a, a.maxHp * mend, S.name);
-  duelHit(F, a, foe(F, a), S.kind === 'dmg' ? clamp(S.cd * 0.22, 1.4, 3.6) : S.kind === 'heal' ? 1.2 : 1.6, S.name);
+  duelHit(F, a, foe(F, a), (S.kind === 'dmg' ? clamp(S.cd * 0.22, 1.4, 3.6) : S.kind === 'heal' ? 1.2 : 1.6) * (a.st.spell || 1), S.name);   // Spell Power: skills only
 }
 function autoCast(F, a, dt) {   // a moment after a skill is ready the hero uses it; a practised hero is quicker
   const w = a.readyT;
@@ -159,7 +160,7 @@ const SPEC_ACT = {
   windfury(F, a, v) { setFor(a, 'wind', v, 1.6); },
   imp: (F, a, v) => specHit(F, a, v),
   voidwalker: (F, a) => specHit(F, a, 0.3),
-  felhound: (F, a, v) => specHit(F, a, v, { then() { for (let i = 0; i < a.cd.length; i++) if (a.cd[i] > 0.5) a.cd[i] -= 0.5; } }),
+  felhound: (F, a, v) => specHit(F, a, v, { then() { const s = Math.min(0.5, v * 1.3); for (let i = 0; i < a.cd.length; i++) if (a.cd[i] > s) a.cd[i] -= s; } }),
   doomguard: (F, a, v) => specHit(F, a, v),
   saber: (F, a, v) => specHit(F, a, v, { plus: 0.15 }),
   boar: (F, a, v) => specHit(F, a, v, { then() { setFor(foe(F, a), 'cow', 0.1, 4); } }),
@@ -177,6 +178,19 @@ const SPEC_ACT = {
     const i = a.cd[0] >= a.cd[1] ? 0 : 1; if (a.cd[i] < 1.5) return false;
     a.cd[i] = 0; log(F, a, 's', 0, 0, '🔮 Ready!');
   },
+  rally(F, a, v) { specMend(F, a, a.maxHp * v); word(F, a, 'Rallying Cry'); },
+  sunder(F, a, v) { setFor(foe(F, a), 'cow', v, 6); word(F, a, 'Sundering Shout'); },
+  valororb(F, a, v) { setFor(a, 'valor', v, 6); word(F, a, 'Valor'); },
+  purgeorb: (F, a, v) => hurt(a) && specMend(F, a, a.st.dmg * v),
+  tide(F, a, v) { setFor(a, 'tide', v, 1.6); },
+  bats(F, a, v) { const n = Math.min(3, Math.ceil(((a.batN || 0) + 1) / 2)); if (!specHit(F, a, v * n)) return false; a.batN = (a.batN || 0) + 1; },
+  eye(F, a, v) { const o = foe(F, a); return specHit(F, a, v * (1 + clamp(1 - o.hp / o.maxHp, 0, 1))); },
+  panther(F, a, v) { const o = foe(F, a); return specHit(F, a, v, { plus: o.hp > o.maxHp * 0.7 ? 1 : 0 }); },
+  spider: (F, a, v) => specHit(F, a, v, { then() { setFor(foe(F, a), 'cow', 0.25, 3); } }),
+  hope: (F, a, v) => hurt(a) && specMend(F, a, a.st.dmg * v),
+  grace: (F, a, v) => a.hp < a.maxHp * 0.3 && specShield(F, a, a.maxHp * v, 6),
+  earthel(F, a, v) { if (!hurt(a)) return false; setFor(a, 'stone', v * PVP_SPEC, 4); word(F, a, 'Stone Wall'); },
+  voidel(F, a, v) { setFor(a, 'voidE', v, 3); word(F, a, 'Rift'); },
 };
 function specTick(F, a, dt) {
   const S = a.spec; if (!S || a.dead) return;
@@ -192,6 +206,8 @@ function specLanded(F, a, o, dmg, crit) {   // a rogue's poison on every hit tha
   if (S.type === 'crippling') setFor(o, 'cow', S.v / 100, 4);
   else if (S.type === 'leeching') { const amt = Math.min(a.maxHp - a.hp, dmg * S.v / 100 * 2); if (amt > 0 && !a.dead) a.hp += amt; }
   else if (S.type === 'volatile' && crit) return dmg * S.v / 100;
+  else if (S.type === 'quicksilver') { for (let i = 0; i < a.cd.length; i++) if (a.cd[i] > 0) a.cd[i] = Math.max(0.01, a.cd[i] - S.v / 100); }
+  else if (S.type === 'corrosive') { const n = a.corrT > 0 ? a.corrN || 0 : 0; a.corrN = Math.min(5, n + 1); a.corrT = 5; return dmg * n * S.v / 100; }
   return 0;
 }
 function specForm(F, a) {   // what a Druid's animal adds to each attack in cat form
@@ -199,6 +215,7 @@ function specForm(F, a) {   // what a Druid's animal adds to each attack in cat 
   if (S.type === 'bear') specMend(F, a, a.maxHp * 0.02);
   else if (S.type === 'owlbear') specHit(F, a, S.v / 100);
   else if (S.type === 'stag') { if (hurt(a)) specMend(F, a, a.st.dmg * S.v / 100); }
+  else if (S.type === 'wolfform' && Math.random() < S.v / 100) { specHit(F, a, 0.5); specHit(F, a, 0.5); }
 }
 
 // ── the fight ──
@@ -209,14 +226,14 @@ function fight(d0, d1) {
   for (let n = 0; !F.over && F.t < MAX_SECS; n++) {
     const dt = STEP; F.t += dt;
     for (const a of F.f) {
-      for (const k of ['howl', 'shoutT', 'furyT', 'windT', 'skinT', 'cowT', 'formHold']) if (a[k] > 0) a[k] = Math.max(0, a[k] - dt);
+      for (const k of ['howl', 'shoutT', 'furyT', 'windT', 'skinT', 'cowT', 'formHold', 'valorT', 'tideT', 'stoneT', 'voidET', 'corrT']) if (a[k] > 0) a[k] = Math.max(0, a[k] - dt);
       if (a.absorbT > 0 && (a.absorbT -= dt) <= 0) a.absorb = 0;
     }
     for (const a of F.f) {
       const o = foe(F, a); if (F.over) break;
       a.atkT -= dt * formSpeed(a);
-      for (let i = 0; i < 2; i++) if (a.cd[i] > 0 && (a.cd[i] -= dt * (1 + (a.haste || 0))) <= 0) a.cd[i] = 0;
-      if (a.atkT <= 0) { a.atkT = ATK_INT * 0.8 * rand(0.85, 1.15); duelHit(F, a, o, 1, ''); }
+      for (let i = 0; i < 2; i++) if (a.cd[i] > 0 && (a.cd[i] -= dt * (1 + (a.haste || 0) + during(a, 'tide'))) <= 0) a.cd[i] = 0;
+      if (a.atkT <= 0) { a.atkT = ATK_INT * 0.8 * rand(0.85, 1.15); duelHit(F, a, o, a.st.attack || 1, ''); }   // Attack Power: automatic attacks only
       if (!F.over) autoCast(F, a, dt);
       if (!F.over) petTick(F, a, dt);
     }

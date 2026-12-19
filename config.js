@@ -14,6 +14,10 @@ window.CHAT_RAID_PANEL = {
   channel: "",
   // The name shown over the top list. It is only a label: nothing resets with it.
   season: "Season 1",
+  // The Hall of Fame: the seasons that are over, the newest first. file is where that season's heroes were saved.
+  pastSeasons: [
+    { name: "Beta season", file: "characters.json" },
+  ],
   // The colours visitors start with: "tavern", "midnight", "forest", "crimson", "arcane" or "slate".
   theme: "tavern",
   // The font visitors start with: "classic", "modern", "storybook", "friendly", "bold" or "terminal".

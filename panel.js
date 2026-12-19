@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 const A = window.ChatRaidArt;
-const CFG = Object.assign({ raidIlvl: 400, raidHeroes: 10, raid2Ilvl: 450, raid2Max: 15, title: 'Chat Raid', repo: '', branch: 'chat-raid-data', file: 'characters.json', dataUrl: '', channel: '', twitchClientId: '', season: 'Season 1', theme: 'tavern', font: 'classic', themePicker: true }, window.CHAT_RAID_PANEL || {});
+const CFG = Object.assign({ raid0Ilvl: 150, raid0Min: 8, raid0Max: 12, raidIlvl: 400, raidHeroes: 10, raid2Ilvl: 450, raid2Max: 15, title: 'Chat Raid', repo: '', branch: 'chat-raid-data', file: 'characters-season1.json', dataUrl: '', channel: '', twitchClientId: '', season: 'Season 1', theme: 'tavern', font: 'classic', themePicker: true }, window.CHAT_RAID_PANEL || {});
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const fmt = n => Math.round(n).toLocaleString('en-US');
@@ -77,7 +77,7 @@ function setTheme(id, keep) {
 const LAYOUT_KEY = 'chatRaidPanel.layout';
 const BOXES = [['topbar', 'Search and settings', 'move'], ['heroes', 'Heroes', true], ['mainbox', 'Hero sheet', true],
   ['skillbox', 'Skills'], ['mountbox', 'Mounts'], ['achbox', 'Achievements'], ['top', 'Top players'], ['trialrec', 'Strength trial records'], ['battlelog', 'Battle log'],
-  ['quests', 'Daily quests'], ['stmade', 'Heroes created'], ['stnow', 'This session'], ['shop', 'Shop']];
+  ['quests', 'Daily quests'], ['stmade', 'Heroes created'], ['stnow', 'This session']];
 const arrange = (() => {
   const cols = { L: $('tops'), R: $('side'), M: document.querySelector('.wrap') }, holders = {}, home = {}, page = document.querySelector('.page');
   const layer = el('div', 'freelayer'); page.appendChild(layer);
@@ -374,6 +374,27 @@ const arrange = (() => {
   render();
   return { render, setOn, setMode };
 })();
+// The tabs at the top. Hero: the hero sheet, the boxes of the open hero and the quests. Shop: the shop and the Mystery Box. Realm: the top list,
+// the trial records, the battle log and the stream's numbers, side by side. Wiki (the bestiary) and Hall of Fame are
+// pages of their own. The boxes keep their places from Arrange; a tab only shows some of them (CSS: body.tab-realm).
+// The Realm tab is kept in the address (#realm), so a link can open it.
+let tab = 'hero', altSaid = 0;   // altSaid: when the altar last sent a command (its own messages show under it)
+const PAGE_TABS = ['hero', 'realm', 'shop', 'altar', 'ench'];
+function setTab(t) {
+  tab = PAGE_TABS.includes(t) ? t : 'hero';
+  for (const k of PAGE_TABS) document.body.classList.toggle('tab-' + k, tab === k);
+  for (const b of document.querySelectorAll('#navtabs [data-tab]')) { if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
+  if (tab !== 'hero') arrange.setOn(false);   // Arrange is for the hero tab's columns
+  const want = tab === 'hero' ? '' : '#' + tab;
+  if (location.hash !== want) history.replaceState(null, '', location.pathname + location.search + want);
+  if (tab === 'shop') setTimeout(() => { hideHover(); drawShop(); });
+  if (tab === 'altar') setTimeout(() => { hideHover(); drawAltar(); });   // (after the page's code has all been read)
+  if (tab === 'ench') setTimeout(() => { hideHover(); drawEnch(); });
+}
+for (const b of document.querySelectorAll('#navtabs [data-tab]')) b.addEventListener('click', () => { setTab(b.dataset.tab); scrollTo(0, 0); });
+addEventListener('hashchange', () => setTab(location.hash.slice(1)));
+setTab(location.hash.slice(1));
+for (const a of document.querySelectorAll('#navtabs a')) if (location.search) a.href += location.search;   // keeps ?theme, ?font and the like
 // As a Twitch panel extension the page is served from *.ext-twitch.tv. Adding ?ext to the address shows that layout anywhere.
 const realTwitch = /(^|\.)ext-twitch\.tv$/.test(location.hostname);
 const inTwitch = realTwitch || new URLSearchParams(location.search).has('ext');
@@ -439,7 +460,18 @@ const SAMPLE_SHOP = [
   { id: 'h8vt', name: 'Pawned Hood', slot: 'head', type: 'cloth', rarity: 'uncommon', power: 11, ilvl: 11, icon: '🪖', style: 0, tint: 2, stats: { sta: 10, int: 9 }, classes: ['priest', 'mage', 'warlock'] },
   { id: 'c2np', sold: 'Pip', login: 'pip' },
   { id: 'y7ks', name: 'Caravan Band', slot: 'ring', type: 'ring', rarity: 'rare', power: 8, ilvl: 16, icon: '💍', style: 0, tint: 1, stats: { sta: 6, str: 8 }, classes: ['warrior', 'paladin', 'shaman'] },
+  { id: 'b3wd', name: 'Smuggled Longbow', slot: 'weapon', type: 'bow', rarity: 'epic', power: 28, ilvl: 28, icon: '🏹', style: 0, tint: 4, stats: { sta: 18, agi: 30, crit: 4 }, classes: ['hunter'] },
+  { id: 'k9rf', sold: 'Thunk', login: 'thunk' },
 ];
+const SAMPLE_BOX_WINS = [   // the last winners, newest first: box 5 is SAMPLE_BOX_WIN, filled in below
+  null,
+  { n: 4, at: Date.now() - 5 * 3600e3, bids: 2, name: 'Mirela', login: 'mirela', gold: 18, cls: 'mage', item: { id: 'm2nd', name: 'Wrapped Silk Gloves of Fortune', slot: 'gloves', type: 'cloth', rarity: 'rare', power: 30, ilvl: 30, style: 0, tint: 4, stats: { sta: 14, int: 18 }, classes: ['mage', 'priest', 'warlock'] } },
+  { n: 3, at: Date.now() - 8 * 3600e3, bids: 4, name: 'Pip', login: 'pip', gold: 33, cls: 'rogue', item: { id: 'm3rd', name: 'Lucky Dagger of Fortune', slot: 'weapon', type: 'dagger', rarity: 'epic', power: 34, ilvl: 34, style: 1, tint: 0, stats: { sta: 16, agi: 24 }, classes: ['rogue'] } },
+  { n: 2, at: Date.now() - 11 * 3600e3, bids: 3, name: 'Bosco', login: 'bosco', gold: 24, cls: 'hunter', item: { id: 'm4th', name: 'Sealed Longbow of Fortune', slot: 'weapon', type: 'bow', rarity: 'uncommon', power: 22, ilvl: 22, style: 0, tint: 2, stats: { sta: 10, agi: 14 }, classes: ['hunter'] } },
+  { n: 1, at: Date.now() - 14 * 3600e3, bids: 6, name: 'Hilda', login: 'hilda', gold: 97, cls: 'priest', item: { id: 'm5th', name: 'Fortunate Staff of Fortune', slot: 'weapon', type: 'staff', rarity: 'mythic', power: 48, ilvl: 48, style: 2, tint: 6, stats: { sta: 30, int: 40, haste: 4 }, classes: ['priest', 'mage'] } },
+];
+const SAMPLE_BOX_WIN = { id: 'm1st', name: 'Lucky Warhelm of Fortune', slot: 'head', type: 'plate', rarity: 'legendary', power: 40, ilvl: 40, icon: '🪖', style: 1, tint: 2, stats: { sta: 30, str: 34, crit: 6 }, classes: ['warrior', 'paladin'] };
+SAMPLE_BOX_WINS[0] = { n: 5, at: Date.now() - 2 * 3600e3, bids: 5, name: 'Thunk', login: 'thunk', gold: 61, cls: 'warrior', item: SAMPLE_BOX_WIN };
 
 function repoName() {
   let repo = CFG.repo;
@@ -506,7 +538,8 @@ async function load(fresh) {
       trial = j.trial && typeof j.trial === 'object' ? j.trial : null;
       blog = Array.isArray(j.log) ? j.log : [];
       duels = Array.isArray(j.duels) ? j.duels.filter(R => R && Array.isArray(R.p) && Array.isArray(R.ev)) : [];
-      setShop(j.shop); setQuests(j.quests);
+      setShop(j.shop); setQuests(j.quests); setSeason(j.season); setBox(j.box);
+      ench = j.ench && typeof j.ench === 'object' ? j.ench : null;
       note('');
     } else if (realTwitch) {   // a panel with no repo set has nothing to show; samples would look like real heroes
       setChars({});
@@ -514,7 +547,7 @@ async function load(fresh) {
     } else {
       // local preview: use heroes saved by the overlay in this browser, otherwise a few samples
       let local = null;
-      try { local = JSON.parse(localStorage.getItem('chatRaid.v1') || 'null'); } catch (e) { /* no storage */ }
+      try { local = JSON.parse(localStorage.getItem('chatRaidS1.v1') || 'null'); } catch (e) { /* no storage */ }
       const has = local && local.chars && Object.keys(local.chars).length;
       setChars(has ? local.chars : SAMPLE);
       brawl = has && local.brawlAt ? { at: local.brawlAt, minutes: 30, players: 10 } : null;
@@ -525,7 +558,14 @@ async function load(fresh) {
         { might: 5, secs: 68.2, dmg: 41000, heroes: 4, mvp: 'Bryn', winner: 'Bryn', at: Date.now() - 6 * 86400e3 }] };
       blog = has ? (Array.isArray(local.log) ? local.log : []) : SAMPLE_LOG();
       duels = has ? (Array.isArray(local.duels) ? local.duels : []) : sampleDuels();
+      ench = has && local.ench && typeof local.ench === 'object' ? local.ench : null;
       setShop(has ? local.shop && Object.assign({ minutes: 30 }, local.shop) : { at: Date.now() - 11 * 60000, minutes: 30, items: SAMPLE_SHOP });
+      setSeason(has ? local.seasonAt > 0 && { at: local.seasonAt } : { at: Date.now() - 4.4 * A.DAY_MS });   // the samples: day 5, the box is up
+      setBox(has ? local.seasonAt > 0 && { opens: local.seasonAt + (A.MBOX.day - 1) * A.DAY_MS, hours: A.MBOX.hours, min: A.MBOX.min, extend: A.MBOX.extend, at: Date.now(),
+        n: local.box ? local.box.n : 0, left: local.box ? local.box.left : 0, bids: local.box && local.box.bids ? local.box.bids.length : 0,
+        top: local.box && local.box.bids && local.box.bids.length ? local.box.bids.slice().sort((p, q) => q.gold - p.gold || p.t - q.t)[0] : null, last: local.boxLast || null, wins: local.boxWins || [] }
+        : { opens: Date.now() - 1.4 * A.DAY_MS, hours: 3, min: 10, extend: 2, at: Date.now(), n: 6, left: 84 * 60000, bids: 3, top: { name: 'Mirela', login: 'mirela', gold: 42 },
+          last: SAMPLE_BOX_WINS[0], wins: SAMPLE_BOX_WINS });
       setQuests(has ? local.quests && Object.assign({ items: 35 }, local.quests) : { at: 1, until: Date.now() + 5.4 * 3600e3, items: 35, list: [{ id: 'chat', n: 10, text: 'Chat 10 times' }, { id: 'boss', n: 3, text: 'Beat 3 bosses' }, { id: 'ambush', n: 2, text: 'Beat 2 ambushes' }] });
       if (!has && chars.thunk) chars.thunk.quest = { at: 1, n: [10, 1, 0] };
       session = has ? local.session || null : { started: Date.now() - 2400000, last: Date.now() - 60000, who: { thunk: 1, mirela: 1, pip: 1 } };
@@ -537,7 +577,7 @@ async function load(fresh) {
   loaded = true;
   drawStats(); drawTrials(); drawLog(); drawShop(); drawQuests();
   if (screen !== 'builder') render();
-  freshItemMenu(); freshShopMenu(); duelLoaded();
+  freshItemMenu(); freshShopMenu(); duelLoaded(); altarLoaded(); enchLoaded();
 }
 
 function findHero(text) {
@@ -600,7 +640,7 @@ const titleOf = d => `Level ${d.level} ${A.RACES[d.race].name} ${A.CLASSES[d.cls
 let hov = null;   // { it, cls } while the box is up
 // A Unique or an elemental Mythic wears its aura on the tooltip box (hovFx, over the text), not behind the little picture.
 const hovBox = el('div', 'hovtip hidden'), hovArt = document.createElement('canvas'), hovTip = el('div', 'tip'), hovWrap = el('div', 'tipwrap'), hovFx = document.createElement('canvas');
-hovArt.width = 176; hovArt.height = 224; hovBox.setAttribute('aria-hidden', 'true');   // the slot's own label already says it all
+hovArt.width = 176; hovArt.height = 176; hovBox.setAttribute('aria-hidden', 'true');   // the slot's own label already says it all
 hovWrap.appendChild(hovTip); hovWrap.appendChild(hovFx); hovBox.appendChild(hovArt); hovBox.appendChild(hovWrap); document.body.appendChild(hovBox);
 function showHover(box, it, d, spare) {
   hov = { it, cls: d.cls };
@@ -623,11 +663,12 @@ function slotBox(d, slot, open) {
   const it = d.gear[slot], box = el('button', 'slot' + (it ? '' : ' empty')), spare = A.itemsFor(d, slot).filter(x => !Object.values(d.gear).includes(x)).length;
   box.type = 'button'; box.setAttribute('aria-haspopup', 'dialog'); box.addEventListener('click', () => { hideHover(); open(); });
   const rar = it && A.RARITY[it.rarity], starter = A.starterName(d, slot);
-  box.appendChild(el('div', 'ic', it ? (it.icon || A.ICONS[slot]) : A.ICONS[slot]));
-  box.appendChild(el('div', 'lb', slot === 'shoulders' ? 'Shoulder' : A.SLOT_NAMES[slot]));
+  if (it) slotIcon(box, it, d.cls);
+  else { box.appendChild(el('div', 'ic', A.ICONS[slot])); box.appendChild(el('div', 'lb', slot === 'shoulders' ? 'Shoulder' : A.SLOT_NAMES[slot])); }
   if (it) {
     box.appendChild(el('div', 'pw', String(A.itemLevel(it))));
-    if (rar) { box.style.borderColor = rar.color; box.style.boxShadow = `inset 0 0 14px ${rar.color}55`; }
+    if (rar) box.style.boxShadow = `0 0 8px ${rar.color}66`;
+    const E = A.enchOf(it); if (E) { box.classList.add('enchd'); box.style.setProperty('--ec', A.enchColor(E)); box.appendChild(el('div', 'ebadge', '✦')); }
   }
   let label = it ? `${it.name} — ${rar ? rar.name + ' ' : ''}${A.typeLabel(it)}, item level ${A.itemLevel(it)}, ${A.statLine(it, d.cls).replace(/ · /g, ', ')}`
     : A.SLOT_NAMES[slot] + ': ' + (starter ? starter + ' (starter)' : 'empty');
@@ -678,7 +719,7 @@ function showHero(login, slot, focus) {
   if (!h.on) {
     $('pcmd').value = '!hero ' + (h.n + 1);
     $('pcopy').textContent = 'Copy';
-    $('phelp').textContent = `Paste it in chat as ${d.name}. Only one hero is in play at a time: your ${A.RACES[inPlay.d.race].name} ${A.CLASSES[inPlay.d.cls].name} steps out and keeps its level and gear. This page catches up a few minutes later.`;
+    $('phelp').textContent = `Paste it in chat as ${d.name}. Your ${A.RACES[inPlay.d.race].name} ${A.CLASSES[inPlay.d.cls].name} steps out and keeps its level and gear.`;
   }
 
   $('hname').textContent = d.name; $('hname').style.color = K.color;
@@ -690,14 +731,14 @@ function showHero(login, slot, focus) {
   for (const s of ['weapon', 'belt', 'legs', 'ring1', 'ring2', 'trinket']) $('colR').appendChild(slotBox(d, s, () => openItemMenu(login, h.n, s)));
   $('colM').appendChild(slotBox(d, 'special', () => openItemMenu(login, h.n, 'special')));   // the class's own slot, under the hero
   const spare = (d.bag || []).length;
-  $('gearhint').textContent = spare ? `Tap a gear slot to see what else this hero has: ${spare} more ${spare === 1 ? 'item' : 'items'} in the bag.` : 'Every item this hero wins is kept. Tap a gear slot to see what it has for it.';
+  $('gearhint').textContent = spare ? `Tap a slot to see its items. ${spare} more ${spare === 1 ? 'item' : 'items'} in the bag.` : 'Tap a slot to see its items.';
 
   const max = d.level >= A.MAX_LEVEL, need = A.xpNeed(d.level);
   $('xpbar').style.width = max ? '100%' : Math.min(100, 100 * (d.xp || 0) / need) + '%';
   $('xptext').textContent = max ? 'Max level' : `${d.xp || 0} / ${need} XP to level ${d.level + 1}`;
 
   const stats = $('stats'); stats.textContent = '';
-  for (const [k, v] of [['Health', fmt(st.hp)], ['Damage', fmt(st.dmg)], ['Stamina', fmt(st.sta)], [A.STATS[st.stat], fmt(st.main)], ['Crit chance', st.critPct + '%'], ['Crit damage', st.critDmgPct + '%'], ...(st.speedName ? [[st.speedName[0] + st.speedName.slice(1).toLowerCase(), st.speedPct + '%']] : []), ['Haste', st.hastePct + '%'], ['Hit', st.hitPct + '%'], ['Armour', st.armorPct + '%'], ...(st.set ? [['Raid set', `${A.RAID_SETS[st.set.id].word} ${st.set.n}/6`]] : []), ['Item level', fmt(A.heroItemLevel(d))], ['Boss kills', fmt(d.kills || 0)], ['Duels won', fmt(d.duels || 0)], ['Brawls won', fmt(d.brawls || 0)], ['Raid clears', fmt(d.raids || 0)]]) {
+  for (const [k, v] of [['Health', fmt(st.hp)], ['Damage', fmt(st.dmg)], ['Stamina', fmt(st.sta)], [A.STATS[st.stat], fmt(st.main)], ...(st.powerName ? [[st.powerName, (st.powerPct || 0) + '%']] : []), ['Crit chance', st.critPct + '%'], ['Crit damage', st.critDmgPct + '%'], ...(st.speedName ? [[st.speedName[0] + st.speedName.slice(1).toLowerCase(), st.speedPct + '%']] : []), ['Haste', st.hastePct + '%'], ['Hit', st.hitPct + '%'], ['Armour', st.armorPct + '%'], ...(st.set ? [['Raid set', `${A.RAID_SETS[st.set.id].word} ${st.set.n}/6`]] : []), ['Item level', fmt(A.heroItemLevel(d))], ['Boss kills', fmt(d.kills || 0)], ['Duels won', fmt(d.duels || 0)], ['Brawls won', fmt(d.brawls || 0)], ['Raid clears', fmt(d.raids || 0)]]) {
     const row = el('div'); row.appendChild(el('span', '', k)); row.appendChild(el('b', '', v)); stats.appendChild(row);
   }
   drawSkills(login, h, list.length);
@@ -750,11 +791,14 @@ let itOpen = null;   // { login, n, slot, item }
 const selling = new Map(), SELL_WAIT = 100000;
 const isSelling = it => !!it.id && Date.now() - (selling.get(it.id) || 0) < SELL_WAIT;
 let sellSure = '';   // the id of the Epic or better item whose Sell was pressed once
-function itemTile(it, cls) {
+// An item's icon fills its slot, frame and all; heroCls: the class whose colours the armour is shown in.
+function slotIcon(box, it, heroCls) { box.classList.add('icon'); box.appendChild(A.iconEl(it, heroCls, 50, 'ic icon')); }
+function itemTile(it, cls, heroCls) {
   const rar = A.RARITY[it.rarity], b = el('button', 'slot ' + cls); b.type = 'button';
-  b.appendChild(el('div', 'ic', it.icon || A.ICONS[it.slot]));
+  const C = Array.isArray(it.classes) ? it.classes : [];   // the preview's sample items have none
+  slotIcon(b, it, heroCls && (C.includes(heroCls) || !C.length) ? heroCls : C[0]);
   b.appendChild(el('div', 'pw', String(A.itemLevel(it))));
-  if (rar) { b.style.borderColor = rar.color; b.style.boxShadow = `inset 0 0 14px ${rar.color}55`; }
+  if (rar) b.style.boxShadow = `0 0 8px ${rar.color}66`;
   return b;
 }
 function openItemMenu(login, n, slot) {
@@ -780,14 +824,14 @@ function drawItemMenu() {
   const d = h.d, kind = slot.replace(/\d$/, ''), ring = kind === 'ring', all = A.itemsFor(d, slot), worn = d.gear[slot];
   const other = ring ? d.gear[slot === 'ring1' ? 'ring2' : 'ring1'] : null, own = !!auth && login === me;
   $('itmtitle').textContent = A.SLOT_NAMES[slot] + (ring ? ' ' + slot.slice(-1) : '') + ' · ' + all.length + (all.length === 1 ? ' item' : ' items');
-  $('itmhelp').textContent = !all.length && slot === 'pet' ? 'No pet yet. Pets are the rarest loot: any class can roll for one when a boss drops it, and each kind has its own buff.'
-    : !all.length && slot === 'special' ? `No special item yet. Each class has its own: the ${A.CLASSES[d.cls].name} uses ${A.SPECIAL_CLASS[d.cls].many}. Now and then a boss drops one on top of its other loot.`
-    : !all.length ? 'Nothing for this slot yet. Every item this hero wins is kept here, and the best one is put on.'
-    : all.length === 1 ? 'The only item this hero has for this slot. Every item it wins is kept here.'
-    : 'Every item this hero has won for this slot. Tap one to see it' + (own ? ', wear it or sell it.' : '.');
+  $('itmhelp').textContent = !all.length && slot === 'pet' ? 'No pet yet. Pets are the rarest loot.'
+    : !all.length && slot === 'special' ? `No special item yet. The ${A.CLASSES[d.cls].name} uses ${A.SPECIAL_CLASS[d.cls].many}.`
+    : !all.length ? 'Nothing for this slot yet.'
+    : all.length === 1 ? 'The only item for this slot.'
+    : own ? 'Tap one to see it, wear it or sell it.' : 'Tap one to see it.';
   const grid = $('itmgrid'); grid.textContent = '';
   for (const it of all) {
-    const gone = it !== worn && it !== other && isSelling(it), b = itemTile(it, (it === itOpen.item ? 'on' : '') + (it === worn ? ' worn' : '') + (gone ? ' selling' : ''));
+    const gone = it !== worn && it !== other && isSelling(it), b = itemTile(it, (it === itOpen.item ? 'on' : '') + (it === worn ? ' worn' : '') + (gone ? ' selling' : ''), d.cls);
     b.setAttribute('aria-pressed', it === itOpen.item ? 'true' : 'false');
     b.setAttribute('aria-label', `${it.name}, item level ${A.itemLevel(it)}${it === worn ? ', worn' : it === other ? ', worn as the other ring' : gone ? ', being sold' : ''}`);
     if (it === worn) b.appendChild(el('div', 'lb', 'Worn')); else if (it === other) b.appendChild(el('div', 'lb', 'Ring ' + (slot === 'ring1' ? 2 : 1)));
@@ -816,7 +860,7 @@ function drawItemMenu() {
   $('itmcmd').placeholder = ready ? '' : 'Ready after the game\'s next save';
   $('itmcopy').textContent = 'Copy'; $('itmcopy').disabled = !ready;
   $('itmsend').textContent = 'Send'; $('itmsend').disabled = !ready; $('itmsend').classList.toggle('hidden', !own);
-  $('itmwhen').textContent = 'Sent in the middle of a fight or a loot roll, it is put on as soon as that is over (in a dungeon, before the next room). This page shows the change a few seconds later.';
+  $('itmwhen').textContent = 'During a fight it goes on when the fight is over.';
 }
 // Selling a spare item: one button for a logged-in owner, the command to paste for everyone else.
 function drawSell(it, d, own) {
@@ -866,8 +910,8 @@ function drawSkills(login, h, count) {
     b.appendChild(el('small', '', s ? `Raid set ${s.n}/6` : '6-piece raid set')); box.appendChild(b);
   }
   const same = skPick.join() === act.join(), nums = skPick.map(id => all.find(S => S.id === id).n);
-  $('skhint').textContent = same ? (A.autoSkills(d) ? `The game picked these ${nw}, and picks again when a better skill unlocks. ` : '') + `The hero uses ${n === 3 ? 'all three' : 'both'} on its own when they are ready, sooner at a higher level. Tap a slot to read the skills and change it.`
-    : `Paste this in stream chat as ${d.name} to use these ${nw}. Sent in the middle of a fight, it takes effect as soon as the fight is over (in a dungeon, before the next room).`;
+  $('skhint').textContent = same ? (A.autoSkills(d) ? 'Picked by the game. ' : '') + 'Tap a slot to change it.'
+    : `Paste this in chat as ${d.name}. During a fight it works from the next one.`;
   $('skpick').classList.toggle('hidden', same);
   if (!same) { $('skcmd').value = '!skills ' + nums.join(' ') + (h.on || count < 2 ? '' : ' hero' + (h.n + 1)); $('skcopy').textContent = 'Copy'; $('sksend').textContent = 'Send'; }
 }
@@ -902,18 +946,17 @@ function drawMounts(login, d) {
   }
   const M = mPick && A.MOUNTS[mPick], has = M && own.includes(mPick), price = M ? mountPrice(M) : 0;
   let cmd = '', text;
-  if (!M) text = ride ? `${who} rides the ${ride.name} between fights, on every hero. Tap a mount for its chat command.`
-    : own.length ? `${who} walks for now. Tap a mount to ride it between fights.` : 'Mounts are bought with gold and ridden between fights, by all of a viewer\'s heroes. Tap one to see how to get it.';
-  else if (ride === M) { cmd = '!mount off'; text = `Paste this in stream chat as ${who} to walk instead of riding the ${M.name}.`; }
-  else if (has) { cmd = '!mount ' + M.keys[0]; text = `Paste this in stream chat as ${who} to ride the ${M.name} between fights.`; }
-  else if (gold >= price) { cmd = '!mount buy ' + M.keys[0]; text = `The ${M.name} costs ${fmt(price)} gold and ${who} has ${fmt(gold)}. Paste this in stream chat as ${who} to buy it and ride it straight away.`; }
-  else text = `The ${M.name} costs ${fmt(price)} gold and ${who} has ${fmt(gold)}. Gold comes from selling items, ambushes and daily quests.`;
+  if (!M) text = ride ? `${who} rides the ${ride.name}. Tap a mount to change.` : own.length ? `${who} walks. Tap a mount to ride it.` : 'Bought with gold, shared by all your heroes. Tap one to see it.';
+  else if (ride === M) { cmd = '!mount off'; text = `Paste this in chat as ${who} to get off the ${M.name}.`; }
+  else if (has) { cmd = '!mount ' + M.keys[0]; text = `Paste this in chat as ${who} to ride the ${M.name}.`; }
+  else if (gold >= price) { cmd = '!mount buy ' + M.keys[0]; text = `${fmt(price)} gold (${who} has ${fmt(gold)}). Paste this in chat as ${who} to buy and ride it.`; }
+  else text = `${fmt(price)} gold. ${who} has ${fmt(gold)}.`;
   $('mhint').textContent = text;
   $('mpick').classList.toggle('hidden', !cmd);
   if (cmd && $('mcmd').value !== cmd) { $('mcmd').value = cmd; $('mcopy').textContent = 'Copy'; $('msend').textContent = 'Send'; }
 }
 // ───────────────────────── achievements ─────────────────────────
-// Long-term goals of the viewer, all their heroes together (ACH in heroart.js). Each has four steps; some steps give
+// Long-term goals of the viewer, all their heroes together (ACH in heroart.js). Each has four steps (Many Faces three); some steps give
 // a title, worn over the name on stream with !title. Tap a title for what it takes, or for the command to wear it.
 let aKey = '', aPick = '';
 const titleTag = T => el('span', 'tf tf' + T.tier, T.name);   // a title in its frame (the same four as on stream)
@@ -923,7 +966,7 @@ function drawAch(login) {
   const c = chars[login], who = c.name, got = new Set(A.achTitles(c).map(t => t.key));
   const steps = A.ACH.reduce((p, X) => p + A.achStep(X, A.achValue(c, X)), 0);
   $('atitle').textContent = `${who}'s achievements`;
-  $('aintro').textContent = `${steps} of ${A.ACH.length * 4} steps reached. Every hero ${who} plays counts, from December 2026 on. ${got.size} of ${Object.keys(A.TITLES).length} titles earned.`;
+  $('aintro').textContent = `${steps} of ${A.ACH.reduce((p, X) => p + X.steps.length, 0)} steps · ${got.size} of ${Object.keys(A.TITLES).length} titles`;
   const tl = $('atls'); tl.textContent = '';
   for (const T of Object.values(A.TITLES)) {
     const has = got.has(T.key), on = has && c.title === T.key;
@@ -945,13 +988,13 @@ function drawAch(login) {
   const box = $('achs'); box.textContent = '';
   for (const X of A.ACH) {
     const v = A.achValue(c, X), s = A.achStep(X, v), next = X.steps[s], prev = s ? X.steps[s - 1] : 0;
-    const row = el('div', 'ach' + (s >= 4 ? ' max' : '')), head = el('div', 'ahead'), pips = el('span', 'pips');
+    const row = el('div', 'ach' + (s >= X.steps.length ? ' max' : '')), head = el('div', 'ahead'), pips = el('span', 'pips');
     head.appendChild(el('b', '', X.name));
-    for (let i = 1; i <= 4; i++) { const p = el('i', i <= s ? 'on' : '', A.ROMAN[i]); p.title = `${achNum(X.steps[i - 1])} ${X.text}` + (X.titles[i] ? ` · title: ${X.titles[i]}` : ''); pips.appendChild(p); }
+    for (let i = 1; i <= X.steps.length; i++) { const p = el('i', i <= s ? 'on' : '', A.ROMAN[i]); p.title = `${achNum(X.steps[i - 1])} ${X.text}` + (X.titles[i] ? ` · title: ${X.titles[i]}` : ''); pips.appendChild(p); }
     head.appendChild(pips); row.appendChild(head);
     const bar = el('div', 'abar'), fill = el('i'); fill.style.width = (next ? Math.max(0, Math.min(1, (v - prev) / (next - prev))) * 100 : 100) + '%'; bar.appendChild(fill); row.appendChild(bar);
-    row.appendChild(el('small', '', next ? `${achNum(v)} / ${achNum(next)} ${X.text}` : `${achNum(v)} ${X.text} · all four steps`));
-    row.setAttribute('aria-label', `${X.name}: step ${s} of 4, ${achNum(v)} ${X.text}` + (next ? `, next step at ${achNum(next)}` : ''));
+    row.appendChild(el('small', '', next ? `${achNum(v)} / ${achNum(next)} ${X.text}` : `${achNum(v)} ${X.text} · all ${['', 'one', 'two', 'three', 'four'][X.steps.length]} steps`));
+    row.setAttribute('aria-label', `${X.name}: step ${s} of ${X.steps.length}, ${achNum(v)} ${X.text}` + (next ? `, next step at ${achNum(next)}` : ''));
     box.appendChild(row);
   }
 }
@@ -959,7 +1002,7 @@ function drawAch(login) {
 function openSkillMenu(slot) {
   const { login, h, count } = skOpen, d = h.d, all = A.skillList(d), K = A.CLASSES[d.cls], dlg = $('skmenu');
   $('skmtitle').textContent = `Skill slot ${slot + 1}`;
-  $('skmhelp').textContent = 'Tap a skill to put it in this slot. The hero uses it on its own whenever it is ready.';
+  $('skmhelp').textContent = 'Tap a skill to put it in this slot.';
   const box = $('skmlist'); box.textContent = '';
   let first = null;
   for (const S of all) {
@@ -994,7 +1037,10 @@ function showRoster() {
   const box = $('roster'); box.textContent = '';
   const all = Object.keys(chars).map(k => ({ k, d: chars[k], p: A.heroItemLevel(chars[k]) })).sort((a, b) => b.p - a.p || b.d.level - a.d.level || a.d.name.localeCompare(b.d.name));
   box.appendChild(el('h2', '', all.length ? `Heroes of the realm (${all.length})` : 'Heroes of the realm'));
-  if (!all.length) box.appendChild(el('div', 'emptymsg', 'No heroes yet. Design one above, or type !join <race> <male/female> <class> in chat.'));
+  if (!all.length) {
+    const m = box.appendChild(el('div', 'emptymsg', 'No heroes yet. Design one above, or type !join <race> <male/female> <class> in chat. ')), a = el('a', '', 'Last season\'s heroes are in the Hall of Fame.');
+    a.href = $('hall').href; m.appendChild(a);   // a new season starts empty: the old heroes stay there
+  }
   all.slice(0, 100).forEach((h, i) => {
     const K = A.CLASSES[h.d.cls], row = el('button', 'row'); row.type = 'button';
     row.appendChild(el('span', 'rk', String(i + 1)));
@@ -1043,20 +1089,20 @@ function drawStats() {
   for (const k of logins) for (const h of heroesOf(k)) { made[h.d.cls] = (made[h.d.cls] || 0) + 1; total++; }
   const a = $('stmade'); a.textContent = '';
   a.appendChild(el('h2', '', 'Heroes created'));
-  a.appendChild(el('p', 'dim', total ? `${count(total, 'hero', 'heroes')} by ${count(logins.length, 'viewer', 'viewers')}, counting every hero a viewer keeps.` : 'No heroes yet.'));
+  a.appendChild(el('p', 'dim', total ? `${count(total, 'hero', 'heroes')} by ${count(logins.length, 'viewer', 'viewers')}.` : 'No heroes yet.'));
   if (total) classBars(a, made);
 
   const b = $('stnow'); b.textContent = '';
   const who = session && session.who && typeof session.who === 'object' ? Object.keys(session.who).filter(k => chars[k]) : [];
   const live = who.length > 0 && Date.now() - (session.last || 0) < SESSION_GAP;
   b.appendChild(el('h2', '', live || !who.length ? 'This session' : 'Last session'));
-  if (!who.length) b.appendChild(el('p', 'dim', 'Nobody has played yet. The classes viewers play on stream show up here.'));
+  if (!who.length) b.appendChild(el('p', 'dim', 'Nobody has played yet.'));
   else {
     const now = {}, at = new Date(session.started || session.last);
     for (const k of who) now[chars[k].cls] = (now[chars[k].cls] || 0) + 1;
     b.appendChild(el('p', 'dim', live
-      ? `${count(who.length, 'hero', 'heroes')} on stream since ${at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}, by the class each viewer plays.`
-      : `${count(who.length, 'hero', 'heroes')} played on ${at.toLocaleDateString([], { day: 'numeric', month: 'long' })}. A new session starts when viewers play again.`));
+      ? `${count(who.length, 'hero', 'heroes')} since ${at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.`
+      : `${count(who.length, 'hero', 'heroes')} on ${at.toLocaleDateString([], { day: 'numeric', month: 'long' })}.`));
     classBars(b, now);
   }
   $('side').classList.remove('hidden');
@@ -1070,7 +1116,7 @@ function drawQuests() {
   const d = chars[shopper()], left = quests.until - Date.now(), p = d && d.quest && d.quest.at === quests.at && Array.isArray(d.quest.n) ? d.quest.n : [], m = Math.ceil(left / 60000);
   const item = Math.max(0, Math.min(100, +quests.items || 0)), what = item >= 100 ? 'an item' : item > 0 ? 'gold or an item' : 'gold';
   box.textContent = ''; box.classList.toggle('hidden', left <= 0);
-  $('qwhen').textContent = left <= 0 ? 'New quests come when the game runs next.' : `Each one you finish gives a random reward: ${what}. New quests in ${m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`}.`;
+  $('qwhen').textContent = left <= 0 ? 'New quests come when the game runs next.' : `Reward: ${what}. New quests in ${m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`}.`;
   let done = 0;
   quests.list.forEach((q, i) => {
     const n = Math.max(0, Math.min(q.n, Math.floor(+p[i]) || 0)), full = d && n >= q.n, row = el('div', 'quest' + (full ? ' done' : '')), top = el('div'); if (full) done++;
@@ -1078,26 +1124,42 @@ function drawQuests() {
     if (d) { const bar = el('span', 'qb'), f = el('i'); f.style.width = 100 * n / q.n + '%'; bar.appendChild(f); row.appendChild(bar); }
     box.appendChild(row);
   });
-  const name = me ? 'You are' : d ? d.name + ' is' : '', note = left <= 0 ? '' : !d ? 'Find your name at the top to see how far you are.' : done === quests.list.length ? `${name} done for today.` : 'Progress shows here a few minutes late. In chat, !quests shows it at once.';
+  const name = me ? 'You are' : d ? d.name + ' is' : '', note = left <= 0 ? '' : !d ? 'Open your hero to see your progress.' : done === quests.list.length ? `${name} done for today.` : '';
   $('qnote').textContent = note; $('qnote').classList.toggle('hidden', !note);
 }
 setInterval(drawQuests, 30000);
 // ───────────────────────── the shop ─────────────────────────
-// The same few items for every viewer. The game fills the shop, sells each item once and says who bought it; the page
-// shows it and sends !buy <code>. Like everything here it is judged by the viewer's hero in play, because that is the
-// hero a bought item goes to: the logged-in viewer's, else the one whose name was searched for last.
+// The Shop tab. The same items for every viewer: the counter's A.SHOP_FREE for everyone, then the back room's, one place
+// for each of A.SHOP_KEYS, open to a viewer who has that key. What it sells grows with the season (A.SHOP_SEASON), and
+// from day A.MBOX.day of the season the Mystery Box is up too. The game fills the shop, sells each item once and says
+// who bought it; the page shows it and sends !buy <code> and !box <gold>. Like everything here it is judged by the
+// viewer's hero in play, because that is the hero a bought item goes to: the logged-in viewer's, else the one whose
+// name was searched for last.
 const buying = new Map();   // items whose !buy went out from this page (id → when)
 const isBuying = it => Date.now() - (buying.get(it.id) || 0) < SELL_WAIT;
 let shOpen = null;   // the item in the open shop window
+let season = null;   // the season, as the game last reported it: { at: when it started, day }
+let mbox = null;     // the Mystery Box, as the game last reported it (boxData in game.js): { opens, hours, min, extend, at, n, left, bids, top, last }
 function setShop(s) { shop = s && s.at > 0 && s.minutes > 0 && Array.isArray(s.items) ? Object.assign({}, s, { items: s.items.filter(x => x && typeof x === 'object' && x.id && (x.sold || (A.RARITY[x.rarity] && Array.isArray(x.classes) && x.name)) ) }) : null; }
+function setSeason(s) { season = s && s.at > 0 ? s : null; }
+function setBox(b) { mbox = b && b.opens > 0 && b.at > 0 ? b : null; }
+const seasonNowDay = () => A.seasonDay(season ? season.at : 0, Date.now());
 const shopLeft = () => shop.at + shop.minutes * 60000 - Date.now();   // ms until the next items
 const shopShut = () => shopLeft() < -300000;   // the game fills it on time while it runs; well past that, it is not running
 const shopper = () => (me ? findHero(me) : remembered());
 const worn = (d, it) => A.slotsFor(it).map(s => d.gear[s]).filter(Boolean);
+const shopFree = () => (shop && shop.free > 0 ? shop.free : A.SHOP_FREE);
+const shopKeyFor = it => { const i = shop ? shop.items.findIndex(x => x.id === it.id) : -1; return i >= shopFree() ? A.SHOP_KEYS[i - shopFree()] || null : null; };   // the key its place needs
+const hm = ms => { const m = Math.max(1, Math.ceil(ms / 60000)), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60);
+  return d ? `${d} ${d === 1 ? 'day' : 'days'}${h ? ` ${h} h` : ''}` : m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`; };
 // Why this viewer cannot buy the item, or ''.
+const coinEl = () => { const c = el('i', 'coin'); c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'gold'); return c; };
+const goldEl = (n, cls) => { const b = el('b', cls || 'gold', fmt(n) + ' '); b.appendChild(coinEl()); return b; };   // "42 (coin)"
 function shopNo(it, k) {
-  const d = chars[k]; if (!d) return '';
+  const d = chars[k], K = shopKeyFor(it);
+  if (!d) return K ? `${K.icon} ${K.name} needs its key: ${K.text.toLowerCase()}.` : '';
   const price = A.buyPrice(it), gold = A.goldOf(d);
+  if (K && !A.shopKeyHas(d, K)) return `${K.icon} ${K.name} needs its key: ${K.text.toLowerCase()}. ${me ? 'You are' : d.name + ' is'} at ${fmt(A.shopKeyCount(d, K))} of ${fmt(K.n)}.`;
   if (!it.classes.includes(d.cls)) {
     const h = heroesOf(k).find(x => !x.on && it.classes.includes(x.d.cls));
     return `A ${A.CLASSES[d.cls].name} can't use this.` + (h ? ` Hero ${h.n + 1}, the ${A.CLASSES[h.d.cls].name}, can: select that hero first.` : '');
@@ -1108,37 +1170,193 @@ function shopNo(it, k) {
   return '';
 }
 function shopTime() {
-  const p = $('shopwhen'), m = Math.ceil(shopLeft() / 60000), left = shop.items.filter(x => !x.sold).length;
-  const text = shopShut() ? 'Closed while the game is not running. New items come with the next stream.'
-    : `${left ? 'The same for everyone, and the first to buy an item gets it.' : 'Sold out.'} ${m > 1 ? `New items in ${m} min.` : m === 1 ? 'New items in a minute.' : 'New items any moment now.'}`;
-  if (p.textContent !== text) p.textContent = text;
+  const shut = shopShut(), m = Math.ceil(shopLeft() / 60000);
+  const lab = shut ? 'Closed until' : 'New wares in', val = shut ? 'the next stream' : m > 1 ? `${m} min` : m === 1 ? '1 min' : 'any moment';
+  if ($('shopwhenl').textContent !== lab) $('shopwhenl').textContent = lab;
+  if ($('shopwhen').textContent !== val) $('shopwhen').textContent = val;
+  const say = shopTalk(); if ($('shopsay').textContent !== say) $('shopsay').textContent = say;
 }
 function drawShop() {
-  $('shop').classList.toggle('hidden', !shop); if (!shop) return;
+  drawSeason(); drawBox();
+  $('shopoff').classList.toggle('hidden', !!shop);
+  for (const id of ['shopfront', 'shopback']) $(id).parentNode.classList.toggle('hidden', !shop);
+  if (!shop) { $('shopwhenl').textContent = 'Closed until'; $('shopwhen').textContent = 'the next stream'; $('shopsay').textContent = shopTalk(); $('shopgold').classList.add('hidden'); return; }
   shopTime();
-  const grid = $('shopgrid'), had = grid.contains(document.activeElement) ? document.activeElement.dataset.id : '', k = shopper(), d = chars[k];
-  grid.classList.toggle('hidden', shopShut()); grid.textContent = '';
-  for (const it of shop.items) {
-    const cell = el('div', 'shopitem' + (it.sold ? ' gone' : ''));
-    if (it.sold) {
-      const b = el('div', 'slot empty'); b.appendChild(el('div', 'ic', '🪙')); b.appendChild(el('div', 'lb', 'Sold')); b.title = 'Bought by ' + it.sold;
-      cell.appendChild(b); cell.appendChild(el('small', '', it.sold)).title = 'Bought by ' + it.sold;
-    } else {
-      const no = shopNo(it, k), b = itemTile(it, (no ? 'no' : '') + (isBuying(it) ? ' selling' : '')), price = A.buyPrice(it);
-      b.dataset.id = it.id; b.setAttribute('aria-haspopup', 'dialog');
-      b.appendChild(el('div', 'lb', it.slot === 'shoulders' ? 'Shoulder' : A.SLOT_NAMES[it.slot] || 'Ring'));
-      b.setAttribute('aria-label', `${it.name}, ${A.RARITY[it.rarity].name} ${A.typeLabel(it)}, item level ${A.itemLevel(it)}, ${price} gold${isBuying(it) ? ', being bought' : ''}`);
-      b.addEventListener('click', () => openShopMenu(it));
-      const cls = d && it.classes.includes(d.cls) ? d : { cls: it.classes[0], level: d ? d.level : 99 };
-      b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') showHover(b, it, cls); });
-      b.addEventListener('pointerleave', hideHover);
-      cell.appendChild(b); cell.appendChild(el('small', '', `${price} gold`));
-    }
-    grid.appendChild(cell);
+  const page = $('shoptab'), had = page.contains(document.activeElement) && document.activeElement.dataset ? document.activeElement.dataset.id : '', k = shopper(), d = chars[k], free = shopFree();
+  const rows = [['shopfront', shop.items.slice(0, free), Array(free).fill(null)], ['shopback', shop.items.slice(free, free + A.SHOP_KEYS.length), A.SHOP_KEYS]];
+  for (const [id, list, keys] of rows) {
+    const row = $(id); row.classList.toggle('shut', shopShut());
+    keys.forEach((K, i) => {
+      const card = shopCard(list[i], K, d, k), old = row.children[i], sig = card.outerHTML;
+      if (old && old.dataset.sig === sig) return;
+      card.dataset.sig = sig;
+      for (const x of card.querySelectorAll('.slot.ware, .glow')) x.style.animationDelay = -((performance.now() + i * 1100) % 3200) + 'ms';
+      if (old) row.replaceChild(card, old); else row.appendChild(card);
+    });
+    while (row.children.length > keys.length) row.lastChild.remove();
   }
-  if (had) { const b = [...grid.querySelectorAll('button')].find(x => x.dataset.id === had); if (b) b.focus(); }
-  const g = $('shopgold'); g.textContent = ''; g.classList.toggle('hidden', !d || shopShut());
-  if (d) { g.appendChild(document.createTextNode(me ? 'You have ' : d.name + ' has ')); g.appendChild(el('b', '', `${A.goldOf(d)} gold`)); g.appendChild(document.createTextNode('. Sell spare items from the gear slots for more.')); }
+  if (had) { const b = [...page.querySelectorAll('button')].find(x => x.dataset.id === had); if (b) b.focus(); }
+  const g = $('shopgold'); g.textContent = ''; g.classList.toggle('hidden', !d);
+  if (d) { g.appendChild(el('span', 'ic', '👛')); g.appendChild(el('small', '', me ? 'Your purse' : `${d.name}'s purse`)); g.appendChild(goldEl(A.goldOf(d), '')); }
+}
+// One place in the shop: an alcove with its item on a stand, the price on a tag and the name on a plate. In the back
+// room it is a cabinet: barred and padlocked without its key, with a note pinned over it saying how to get the key.
+function shopCard(it, K, d, k) {
+  const has = !K || A.shopKeyHas(d, K), R = it && !it.sold ? A.RARITY[it.rarity] : null;
+  const card = el('div', 'niche' + (K ? ' cabinet' : '') + (has ? '' : ' locked') + (it && it.sold ? ' gone' : '') + (!it ? ' empty' : ''));
+  if (R) card.style.setProperty('--rc', R.color);
+  if (K) {
+    const kb = el('div', 'keynote' + (has ? ' got' : '')), n = d ? A.shopKeyCount(d, K) : 0;
+    kb.appendChild(el('b', '', `${has ? K.icon : '🔒'} ${K.name}`));
+    kb.appendChild(el('span', '', has ? `${me ? 'Your' : d.name + '\'s'} key fits.` : d ? `${K.text}: ${fmt(Math.min(n, K.n))} / ${fmt(K.n)}` : `${K.text} to open it.`));
+    if (!has && d) { const bar = el('i', 'keybar'); bar.appendChild(el('i')).style.width = Math.min(100, n / K.n * 100) + '%'; kb.appendChild(bar); }
+    card.appendChild(kb);
+  }
+  const box = el('div', 'alcove'); card.appendChild(box);
+  box.appendChild(el('div', 'glow')); box.appendChild(el('div', 'stand'));
+  const plate = el(it && !it.sold ? 'button' : 'div', 'plate');
+  if (!it) { box.appendChild(el('div', 'nothing', '…')); plate.appendChild(el('b', '', 'Nothing yet')); plate.appendChild(el('span', '', 'New wares soon')); }
+  else if (it.sold) {
+    const stamp = el('div', 'stamp', 'SOLD'); box.appendChild(stamp);
+    plate.appendChild(el('b', '', 'Sold')); plate.appendChild(el('span', '', 'to ' + it.sold));
+  } else {
+    const no = shopNo(it, k), price = A.buyPrice(it), b = itemTile(it, 'ware' + (no ? ' no' : '') + (isBuying(it) ? ' selling' : ''), d && d.cls);
+    b.dataset.id = it.id; b.setAttribute('aria-haspopup', 'dialog');
+    b.setAttribute('aria-label', `${it.name}, ${R.name} ${A.typeLabel(it)}, item level ${A.itemLevel(it)}, ${price} gold${isBuying(it) ? ', being bought' : ''}${has ? '' : ', locked'}`);
+    const cls = d && it.classes.includes(d.cls) ? d : { cls: it.classes[0], level: d ? d.level : 99 };
+    b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') showHover(b, it, cls); });
+    b.addEventListener('pointerleave', hideHover);
+    b.addEventListener('click', () => openShopMenu(it));
+    box.appendChild(b);
+    const tag = el('div', 'tag' + (d && A.goldOf(d) < price ? ' short' : '')); tag.appendChild(isBuying(it) ? el('b', '', '…') : goldEl(price, ''));
+    box.appendChild(tag);
+    plate.type = 'button'; plate.tabIndex = -1; plate.addEventListener('click', () => openShopMenu(it));
+    plate.appendChild(el('b', '', it.name)).style.color = R.color;
+  }
+  if (!has) { box.appendChild(el('div', 'bars')); box.appendChild(el('div', 'padlock', '🔒')); }
+  card.appendChild(plate);
+  return card;
+}
+// The season's road: what the shop sells from which day, and the day the Mystery Box opens.
+function drawSeason() {
+  const box = $('shopseason'); box.textContent = ''; box.parentNode.classList.toggle('hidden', !season); if (!season) return;
+  const day = seasonNowDay(), steps = A.SHOP_SEASON.map((S, i) => {
+    const top = A.tierTop(S), first = !i;
+    return { day: S.day, text: first ? Object.keys(S.odds).map(r => A.RARITY[r].name).join(' & ') : `+ ${A.RARITY[top].name}`, color: A.RARITY[top].color };
+  });
+  if (mbox) steps.push({ day: A.MBOX.day, text: '🎁 Mystery Box', color: '#d9a6ff' });
+  steps.sort((p, q) => p.day - q.day);
+  const now = el('div', 'sday'); now.appendChild(el('small', '', 'Season')); now.appendChild(el('b', '', `Day ${day}`)); box.appendChild(now);
+  for (const s of steps) {
+    const c = el('div', 'sstep' + (day >= s.day ? ' on' : '')); c.setAttribute('role', 'listitem');
+    c.appendChild(el('small', '', day >= s.day ? `Day ${s.day}` : `Day ${s.day} · in ${hm(season.at + (s.day - 1) * A.DAY_MS - Date.now())}`));
+    c.appendChild(el('b', '', s.text)).style.color = s.color;
+    box.appendChild(c);
+  }
+}
+// ───────────────────────── the Mystery Box ─────────────────────────
+// Its clock runs only while the game does: the data says how much was left when it was saved (left, at), so the page
+// counts down from there while the shop shows the game running, and says the clock stands still while it is not.
+let boxSaid = 0;   // the offer box was filled in by the page (not by the viewer) for this lowest offer
+const boxMinNow = () => (mbox.top ? mbox.top.gold + 1 : mbox.min);
+function drawBox() {
+  $('mbox').classList.toggle('hidden', !mbox); if (!mbox) return;
+  const now = Date.now(), st = $('mboxstate'), k = shopper(), d = chars[k], open = now >= mbox.opens, live = open && mbox.n > 0;
+  const running = !!shop && !shopShut(), left = Math.max(0, mbox.left - (running ? now - mbox.at : 0)), min = boxMinNow(), mine = !!mbox.top && mbox.top.login === k;
+  $('mbox').classList.toggle('locked', !open);
+  st.textContent = '';
+  const line = (text, cls) => st.appendChild(el('p', cls || '', text));
+  if (!open) line(`Opens on day ${A.MBOX.day} of the season, in ${hm(mbox.opens - now)}.`, 'big');
+  else if (!live) line('The first box comes as soon as the stream is on.', 'big');
+  else {
+    const p = el('p', 'big');
+    p.appendChild(el('span', 'num', `Box ${mbox.n}`));
+    p.appendChild(document.createTextNode(running ? (left > 60000 ? ` · ${hm(left)} left` : ' · the last minute!') : ` · ${hm(left)} left, the clock waits for the stream`));
+    p.title = `A new highest offer in the last ${mbox.extend} minutes puts the clock back to ${mbox.extend} minutes.`;
+    st.appendChild(p);
+    const q = el('p', 'top' + (mine ? ' mine' : ''));
+    if (mbox.top) {
+      q.title = `The highest offer${mbox.bids > 1 ? `, out of ${mbox.bids} bidders` : ''}`;
+      q.appendChild(goldEl(mbox.top.gold)); q.appendChild(el('span', 'bidder' + (mine ? ' mine' : ''), mine && me ? 'You' : mbox.top.name));
+    } else { q.appendChild(document.createTextNode('No offers yet · ')); q.appendChild(goldEl(mbox.min)); q.appendChild(document.createTextNode(' takes it')); }
+    st.appendChild(q);
+  }
+  const can = live && running, own = !!auth || canLogin;
+  $('mboxform').classList.toggle('hidden', !can || !own); $('mboxpick').classList.toggle('hidden', !can || own);
+  const go = auth ? 'Send' : 'Log in to send'; if ($('mboxgo').textContent !== go) $('mboxgo').textContent = go;
+  if (can) {
+    const inp = $('mboxamt'); inp.min = String(min);
+    if (!inp.value || +inp.value === boxSaid || +inp.value < min) { inp.value = String(min); boxSaid = min; }
+    $('mboxcmd').value = `!box ${min}`;
+    $('mboxgo').disabled = !!auth && (!d || mine && !(+inp.value > mbox.top.gold));
+  }
+  const L = mbox.last, lb = $('mboxlast'); lb.textContent = '';
+  const when = W => `Box ${W.n}${W.at ? ', ' + agoText(W.at) : ''}`;
+  if (L && L.n && !L.item) lb.appendChild(el('p', 'dim', when(L) + ': ' + (L.bids ? 'Nobody who offered could still pay, so it stayed sealed.' : 'Nobody made an offer, so it stayed sealed.')));
+  const wins = (Array.isArray(mbox.wins) && mbox.wins.length ? mbox.wins : L && L.item ? [L] : []).filter(W => W && W.item && A.RARITY[W.item.rarity]).slice(0, 5);
+  if (wins.length) lb.appendChild(el('small', 'winshead', 'Last winners'));
+  for (const W of wins) {   // the last winners, newest first, like the highest offer: the item, then "61 (coin) [name]"
+    const R = A.RARITY[W.item.rarity], t = itemTile(W.item, 'small', W.cls); t.tabIndex = -1;
+    t.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') showHover(t, W.item, { cls: W.cls || (W.item.classes || [])[0], level: 99 }); });
+    t.addEventListener('pointerleave', hideHover);
+    const w = el('div', 'lastwin'); w.title = `${when(W)}: ${W.name} won ${W.item.name} (${R.name}) for ${fmt(W.gold)} gold`;
+    w.appendChild(t); w.appendChild(goldEl(W.gold)); w.appendChild(el('span', 'bidder', W.name)); lb.appendChild(w);
+  }
+}
+function boxOffer(e) {
+  e.preventDefault(); if (!mbox) return;
+  if (!auth) return logIn();   // the page sends chat only as a logged-in viewer
+  const d = chars[shopper()], amt = Math.floor(+$('mboxamt').value || 0), min = boxMinNow();
+  altSaid = Date.now();
+  if (!d) return playMsg('Make a hero first.', true);
+  if (!(amt >= min)) return playMsg(mbox.top ? `The highest offer is ${fmt(mbox.top.gold)} gold. Offer at least ${fmt(min)}.` : `An offer is at least ${fmt(min)} gold.`, true);
+  if (amt > A.goldOf(d)) return playMsg(`${me ? 'You have' : d.name + ' has'} only ${fmt(A.goldOf(d))} gold.`, true);
+  say([`!box ${amt}`, `!mysterybox ${amt}`, `!mystery ${amt}`], () => { refreshSoon(); playMsg(auth && auth.mock ? 'Preview, not sent.' : `Offer of ${fmt(amt)} gold sent. The stream shows it at once; here in a minute or two.`); });
+}
+// The box: a chest that glows through the five rarities in turn, its lid lifting on the light inside. Grey and
+// chained until the day it opens.
+const hexMix = (a, b, f) => { const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), x = p(a), y = p(b); return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * f)).join(',')})`; };
+function boxArt(ts) {
+  const cv = $('mboxcv'); if (!cv || !mbox || !cv.offsetParent) return;
+  const c = cv.getContext('2d'), W = cv.width, H = cv.height, t = ts / 1000, open = Date.now() >= mbox.opens;
+  const cols = ['uncommon', 'rare', 'epic', 'legendary', 'mythic'].map(r => A.RARITY[r].color);
+  const f = (t * 0.45) % cols.length, i = Math.floor(f), glow = open ? hexMix(cols[i], cols[(i + 1) % cols.length], f - i) : 'rgb(110,110,120)';
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H);
+  const cx = W / 2, by = H * 0.8, bw = W * 0.5, bh = H * 0.3, lift = open ? 6 + Math.sin(t * 2.2) * 4 : 0;
+  // the light around it, and turning rays when it is open
+  let g = c.createRadialGradient(cx, by - bh, 4, cx, by - bh, W * 0.5); g.addColorStop(0, glow.replace('rgb', 'rgba').replace(')', open ? ',.55)' : ',.2)')); g.addColorStop(1, 'rgba(0,0,0,0)');
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+  if (open) {
+    c.save(); c.translate(cx, by - bh); c.rotate(t * 0.25); c.globalAlpha = 0.18; c.fillStyle = glow;
+    for (let k = 0; k < 10; k++) { c.rotate(Math.PI / 5); c.beginPath(); c.moveTo(0, 0); c.lineTo(-10, -W * 0.48); c.lineTo(10, -W * 0.48); c.closePath(); c.fill(); }
+    c.restore();
+  }
+  // shadow, body, ribbon
+  c.fillStyle = 'rgba(0,0,0,.45)'; c.beginPath(); c.ellipse(cx, by + 4, bw * 0.62, 9, 0, 0, Math.PI * 2); c.fill();
+  g = c.createLinearGradient(0, by - bh, 0, by); g.addColorStop(0, open ? '#4a2a6a' : '#3a3a40'); g.addColorStop(1, open ? '#24123a' : '#1c1c20');
+  c.fillStyle = g; c.fillRect(cx - bw / 2, by - bh, bw, bh);
+  c.strokeStyle = open ? '#e6c66a' : '#77777f'; c.lineWidth = 2; c.strokeRect(cx - bw / 2, by - bh, bw, bh);
+  c.fillStyle = open ? '#e6c66a' : '#6a6a72'; c.fillRect(cx - 7, by - bh, 14, bh);
+  // the gap under the lid, full of light
+  if (open) { g = c.createLinearGradient(0, by - bh - lift, 0, by - bh); g.addColorStop(0, '#fff'); g.addColorStop(1, glow); c.fillStyle = g; c.fillRect(cx - bw / 2 + 3, by - bh - lift, bw - 6, lift); }
+  // the lid
+  const ly = by - bh - lift, lh = bh * 0.34;
+  g = c.createLinearGradient(0, ly - lh, 0, ly); g.addColorStop(0, open ? '#5e3888' : '#46464e'); g.addColorStop(1, open ? '#2e1848' : '#26262c');
+  c.fillStyle = g; c.beginPath(); c.moveTo(cx - bw / 2 - 6, ly); c.lineTo(cx - bw / 2 + 2, ly - lh); c.lineTo(cx + bw / 2 - 2, ly - lh); c.lineTo(cx + bw / 2 + 6, ly); c.closePath(); c.fill();
+  c.strokeStyle = open ? '#e6c66a' : '#77777f'; c.stroke();
+  c.fillStyle = open ? '#e6c66a' : '#6a6a72'; c.fillRect(cx - 7, ly - lh, 14, lh);
+  // the bow on top
+  c.beginPath(); c.ellipse(cx - 13, ly - lh - 6, 13, 7, -0.4, 0, Math.PI * 2); c.ellipse(cx + 13, ly - lh - 6, 13, 7, 0.4, 0, Math.PI * 2); c.fill();
+  // the question mark, or the lock
+  c.font = `bold ${Math.round(bh * 0.62)}px Georgia, serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+  if (open) { c.shadowColor = glow; c.shadowBlur = 14; c.fillStyle = '#fff'; c.fillText('?', cx - bw / 4, by - bh / 2 + 2); c.fillText('?', cx + bw / 4, by - bh / 2 + 2); c.shadowBlur = 0; }
+  else { c.font = `${Math.round(bh * 0.55)}px serif`; c.fillText('🔒', cx, by - bh / 2 + 2); }
+  // motes rising out of it
+  if (open) for (let k = 0; k < 14; k++) {
+    const s = (t * 0.35 + k / 14) % 1, x = cx + Math.sin(k * 7.3 + t) * bw * 0.4, y = ly - s * H * 0.5;
+    c.globalAlpha = (1 - s) * 0.9; c.fillStyle = hexMix(cols[k % 5], '#ffffff', 0.3); c.beginPath(); c.arc(x, y, 1.5 + (k % 3), 0, Math.PI * 2); c.fill();
+  }
+  c.globalAlpha = 1;
 }
 function openShopMenu(it) {
   hideHover(); shOpen = it; drawShopMenu(); $('shmcopy').textContent = 'Copy';
@@ -1168,15 +1386,15 @@ function drawShopMenu() {
   $('shmcmd').value = '!buy ' + it.id;
   go.disabled = !!no || wait || !d;
   go.textContent = wait ? `Buying for ${price} gold…` : `Buy for ${price} gold`;
-  $('shmnote').textContent = no || (own && !d ? 'Make a hero first: the item goes to the hero you play.'
-    : wait ? 'Sent. If you were first, it shows here in a few seconds.' : 'It goes to the hero you play. The first to buy it gets it.');
+  $('shmnote').textContent = no || (own && !d ? 'Make a hero first.'
+    : wait ? 'Sent. If you were first, it shows here in a few seconds.' : 'It goes to the hero you play.');
 }
 // the minutes tick down, and when the time is up the page asks for the new items
 let shopAsk = 0;
 setInterval(() => {
   if (!shop) return;
-  const shut = $('shopgrid').classList.contains('hidden');
-  if (shut !== shopShut()) drawShop(); else shopTime();
+  const shut = $('shopfront').classList.contains('shut');
+  if (shut !== shopShut() || tab === 'shop') drawShop(); else shopTime();   // the Shop tab's clocks tick too
   if (shopLeft() < -8000 && !shopShut() && !document.hidden && Date.now() - shopAsk > 60000) { shopAsk = Date.now(); load(true); }
 }, 5000);
 // ───────────────────────── top list ─────────────────────────
@@ -1214,7 +1432,7 @@ function drawTops(focus) {
     b.appendChild(el('span', 'rk', String(i + 1)));
     const nm = el('span', 'rn', r.name); nm.style.color = K.color; nm.appendChild(el('span', 'rs', titleOf(r.h.d))); b.appendChild(nm);
     const val = el('span', 'rp', fmt(r.v)); val.appendChild(el('small', '', unit)); b.appendChild(val);
-    b.addEventListener('click', () => { $('who').value = r.name; showHero(r.k, r.h.n); });
+    b.addEventListener('click', () => { $('who').value = r.name; showHero(r.k, r.h.n); setTab('hero'); });
     return b;
   };
   if (!all.length) box.appendChild(el('div', 'emptymsg', topBy === 'ilvl' ? 'Nobody has won an item yet.' : topBy === 'duels' ? 'Nobody has won a duel yet.' : topBy === 'raids' ? 'Nobody has cleared the raid yet.' : 'Nobody has killed a boss yet.'));
@@ -1241,8 +1459,7 @@ function drawTrials() {
   box.appendChild(el('h2', '', 'Strength trial records'));
   const left = trial.at > 0 && trial.minutes > 0 ? Math.ceil((trial.at + trial.minutes * 60000 - Date.now()) / 60000) : 0;
   const wait = left >= 60 ? `${Math.floor(left / 60)} h${left % 60 ? ' ' + (left % 60) + ' min' : ''}` : `${left} min`;
-  box.appendChild(el('p', 'dim', (left > 0 ? `The Colossus sleeps: the next trial can be called in about ${wait}. ` : 'The Colossus is awake: the trial can be called with channel points now. ')
-    + 'The longer the raid holds, the better the item one random hero wins.'));
+  box.appendChild(el('p', 'dim', left > 0 ? `Next trial in about ${wait}.` : 'Ready: call it with channel points.'));
   if (!recs.length) { box.appendChild(el('div', 'emptymsg', 'No tries yet.')); return; }
   const known = me && chars[me] ? me : remembered();
   recs.forEach((r, i) => {
@@ -1254,7 +1471,7 @@ function drawTrials() {
     if (win) nm.appendChild(el('span', 'rs', `Prize: ${win}`));
     row.appendChild(nm);
     const tm = el('span', 'rp', clockOf(r.secs)); tm.appendChild(el('small', '', 'held')); row.appendChild(tm);
-    if (chars[wk]) { row.type = 'button'; row.title = `Show ${win}'s hero`; row.addEventListener('click', () => { $('who').value = chars[wk].name; showHero(wk); }); }
+    if (chars[wk]) { row.type = 'button'; row.title = `Show ${win}'s hero`; row.addEventListener('click', () => { $('who').value = chars[wk].name; showHero(wk); setTab('hero'); }); }
     box.appendChild(row);
   });
   $('tops').classList.remove('hidden');
@@ -1276,7 +1493,6 @@ function drawLog() {
   const list = (Array.isArray(blog) ? blog : []).filter(e => e && Array.isArray(e.p)).slice(-LOG_SHOW).reverse();
   box.classList.remove('hidden');
   box.appendChild(el('h2', '', 'Battle log'));
-  box.appendChild(el('p', 'dim', 'What happens on stream, newest first: joins, loot, quests and fights. It catches up every couple of minutes.'));
   if (!list.length) { box.appendChild(el('div', 'emptymsg', 'Nothing has happened yet.')); return; }
   const wrap = el('div', 'logs'); let day = '';
   for (const e of list) {
@@ -1461,7 +1677,7 @@ function drawBuilder(focusKey) {
     if (base) gearOpts.unshift(['mine', 'Mine']);
     segmented('Preview gear', gearOpts, () => B.gear, v => { B.gear = v; });
     if (A.RARITY[B.gear]) segmented('Preview style', [[0, 'Style 1'], [1, 'Style 2'], [2, 'Style 3']], () => B.style, v => { B.style = v; });
-    tip = 'Preview gear only shows what loot can look like: every item kind has several shapes, and which one you get is up to the boss.';
+    tip = 'Only a preview of what loot can look like.';
     }
   }
   $('btip').textContent = tip; $('btip').classList.toggle('hidden', !tip);
@@ -1474,10 +1690,10 @@ function drawBuilder(focusKey) {
   const have = B.base ? heroesOf(B.base).length : 0;
   $('bcmd').value = base ? `!look ${have > 1 ? B.slot + 1 + ' ' : ''}${code}` : '!newhero ' + code;
   $('bhelp').textContent = base
-    ? `Paste it in chat as ${base.name}. Level and gear are kept, and each piece of gear you win changes that part of the hero. Race and class are set for good: for a different one, make a new hero.`
+    ? `Paste it in chat as ${base.name}. Level and gear are kept.`
     : have >= maxHeroes
-      ? `${chars[B.base].name} already has ${have} heroes, the most allowed, so this command will not work yet. Delete one first in chat with !delhero and its number.`
-      : `This creates a new hero in starter rags and selects it. Race and class cannot be changed afterwards. Heroes you already have keep their level and gear, and you can keep up to ${maxHeroes}: pick the one you play on this page or with !hero and its number.`;
+      ? `${chars[B.base].name} already has ${have} heroes, the most allowed. Delete one first with !delhero and its number.`
+      : `Creates a new hero in starter rags. Race and class can't be changed later. You can keep up to ${maxHeroes} heroes.`;
   $('bcopy').textContent = 'Copy';
   $('bsend').classList.toggle('hidden', !(auth && (!B.base || B.base === me))); $('bsend').textContent = 'Send';
   const all = [...$('builder').querySelectorAll('button')];
@@ -1596,7 +1812,13 @@ async function post(text) {
   if (m.is_sent) return { ok: true };
   return { dup: why.code === 'msg_duplicate', msg: 'Twitch did not post it: ' + (DROPPED[why.code] || why.message || 'no reason given') + '.' };
 }
-function playMsg(text, bad) { if (duo && $('duelmenu').open && bad) duelSay(text, bad); const p = $('playmsg'); p.textContent = text; p.className = 'playmsg' + (bad ? ' bad' : ''); }
+function playMsg(text, bad) {
+  if (duo && $('duelmenu').open && bad) duelSay(text, bad);
+  for (const id of ['playmsg', 'shopmsg', 'altarmsg', 'enchmsg']) {   // the shop, the altar and the table repeat only what their own buttons set off
+    if (id !== 'playmsg' && !(tab === id.slice(0, -3) && Date.now() - altSaid < 8000)) continue;
+    const p = $(id); p.textContent = text; p.className = 'playmsg' + (bad ? ' bad' : '');
+  }
+}
 // Sends one chat command as the logged-in viewer. forms are spellings the game treats alike: Twitch drops a
 // message that repeats one of the sender's within 30 seconds, so a repeat goes out in the next spelling, in order.
 async function say(forms, done) {
@@ -1702,14 +1924,14 @@ const playLayout = (() => {
   bar();
   return { apply };
 })();
-const raidNeed = () => Math.max(0, Number(CFG.raidIlvl) || 0);   // the raid's item level: CFG.raidIlvl, as in the game's config.js
+const raidNeed = () => Math.max(0, Math.min(...['raid0Ilvl', 'raidIlvl', 'raid2Ilvl'].map(k => Number(CFG[k]) || 0)));   // the item level of the easiest raid (CFG, as in the game's config.js)
 // minutes until the next brawl can start, as far as the page knows (0 = ready)
 const brawlRest = () => (brawl && brawl.at > 0 && brawl.minutes > 0 ? Math.max(0, Math.ceil((brawl.at + brawl.minutes * 60000 - Date.now()) / 60000)) : 0);
 // The raid buttons: only for a viewer whose hero is in the raid now. A save older than RAID_OLD is from an overlay that
 // was closed in the middle of a raid, so it shows nothing. While the viewer is in one, the page asks for new data more often.
 const RAID_OLD = 30 * 60000;
 const myRaid = () => (raidNow && me && raidNow.roster.includes(me) && Date.now() - (+raidNow.at || 0) < RAID_OLD ? raidNow : null);
-const RAID_BOSS = { vorgrim: 'Vorgrim', ruukar: 'Ruukar', dravaxis: 'Dravaxis', candelaine: 'Mother Candelaine', dirgemont: 'Maestro Dirgemont', vaelsorrow: "Vael'Sorrow" };
+const RAID_BOSS = { gristlesnout: 'Gristlesnout', harrowjack: 'Harrowjack', vorgrim: 'Vorgrim', ruukar: 'Ruukar', dravaxis: 'Dravaxis', candelaine: 'Mother Candelaine', dirgemont: 'Maestro Dirgemont', vaelsorrow: "Vael'Sorrow" };
 const RAID_BTN = [   // the Cathedral's commands: the boss each one is for, and what the button says it does
   ['candle', 'candelaine', 'Candle', 'Sends !candle: against Mother Candelaine your hero kneels 5 seconds at the nearest dark candle to light it. About one hero per dark candle is enough. Key: C'],
   ['sing', 'dirgemont', 'Sing', 'Sends !sing: during Maestro Dirgemont\'s Requiem your hero joins the choir (fallen heroes too). Not too few, not too many. Key: S'],
@@ -1762,15 +1984,15 @@ function drawPlay() {
   add('brawl', btn('', rest ? `Brawl (${rest} min)` : 'Brawl', `Sends !brawl: sign up for the team fight. It starts when ${need} heroes are in, and the winning team spins for an item.`
     + (rest ? ` The brawlers are resting for about ${rest} more ${rest === 1 ? 'minute' : 'minutes'}.` : ''), ACTS.brawl));
   const rNeed = raidNeed(), ready = il >= rNeed;
-  const r2Need = Math.max(0, Number(CFG.raid2Ilvl) || 0);
-  add('raid', btn(ready ? '' : 'short', 'Raid', `Sends !raid: sign up for a raid while its sign-up is open. Wyrmhollow Keep takes ${CFG.raidHeroes} heroes of item level ${rNeed} or more, `
+  const r1Need = Math.max(0, Number(CFG.raidIlvl) || 0), r2Need = Math.max(0, Number(CFG.raid2Ilvl) || 0);
+  add('raid', btn(ready ? '' : 'short', 'Raid', `Sends !raid: sign up for a raid while its sign-up is open. Harrowfield Farm takes ${CFG.raid0Min} to ${CFG.raid0Max} heroes of item level ${Number(CFG.raid0Ilvl) || 0} or more, Wyrmhollow Keep ${CFG.raidHeroes} of ${r1Need} or more, `
     + `the Cathedral of Vaelmont 10 to ${CFG.raid2Max} of ${r2Need} or more; yours is ${il}` + (ready ? '.' : ', so it cannot join yet.') + ' (For a mod it opens the sign-up.)', ACTS.raid));
   add('jump', btn('', 'Jump', 'Sends !jump: leap when a jump room in a dungeon calls for it, or when the ground breaks in the raid', ACTS.jump));
-  add('left', btn('', '◀ Left', 'Sends !left: at the two doors it votes for the left door, against Dravaxis it fights the left head, anywhere else your hero steps left', ACTS.left));
-  add('right', btn('', 'Right ▶', 'Sends !right: at the two doors it votes for the right door, against Dravaxis it fights the right head, anywhere else your hero steps right', ACTS.right));
+  add('left', btn('', '◀ Left', 'Sends !left: at the two doors it votes for the left door, against Dravaxis it fights the left head, against Harrowjack it runs to the left half, anywhere else your hero steps left', ACTS.left));
+  add('right', btn('', 'Right ▶', 'Sends !right: at the two doors it votes for the right door, against Dravaxis it fights the right head, against Harrowjack it runs to the right half, anywhere else your hero steps right', ACTS.right));
   if (R) {   // the commands of the room the raid is in stand out
     box.appendChild(raidStrip(R, btn));
-    const now = { ruukar: ['jump'], dravaxis: ['left', 'right'] }[R.boss] || [];
+    const now = { ruukar: ['jump'], dravaxis: ['left', 'right'], harrowjack: ['left', 'right'] }[R.boss] || [];
     for (const b of grid.children) b.classList.toggle('pnow', now.includes(b.dataset.id));
   }
   row.appendChild(grid); box.appendChild(row);
@@ -2034,55 +2256,1107 @@ function duelList() {
     box.appendChild(row);
   }
 }
-// ───────────────────────── animated portraits ─────────────────────────
-function paintHero(cv, d, ts, M) {
-  const ctx = cv.getContext('2d');
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
-  if (!d) return;
-  if (M) {   // in the saddle: the mount sets the size
-    const z = M.z || 1, tall = Math.max(A.mountRaise(M, d) + A.heroHeight(d), M.wing ? (M.legH + 2 * M.bh + 48) * z : 0) + (M.fly || 0) + 26, wide = (2 * M.bx + ({ drake: 100, raptor: 76 }[M.kind] || 56)) * z;   // tail to snout, wings up
-    const s = Math.min(2.6, (cv.height - 40) / tall, (cv.width - 12) / wide);
-    ctx.translate(cv.width / 2, cv.height - 30);
-    ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(0, 4, (M.bx * z + 14) * s, 12, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.scale(s, s);
-    A.drawMounted(ctx, d, M, { t: ts / 1000, noPet: true });
+// ───────────────────────── the altar (Sacrifice tab) ─────────────────────────
+// Season 1. Three spare items of one rarity from one hero's bag go on the altar, and !sacrifice burns them in the
+// game, which gives that hero one random item of that rarity for its class (game.js sacrificeCmd; what may go on the
+// altar: A.altarOK). The page plays the ritual: the offerings catch fire and spiral into an ember, which glows until
+// the new item (marked with rite) turns up in the data; then it bursts and the item rises in a beam of its rarity's
+// colour. A viewer who is not logged in copies the command instead, and the page plays it all once the item turns up.
+// Phases: idle (choosing), watch (copied, waiting for chat), burn, wait (burnt, waiting for the game), reveal, done.
+const ALT = { W: 960, H: 420, vw: 640, cx: 480, cy: 300, burn: 2.6, reveal: 3.4, orb: 205 };
+const alt = { login: '', n: -1, picks: [], phase: 'idle', t0: 0, known: null, items: [], found: null, polls: [], parts: [], shake: 0, flash: 0, flashAt: 0, last: 0, heat: 0 };
+const altFlash = (k, ms) => { alt.flash = k; alt.flashMs = ms; alt.flashAt = performance.now(); };   // a white flash, fading by the clock
+const ALT_SLOTS = [-Math.PI / 2, Math.PI / 6, Math.PI * 5 / 6].map(q => {   // back, right, left: over points of the rune circle
+  const gx = ALT.cx + Math.cos(q) * 160, gy = ALT.cy + Math.sin(q) * 42; return { q, gx, gy, x: gx, y: gy - (q < 0 ? 120 : 92) };
+});
+const ALT_RUNES = Array.from({ length: 16 }, (_, i) => {   // little carved signs, 2 to 4 strokes each, the same every visit
+  const r = n => { const x = Math.sin((i * 7 + n) * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+  return Array.from({ length: 2 + Math.floor(r(0) * 3) }, (_, j) => [r(j + 1) * 8 - 4, r(j + 11) * 12 - 6, r(j + 21) * 8 - 4, r(j + 31) * 12 - 6]);
+});
+const hexA = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${a})`;
+const altWho = () => (me ? findHero(me) : current || remembered());
+const altBusy = () => ['watch', 'burn', 'wait', 'reveal'].includes(alt.phase);
+const altHero = () => heroesOf(alt.login).find(x => x.n === alt.n) || null;
+const altSpare = h => (h && Array.isArray(h.d.bag) ? h.d.bag.filter(A.altarOK) : []);
+const altAll = h => (h ? [...(h.d.bag || []), ...Object.values(h.d.gear || {})].filter(x => x && x.id) : []);
+const altPicked = h => alt.picks.map(id => altSpare(h).find(x => x.id === id)).filter(Boolean);
+function altPhase(p) {
+  alt.phase = p; alt.t0 = performance.now();
+  if (p === 'reveal') { altFlash(1, 700); alt.shake = 12; altBurst(ALT.cx, ALT.orb, A.RARITY[alt.found.it.rarity].color, 90, 420); altBurst(ALT.cx, ALT.orb, '#ffffff', 40, 300); }
+  altCaption(); altCtl();
+}
+function drawAltar() {
+  const k = altWho();
+  if (k !== alt.login && !altBusy()) { alt.login = k; alt.n = -1; alt.picks = []; }
+  const list = heroesOf(alt.login), box = $('altarheroes'), bag = $('altarbag');
+  box.textContent = ''; bag.textContent = '';
+  $('altarnone').classList.toggle('hidden', !!list.length);
+  if (!list.length) { altCaption(); altCtl(); return; }
+  if (!list.some(x => x.n === alt.n)) alt.n = (list.find(x => x.on) || list[0]).n;
+  if (list.length > 1) for (const x of list) {   // whose bag: one of the viewer's heroes
+    const C = A.CLASSES[x.d.cls], b = el('button', 'altchip'); b.type = 'button';
+    b.setAttribute('aria-pressed', x.n === alt.n ? 'true' : 'false');
+    const nm = el('b', '', C.name); nm.style.color = C.color;
+    b.append(`Hero ${x.n + 1} · `, nm, ` ${x.d.level || 1}`);
+    b.addEventListener('click', () => { if (altBusy() || x.n === alt.n) return; alt.n = x.n; alt.picks = []; if (alt.phase === 'done') altPhase('idle'); drawAltar(); });
+    box.appendChild(b);
+  }
+  const h = altHero(), spare = altSpare(h);
+  if (!altBusy()) alt.picks = alt.picks.filter(id => spare.some(x => x.id === id));
+  const first = spare.find(x => x.id === alt.picks[0]), rar = first ? first.rarity : '';
+  for (const r of A.ALTAR_RARITIES.slice().reverse()) {
+    const items = spare.filter(x => x.rarity === r).sort((p, q) => A.itemLevel(q) - A.itemLevel(p)); if (!items.length) continue;
+    const R = A.RARITY[r], grp = el('div', 'altgrp'), hd = el('h3', '', R.name + (items.length > 3 ? ` · ${items.length}` : '')); hd.style.color = R.color;
+    const pips = el('span', 'altneed'); pips.title = items.length < 3 ? `${items.length} of the 3 needed` : 'Enough to burn';
+    for (let i = 0; i < 3; i++) pips.appendChild(el('i', i < items.length ? 'lit' : ''));   // an ember for each spare item, three needed
+    grp.append(hd, pips);
+    const grid = el('div', 'itgrid');
+    for (const it of items) {
+      const b = itemTile(it, 'alttile', h && h.d.cls), on = alt.picks.includes(it.id);
+      b.classList.toggle('on', on); b.classList.toggle('no', altBusy() || (!!rar && r !== rar));
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.setAttribute('aria-label', `${it.name}, ${R.name} ${A.typeLabel(it)}, item level ${A.itemLevel(it)}`);
+      b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') showHover(b, it, h.d, 0); });
+      b.addEventListener('pointerleave', hideHover);
+      b.addEventListener('click', () => altToggle(it));
+      grid.appendChild(b);
+    }
+    grp.appendChild(grid); bag.appendChild(grp);
+  }
+  if (!spare.length) bag.appendChild(el('p', 'dim', 'This hero has no spare items that can go on the altar.'));
+  altCaption(); altCtl();
+}
+function altToggle(it) {
+  if (altBusy()) return;
+  if (alt.phase === 'done') { alt.phase = 'idle'; alt.found = null; }
+  $('altarmsg').textContent = '';
+  const h = altHero(), first = altPicked(h)[0], i = alt.picks.indexOf(it.id);
+  if (i >= 0) alt.picks.splice(i, 1);
+  else if (first && first.rarity !== it.rarity) alt.picks = [it.id];   // another rarity starts over
+  else if (alt.picks.length < 3) { alt.picks.push(it.id); const s = ALT_SLOTS[alt.picks.length - 1]; altBurst(s.x, s.y, A.RARITY[it.rarity].color, 16, 120); }
+  hideHover(); drawAltar();
+}
+function altCtl() {
+  const own = !!auth ? !!alt.login && alt.login === me : canLogin, ready = alt.picks.length === 3 && !altBusy();
+  const go = auth ? '🔥 Sacrifice' : '🔥 Log in to sacrifice'; if ($('altargo').textContent !== go) $('altargo').textContent = go;
+  $('altargo').classList.toggle('hidden', !own); $('altargo').disabled = !ready;
+  $('altarpick').classList.toggle('hidden', own || !ready);
+  $('altarcmd').value = '!sacrifice ' + alt.picks.join(' '); $('altarcopy').textContent = 'Copy';
+  $('altarctl').classList.toggle('ready', ready);
+}
+function altCaption() {
+  altSay();
+  const cap = $('altarcap'), h = altHero(), picked = altPicked(h), n = picked.length, P = alt.phase; cap.textContent = '';
+  const line = (text, big, color) => { const e = el(big ? 'b' : 'span', '', text); if (color) e.style.color = color; cap.appendChild(e); };
+  if (!h) return;
+  if ((P === 'reveal' || P === 'done') && alt.found) {
+    const it = alt.found.it, R = A.RARITY[it.rarity];
+    line(`${it.icon || A.ICONS[it.slot]} ${it.name}`, true, R.color);
     return;
   }
-  // tall heroes in big hats are drawn a little smaller so nothing is cut off
-  const pet = !!(d.gear && d.gear.pet), big = !!(d.gear && d.gear.special) && !['warrior', 'paladin', 'rogue'].includes(d.cls);   // room beside it for its pet, or for what its special item is
-  const s = Math.min(big ? 2.3 : pet ? 2.55 : 3, (cv.height - 44) / (A.heroHeight(d) + (big && d.cls === 'priest' ? 44 : 32)));
-  ctx.translate(cv.width / 2 - 8 + (big ? (d.cls === 'priest' ? 10 : 22) * s : pet ? 9 * s : 0), cv.height - 34);
-  ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(0, 4, 26 * A.RACES[d.race].w * s, 14, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.scale(s, s);
-  A.drawHero(ctx, d, { t: ts / 1000 });
+  if (P === 'watch') return line('Waiting for your !sacrifice in chat…');
+  if (P === 'burn') return line('The offering burns…', true, '#ffb347');
+  if (P === 'wait') return line('The fire is forging. The game answers in a moment…', true, '#ffb347');
+  if (!n) return line('Choose three of one rarity.');
+  const R = A.RARITY[picked[0].rarity];
+  if (n < 3) return line(`${R.name} · ${n} / 3`, false, R.color);
+  line(`${R.name} · ready to burn`, true, R.color);
 }
+function altStart(burnNow) {
+  const h = altHero(); if (!h || alt.picks.length !== 3) return;
+  alt.items = altPicked(h).map(it => ({ it, cls: h.d.cls })); alt.known = new Set(altAll(h).map(x => x.id)); alt.found = null;
+  for (const t of alt.polls) clearTimeout(t);
+  alt.polls = [6, 12, 20, 30, 45, 65, 90, 120].map(s => setTimeout(() => load(true), s * 1000));   // the game saves within seconds
+  hideHover(); altPhase(burnNow ? 'burn' : 'watch'); drawAltar();
+}
+// After new data: has the new item come? (It has an id the hero did not have, and the altar's mark.)
+function altarLoaded() {
+  if (alt.known && !alt.found && ['watch', 'burn', 'wait'].includes(alt.phase)) {
+    const h = altHero(), it = altAll(h).find(x => x.rite && !alt.known.has(x.id));
+    if (it) {
+      alt.found = { it, cls: h.d.cls }; for (const t of alt.polls) clearTimeout(t); alt.polls = [];
+      if (alt.phase === 'wait') altPhase('reveal'); else if (alt.phase === 'watch') altPhase('burn');
+    }
+  }
+  if (tab === 'altar' && !altBusy()) drawAltar();
+}
+$('altargo').addEventListener('click', () => {
+  if (alt.picks.length !== 3 || altBusy()) return;
+  if (!auth) return logIn();   // the page sends chat only as a logged-in viewer
+  const ids = alt.picks.join(' '); altSaid = Date.now();
+  say(['!sacrifice ' + ids, '!altar ' + ids, '!offer ' + ids], () => altStart(true));
+});
+$('altarcopy').addEventListener('click', () => { copyCommand('altarcmd', 'altarcopy'); if (alt.picks.length === 3 && !altBusy()) altStart(false); });
+
+// particles: fire (a flame's blobs), ember (a slow spark rising), spark (a burst), pull (drawn in to the ember)
+function altPart(o) { if (alt.parts.length < 700) alt.parts.push(o); }
+function altBurst(x, y, color, n, speed) {
+  for (let i = 0; i < n; i++) {
+    const q = Math.random() * Math.PI * 2, v = speed * (0.25 + Math.random() * 0.75);
+    altPart({ k: 'spark', x, y, vx: Math.cos(q) * v, vy: Math.sin(q) * v * 0.7 - 30, g: 90, life: 0.6 + Math.random() * 0.8, max: 1.4, s: 1.5 + Math.random() * 2.5, col: color });
+  }
+}
+function altFire(x, y, rate, dt, big) {
+  for (let i = 0, n = Math.floor(rate * dt + Math.random()); i < n; i++) {
+    const life = 0.45 + Math.random() * 0.45;
+    altPart({ k: 'fire', x: x + (Math.random() - 0.5) * 24 * big, y, vx: (Math.random() - 0.5) * 30, vy: -(60 + Math.random() * 80) * (0.7 + big * 0.4), g: -20, life, max: life, s: (9 + Math.random() * 9) * big });
+  }
+}
+const FIRE_COL = f => (f > 0.8 ? '#ffe7a0' : f > 0.58 ? '#ffb03a' : f > 0.34 ? '#ff5a14' : '#a8180e');
+const altGlow = {};   // a soft round blob of light per colour, drawn for every bit of fire
+function glowOf(col) {
+  if (altGlow[col]) return altGlow[col];
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d'), g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, hexA(col, 1)); g.addColorStop(0.4, hexA(col, 0.55)); g.addColorStop(1, hexA(col, 0));
+  c.fillStyle = g; c.fillRect(0, 0, 64, 64); return (altGlow[col] = cv);
+}
+function altTick(ts) {
+  const cv = $('altarcv'), V = sceneView(cv, ALT); if (!V) return;
+  const t = ts / 1000, dt = Math.min(0.05, alt.last ? Math.max(0, t - alt.last) : 0.016); alt.last = t;
+  let e = (ts - alt.t0) / 1000;
+  if (alt.phase === 'burn' && e >= ALT.burn) {
+    alt.shake = 9; altFlash(0.35, 400); altBurst(ALT.cx, ALT.orb, '#ff8a2a', 60, 320);
+    altPhase(alt.found ? 'reveal' : 'wait');
+  } else if (alt.phase === 'reveal' && e >= ALT.reveal) { alt.picks = []; altPhase('done'); drawAltar(); }
+  else if (alt.phase === 'wait' && e > 130) { altPhase('idle'); altSaid = Date.now(); playMsg('The new item has not shown up yet. If the game is not running, nothing burns until it reads the command.', true); drawAltar(); }
+  else if (alt.phase === 'watch' && e > 180) { altPhase('idle'); drawAltar(); }
+  e = (ts - alt.t0) / 1000;
+  const P = alt.phase, h = altHero();
+  const offer = ['watch', 'burn'].includes(P) ? alt.items : P === 'idle' && h ? altPicked(h).map(it => ({ it, cls: h.d.cls })) : [];
+  const rc = alt.found ? A.RARITY[alt.found.it.rarity].color : offer[0] ? A.RARITY[offer[0].it.rarity].color : '#ff7a2a';
+  const bp = P === 'burn' ? Math.min(1, e / ALT.burn) : 0;   // how far the burning is
+  const want = P === 'burn' ? 0.6 + bp : P === 'wait' ? 1.1 : P === 'reveal' ? 0.9 : P === 'done' ? 0.5 : offer.length === 3 ? 0.45 : 0.15 + offer.length * 0.08;
+  alt.heat += (want - alt.heat) * Math.min(1, dt * 3);
+  const heat = alt.heat;
+
+  // the flames and the embers move first, so they are in place when drawn
+  altFire(ALT.cx, ALT.cy - 4, 55 + heat * 90, dt, 0.95 + heat * 0.6);
+  if (!V.narrow) for (const bx of SHR.braziers) altFire(bx, SHR.bowl - 6, 32, dt, 0.5);   // the shrine's braziers
+  if (Math.random() < dt * (6 + heat * 14)) altPart({ k: 'ember', x: ALT.cx - 220 + Math.random() * 440, y: ALT.cy + 10 + Math.random() * 30, vx: 0, vy: -(18 + Math.random() * 40), g: 0, life: 3 + Math.random() * 2, max: 5, s: 1.2 + Math.random() * 1.6, ph: Math.random() * 9 });
+  if (P === 'wait' && Math.random() < dt * 40) { const q = Math.random() * Math.PI * 2, r = 150 + Math.random() * 60; altPart({ k: 'pull', x: ALT.cx + Math.cos(q) * r, y: ALT.orb + Math.sin(q) * r * 0.6, vx: 0, vy: 0, g: 0, life: 1.2, max: 1.2, s: 2 + Math.random() * 2, col: Math.random() < 0.5 ? rc : '#ffb347' }); }
+  for (let i = alt.parts.length - 1; i >= 0; i--) {
+    const p = alt.parts[i]; p.life -= dt; if (p.life <= 0) { alt.parts.splice(i, 1); continue; }
+    if (p.k === 'pull') { const dx = ALT.cx - p.x, dy = ALT.orb - p.y, d = Math.hypot(dx, dy) || 1, v = 90 + (1.2 - p.life) * 260; p.vx = dx / d * v; p.vy = dy / d * v; if (d < 14) p.life = 0; }
+    if (p.k === 'ember') p.vx = Math.sin(t * 2 + p.ph) * 14;
+    p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.g * dt;
+  }
+  alt.shake = Math.max(P === 'burn' ? bp * bp * 5 : 0, alt.shake - dt * 14);
+  const flash = alt.flash * Math.max(0, 1 - (ts - alt.flashAt) / (alt.flashMs || 1));
+
+  const c = cv.getContext('2d'), W = ALT.W, H = ALT.H, cx = ALT.cx, cy = ALT.cy, TAU = Math.PI * 2;
+  c.setTransform(V.sx, 0, 0, V.sy, -V.ox * V.sx, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.shadowBlur = 0;
+  shrineScene(c, t, heat, V);   // the shrine around the altar, its braziers and Brother Cinder
+  let g;
+  c.save();
+  const sk = alt.shake; if (sk > 0.2) c.translate((Math.random() - 0.5) * sk, (Math.random() - 0.5) * sk);
+  g = c.createRadialGradient(cx, cy + 60, 20, cx, cy + 60, 300); g.addColorStop(0, hexA('#ff5a1f', 0.18 + heat * 0.14)); g.addColorStop(1, 'rgba(0,0,0,0)');
+  c.fillStyle = g; c.fillRect(0, cy - 40, W, H);   // light on the floor
+  // the altar: a round slab of dark stone with glowing cracks
+  g = c.createLinearGradient(0, cy, 0, cy + 108); g.addColorStop(0, '#2c2220'); g.addColorStop(1, '#100b0b');
+  c.fillStyle = g; c.beginPath(); c.moveTo(cx - 240, cy); c.lineTo(cx - 240, cy + 44); c.ellipse(cx, cy + 44, 240, 64, 0, Math.PI, 0, true); c.lineTo(cx + 240, cy); c.closePath(); c.fill();
+  g = c.createRadialGradient(cx, cy, 10, cx, cy, 240); g.addColorStop(0, '#4a3a34'); g.addColorStop(1, '#231a18');
+  c.fillStyle = g; c.beginPath(); c.ellipse(cx, cy, 240, 64, 0, 0, TAU); c.fill();
+  c.strokeStyle = '#5a4840'; c.lineWidth = 2; c.stroke();
+  c.globalCompositeOperation = 'lighter';
+  c.strokeStyle = hexA('#ff5a1f', 0.25 + heat * 0.5); c.lineWidth = 1.6; c.shadowColor = '#ff4a10'; c.shadowBlur = 6 + heat * 10;
+  for (const [x0, y0, x1, y1, x2, y2] of [[120, cy + 40, 150, cy + 62, 140, cy + 88], [470, cy + 44, 500, cy + 66, 520, cy + 90], [300, cy + 66, 318, cy + 88, 308, cy + 106], [210, cy + 60, 236, cy + 80, 226, cy + 102]]) {
+    c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+  }
+  // the rune circle carved in the slab, red-hot as the fire grows
+  const hot = P === 'burn' || P === 'wait' ? '#ffcf70' : '#ff5a1f', spin = t * (0.15 + heat * 0.9) + (P === 'burn' ? bp * bp * 6 : 0);
+  c.strokeStyle = hexA(hot, Math.min(1, 0.45 + heat * 0.45)); c.shadowColor = hot; c.shadowBlur = 10 + heat * 16; c.lineWidth = 2.2;
+  c.beginPath(); c.ellipse(cx, cy, 200, 52, 0, 0, TAU); c.stroke();
+  c.lineWidth = 1.4; c.beginPath(); c.ellipse(cx, cy, 160, 42, 0, 0, TAU); c.stroke();
+  c.strokeStyle = hexA(offer.length === 3 ? rc : hot, 0.25 + 0.6 * offer.length / 3 * (0.75 + 0.25 * Math.sin(t * 4)));   // the triangle between the three offerings
+  c.lineWidth = 2; c.beginPath(); ALT_SLOTS.forEach((s, i) => (i ? c.lineTo(s.gx, s.gy) : c.moveTo(s.gx, s.gy))); c.closePath(); c.stroke();
+  c.lineWidth = 1.3;
+  for (let i = 0; i < 24; i++) {   // runes between the two rings, turning
+    const q = spin + i * TAU / 24, x = cx + Math.cos(q) * 180, y = cy + Math.sin(q) * 47, R = ALT_RUNES[i % 16];
+    c.strokeStyle = hexA(hot, Math.min(1, (0.35 + 0.65 * Math.abs(Math.sin(t * 2.4 + i * 1.7))) * (0.5 + heat * 0.5)));
+    c.beginPath(); for (const [a, b, d, f] of R) { c.moveTo(x + a * 0.8, y + b * 0.5); c.lineTo(x + d * 0.8, y + f * 0.5); } c.stroke();
+  }
+  ALT_SLOTS.forEach((s, i) => {   // the three sockets; a lit one sends light up to its offering
+    const full = !!offer[i] && P !== 'burn', col = offer[i] ? A.RARITY[offer[i].it.rarity].color : '#ff7a2a';
+    c.fillStyle = hexA(col, full ? 0.55 : 0.18 + 0.1 * Math.sin(t * 3 + i)); c.shadowColor = col; c.shadowBlur = full ? 20 : 6;
+    c.beginPath(); c.ellipse(s.gx, s.gy, 22, 7, 0, 0, TAU); c.fill();
+    if (full) { g = c.createLinearGradient(0, s.gy, 0, s.y - 40); g.addColorStop(0, hexA(col, 0.4)); g.addColorStop(1, hexA(col, 0)); c.fillStyle = g; c.shadowBlur = 0; c.fillRect(s.gx - 14, s.y - 40, 28, s.gy - s.y + 40); }
+  });
+  c.shadowBlur = 0;
+  // the reveal: a pillar of light, rays turning behind the item, rings running over the slab
+  if ((P === 'reveal' || P === 'done') && alt.found) {
+    const k = P === 'reveal' ? Math.min(1, e / 0.5) : 1, fade = P === 'done' ? 0.55 : 1, bw = Math.max(1, 70 * k * (1 + 0.06 * Math.sin(t * 20)));
+    g = c.createLinearGradient(cx - bw, 0, cx + bw, 0); g.addColorStop(0, hexA(rc, 0)); g.addColorStop(0.35, hexA(rc, 0.35 * fade)); g.addColorStop(0.5, `rgba(255,255,255,${0.7 * fade})`); g.addColorStop(0.65, hexA(rc, 0.35 * fade)); g.addColorStop(1, hexA(rc, 0));
+    c.fillStyle = g; c.fillRect(cx - bw, 0, bw * 2, cy);
+    c.fillStyle = hexA(rc, 0.13 * fade);
+    for (let i = 0; i < 14; i++) {
+      const q = t * 0.4 + i * TAU / 14, l = (i % 2 ? 190 : 260) * k;
+      c.beginPath(); c.moveTo(cx, ALT.orb); c.lineTo(cx + Math.cos(q - 0.07) * l, ALT.orb + Math.sin(q - 0.07) * l); c.lineTo(cx + Math.cos(q + 0.07) * l, ALT.orb + Math.sin(q + 0.07) * l); c.fill();
+    }
+    if (P === 'reveal') {
+      c.strokeStyle = rc; c.shadowColor = rc; c.shadowBlur = 16;
+      for (let i = 0; i < 3; i++) { const p = e * 0.9 - i * 0.22; if (p <= 0 || p >= 1) continue; c.globalAlpha = 1 - p; c.lineWidth = 5 * (1 - p) + 1; c.beginPath(); c.ellipse(cx, cy, 40 + p * 300, (40 + p * 300) * 0.27, 0, 0, TAU); c.stroke(); }
+      c.globalAlpha = 1; c.shadowBlur = 0;
+    }
+  }
+  // the fire and everything that glows
+  for (const p of alt.parts) {
+    const f = p.life / p.max;
+    if (p.k === 'fire') { const r = p.s * (0.5 + 0.9 * f); c.globalAlpha = Math.min(1, f * 1.6) * 0.5; c.drawImage(glowOf(FIRE_COL(f)), p.x - r, p.y - r * 1.25, r * 2, r * 2.5); }
+    else if (p.k === 'ember') { c.globalAlpha = Math.max(0, Math.min(1, f * 2) * (0.5 + 0.5 * Math.sin(t * 9 + p.ph))); c.fillStyle = '#ffb347'; c.fillRect(p.x, p.y, p.s, p.s); }
+    else { c.globalAlpha = Math.min(1, f * 1.6); c.fillStyle = p.col; c.fillRect(p.x - p.s / 2, p.y - p.s / 2, p.s, p.s); }
+  }
+  c.globalAlpha = 1;
+  // the offerings: floating over their sockets; burning, they circle faster and faster into the ember
+  offer.forEach((o, i) => {
+    const s = ALT_SLOTS[i], col = A.RARITY[o.it.rarity].color;
+    let x = s.x, y = s.y + Math.sin(t * 1.8 + i * 2.1) * 5, sc = 1, burnt = 0;
+    if (P === 'burn') {
+      const lift = Math.min(1, bp / 0.3), pull = Math.max(0, Math.min(1, (bp - 0.25) / 0.6)), q = Math.atan2((s.y - ALT.orb) / 0.5, s.x - cx) + pull * pull * 14;
+      const r0 = Math.hypot(s.x - cx, (s.y - ALT.orb) / 0.5), r = r0 * (1 - pull * pull), jit = (1 - pull) * lift * 3;
+      x = cx + Math.cos(q) * r + (Math.random() - 0.5) * jit; y = ALT.orb + Math.sin(q) * r * 0.5 - lift * 30 * (1 - pull) + (Math.random() - 0.5) * jit;
+      sc = 1 - pull * 0.85; burnt = Math.min(1, bp / 0.6);
+      if (pull >= 1) return;
+      altFire(x, y + 20 * sc, 40 + 80 * bp, dt, 0.5 + sc * 0.5);
+    }
+    g = c.createRadialGradient(x, y, 4, x, y, 70 * sc); g.addColorStop(0, hexA(col, 0.5)); g.addColorStop(1, hexA(col, 0));
+    c.fillStyle = g; c.fillRect(x - 70, y - 70, 140, 140);
+    c.globalCompositeOperation = 'source-over';
+    const iw = 112 * sc, ih = 144 * sc; c.save(); c.translate(x - iw / 2, y - ih / 2); A.drawItem(c, o.it, o.cls, iw, ih, t, true); c.restore();
+    c.globalCompositeOperation = 'lighter';
+    if (burnt) { g = c.createRadialGradient(x, y, 2, x, y, 50 * sc); g.addColorStop(0, hexA('#ffcf70', 0.8 * burnt)); g.addColorStop(1, hexA('#ff3a10', 0)); c.fillStyle = g; c.fillRect(x - 60, y - 60, 120, 120); }
+  });
+  // the ember: born in the burning, it holds the forge until the item comes
+  const orb = P === 'burn' ? Math.max(0, (bp - 0.3) / 0.7) : P === 'wait' ? 1 : P === 'reveal' ? Math.max(0, 1 - e / 0.3) : 0;
+  if (orb > 0) {
+    const r = (8 + 26 * orb) * (1 + 0.12 * Math.sin(t * (P === 'wait' ? 6 : 22))), oc = P === 'wait' || alt.found ? rc : '#ff8a2a';
+    g = c.createRadialGradient(cx, ALT.orb, 0, cx, ALT.orb, r * 3.2); g.addColorStop(0, 'rgba(255,255,255,0.95)'); g.addColorStop(0.25, hexA(oc, 0.8)); g.addColorStop(0.6, hexA('#ff4a10', 0.25)); g.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(cx, ALT.orb, r * 3.2, 0, TAU); c.fill();
+    c.strokeStyle = hexA(oc, 0.6 * orb); c.lineWidth = 2.5;
+    for (let i = 0; i < 3; i++) {   // flames winding into it
+      const q0 = t * 3 + i * TAU / 3; c.beginPath();
+      for (let j = 0; j <= 24; j++) { const u = j / 24, q = q0 + u * 4, rr = r * (1 + (1 - u) * 3.2), px = cx + Math.cos(q) * rr, py = ALT.orb + Math.sin(q) * rr * 0.6; if (j) c.lineTo(px, py); else c.moveTo(px, py); }
+      c.stroke();
+    }
+  }
+  // the new item rises out of the light
+  if ((P === 'reveal' || P === 'done') && alt.found) {
+    const k = P === 'reveal' ? Math.min(1, e / 1.1) : 1, back = 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2);   // overshoots a little
+    const iw = 150 * back, ih = 192 * back, y = ALT.orb + 30 * (1 - k) + Math.sin(t * 1.6) * 4 * k;
+    g = c.createRadialGradient(cx, y, 6, cx, y, 120); g.addColorStop(0, hexA(rc, 0.55)); g.addColorStop(1, hexA(rc, 0)); c.fillStyle = g; c.fillRect(cx - 130, y - 130, 260, 260);
+    c.globalCompositeOperation = 'source-over'; c.globalAlpha = Math.min(1, k * 1.5);
+    if (iw > 1) { c.save(); c.translate(cx - iw / 2, y - ih / 2); A.drawItem(c, alt.found.it, alt.found.cls, iw, ih, t); c.restore(); }
+    c.globalAlpha = 1; c.globalCompositeOperation = 'lighter'; c.fillStyle = '#ffffff';
+    for (let i = 0; i < 10; i++) {   // twinkles around it
+      const a = Math.sin(t * 3 + i * 2.3); if (a < 0.4) continue;
+      const q = i * 2.4 + t * 0.2, rr = 80 + (i % 3) * 22, px = cx + Math.cos(q) * rr, py = y + Math.sin(q) * rr * 0.8, z = (a - 0.4) * 9;
+      c.globalAlpha = a; c.beginPath(); c.moveTo(px, py - z); c.lineTo(px + z * 0.25, py); c.lineTo(px, py + z); c.lineTo(px - z * 0.25, py); c.closePath(); c.fill();
+      c.beginPath(); c.moveTo(px - z, py); c.lineTo(px, py + z * 0.25); c.lineTo(px + z, py); c.lineTo(px, py - z * 0.25); c.closePath(); c.fill();
+    }
+    c.globalAlpha = 1;
+  }
+  // empty sockets: a faint ring where an offering goes
+  c.globalCompositeOperation = 'lighter';
+  if (P === 'idle') ALT_SLOTS.forEach((s, i) => {
+    if (offer[i]) return;
+    c.strokeStyle = hexA('#ff9a3c', 0.25 + 0.15 * Math.sin(t * 2 + i)); c.lineWidth = 1.5; c.setLineDash([5, 6]); c.lineDashOffset = -t * 12;
+    c.beginPath(); c.ellipse(s.x, s.y + Math.sin(t * 1.8 + i * 2.1) * 5, 36, 46, 0, 0, TAU); c.stroke(); c.setLineDash([]);
+  });
+  c.restore();
+  c.globalCompositeOperation = 'source-over';
+  if (flash > 0) { c.fillStyle = `rgba(255,248,235,${Math.min(1, flash)})`; c.fillRect(0, 0, W, H); }
+  g = c.createRadialGradient(cx, H / 2, H * 0.45, cx, H / 2, V.vw * 0.75); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.75)');
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+}
+// ───────────────────────── the enchanting table (Enchant tab) ─────────────────────────
+// Season 1. The viewer's elementals in a row of shining drops, the enchants around the table (Minor on the left,
+// Greater on the right, Legendary under it; the ones no boss has taught yet as dim cards), and the open hero's items
+// below. Choose an item and a known enchant, and !enchant <item> <enchant> binds it (game.js enchantCmd). The table plays
+// the binding: the cost's drops spiral into the item, which glows until the data shows the enchant on it, then flares.
+// Phases as at the altar: idle, watch (copied), infuse, wait, reveal, done.
+const ENC = { W: 960, H: 400, vw: 480, cx: 480, cy: 318, iy: 168, infuse: 2.6, reveal: 2.8 };
+const enc = { login: '', n: -1, item: '', rec: '', phase: 'idle', t0: 0, prev: null, job: null, done: null, polls: [], parts: [], flash: 0, flashAt: 0, last: 0, heat: 0, drops: [] };
+let ench = null;   // the enchants the realm knows, as the game last saved them: { known: { id: { at, by } } }
+const encKnown = id => A.ENCH_START.includes(id) || !!(ench && ench.known && ench.known[id]);
+const encBusy = () => ['watch', 'infuse', 'wait', 'reveal'].includes(enc.phase);
+const encHero = () => heroesOf(enc.login).find(x => x.n === enc.n) || null;
+const encMats = () => { const c = chars[enc.login]; return c && c.elem && typeof c.elem === 'object' ? c.elem : {}; };
+const encOK = it => !!it && Object.values(A.ENCH_ON).some(o => o.slots.includes(it.slot));
+const encItems = h => (h ? [...A.SLOTS.filter(s => h.d.gear[s]).map(s => ({ it: h.d.gear[s], worn: true })), ...(Array.isArray(h.d.bag) ? h.d.bag : []).map(it => ({ it, worn: false }))].filter(x => x.it && x.it.id && encOK(x.it)) : []);
+const encItem = h => { const x = encItems(h).find(y => y.it.id === enc.item); return x ? x.it : null; };
+const encShort = E => { const M = encMats(); return Object.keys(E.cost).filter(k => (M[k] || 0) < E.cost[k]); };
+function encPhase(p) {
+  enc.phase = p; enc.t0 = performance.now();
+  if (p === 'reveal' && enc.done) { const col = A.enchColor(A.ENCHANTS[enc.job.rec]); enc.flash = 0.9; enc.flashAt = enc.t0; encBurst(ENC.cx, ENC.iy, col, 80, 360); encBurst(ENC.cx, ENC.iy, '#ffffff', 36, 260); }
+  encCaption(); encCtl();
+}
+
+// a drop with its point up (r: the radius of its round end), shining in its element's colour, something stirring inside
+function dropPath(c, x, y, r) {
+  c.beginPath(); c.moveTo(x, y - r * 2.2);
+  c.bezierCurveTo(x + r * 0.5, y - r * 1.4, x + r, y - r * 0.7, x + r, y); c.arc(x, y, r, 0, Math.PI);
+  c.bezierCurveTo(x - r, y - r * 0.7, x - r * 0.5, y - r * 1.4, x, y - r * 2.2); c.closePath();
+}
+function paintDrop(c, x, y, r, key, t, seed) {
+  const col = A.ELEMENTALS[key].color, star = key === 'starheart', vo = key === 'voidheart';
+  c.save();
+  c.shadowColor = col; c.shadowBlur = r * 1.1; dropPath(c, x, y, r); c.fillStyle = '#0a0612'; c.fill(); c.shadowBlur = 0;
+  c.save(); dropPath(c, x, y, r); c.clip();
+  const g = c.createRadialGradient(x - r * 0.3, y - r * 0.55, r * 0.1, x, y - r * 0.4, r * 2.3);
+  if (vo) { g.addColorStop(0, '#e2c8ff'); g.addColorStop(0.3, '#6a28d0'); g.addColorStop(1, '#06020d'); }
+  else { g.addColorStop(0, '#ffffff'); g.addColorStop(0.3, col); g.addColorStop(1, hexA(col, 0.2)); }
+  c.fillStyle = g; c.fillRect(x - r * 2, y - r * 3, r * 4, r * 4.5);
+  c.globalCompositeOperation = 'lighter'; c.lineCap = 'round';
+  for (let i = 0; i < 3; i++) {   // currents turning inside
+    const q = t * (1.1 + i * 0.45) * (i % 2 ? -1 : 1) + seed * 1.7 + i * 2.1;
+    c.strokeStyle = star ? `hsla(${Math.round((t * 70 + i * 120 + seed * 40) % 360)},100%,72%,0.6)` : hexA(i === 1 ? '#ffffff' : col, i === 1 ? 0.3 : 0.55);
+    c.lineWidth = r * (0.16 - i * 0.03);
+    c.beginPath(); c.arc(x + Math.cos(q) * r * 0.15, y - r * 0.45 + Math.sin(q) * r * 0.2, r * (0.42 + 0.16 * i), q, q + 2.1); c.stroke();
+  }
+  if (star || vo) for (let i = 0; i < 6; i++) {   // stars inside the rare ones
+    const u = Math.sin(seed * 9 + i * 12.9898) * 43758.5453, fx = u - Math.floor(u), v = Math.sin(seed * 3 + i * 78.233) * 12543.123, fy = v - Math.floor(v);
+    const a = 0.5 + 0.5 * Math.sin(t * 4 + i * 2); c.fillStyle = `rgba(255,255,255,${a})`;
+    c.beginPath(); c.arc(x + (fx - 0.5) * r * 1.2, y - r * 0.2 - fy * r * 1.3, r * 0.07 * (1 + a), 0, Math.PI * 2); c.fill();
+  }
+  c.restore();
+  c.strokeStyle = 'rgba(255,255,255,0.35)'; c.lineWidth = Math.max(1, r * 0.07); dropPath(c, x, y, r); c.stroke();
+  c.fillStyle = 'rgba(255,255,255,0.85)'; c.beginPath(); c.ellipse(x - r * 0.38, y - r * 0.6, r * 0.15, r * 0.4, -0.35, 0, Math.PI * 2); c.fill();
+  c.beginPath(); c.arc(x + r * 0.35, y + r * 0.35, r * 0.09, 0, Math.PI * 2); c.fill();
+  const ph = (t * 0.45 + seed * 0.37) % 2.4;   // now and then a glint runs over it
+  if (ph < 0.5) {
+    const z = r * 0.9 * Math.sin(ph / 0.5 * Math.PI), px = x + r * 0.45, py = y - r * 1.15;
+    c.globalCompositeOperation = 'lighter'; c.fillStyle = '#ffffff';
+    c.beginPath(); c.moveTo(px, py - z); c.lineTo(px + z * 0.2, py); c.lineTo(px, py + z); c.lineTo(px - z * 0.2, py); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(px - z, py); c.lineTo(px, py + z * 0.2); c.lineTo(px + z, py); c.lineTo(px, py - z * 0.2); c.closePath(); c.fill();
+  }
+  c.restore();
+}
+const dropIcons = {};
+function dropIcon(key) {   // a still drop as a small picture, for the costs on the cards
+  if (dropIcons[key]) return dropIcons[key];
+  const cv = document.createElement('canvas'); cv.width = 30; cv.height = 38;
+  paintDrop(cv.getContext('2d'), 15, 27, 9, key, 0.3, 1);
+  return (dropIcons[key] = cv.toDataURL());
+}
+
+function drawEnch() {
+  const k = altWho();
+  if (k !== enc.login && !encBusy()) { enc.login = k; enc.n = -1; enc.item = ''; enc.rec = ''; }
+  const list = heroesOf(enc.login), M = encMats();
+  $('enchnone').classList.toggle('hidden', !!list.length);
+  const row = $('enchelems'); row.textContent = ''; enc.drops = [];
+  row.classList.toggle('hidden', !list.length);
+  if (list.length) Object.keys(A.ELEMENTALS).forEach((key, i, all) => {
+    const E = A.ELEMENTALS[key], n = M[key] || 0, box = el('div', 'edrop' + (n ? '' : ' none') + (E.rare && !A.ELEMENTALS[all[i - 1]].rare ? ' gap' : ''));
+    box.setAttribute('role', 'listitem'); box.setAttribute('aria-label', `${E.name}: ${n}`); box.title = E.rare ? `${E.name}: only the raids' last bosses drop it` : `${E.name}: from last bosses of this element`;
+    const cv = document.createElement('canvas'); cv.width = 112; cv.height = 136; cv.setAttribute('aria-hidden', 'true');
+    const nm = el('span', '', E.name); nm.style.color = E.color;
+    box.append(cv, el('b', '', String(n)), nm); row.appendChild(box); enc.drops.push({ cv, key, i });
+  });
+  if (!list.some(x => x.n === enc.n)) enc.n = list.length ? (list.find(x => x.on) || list[0]).n : -1;
+  const chips = $('enchheroes'); chips.textContent = '';
+  if (list.length > 1) for (const x of list) {
+    const C = A.CLASSES[x.d.cls], b = el('button', 'altchip'); b.type = 'button';
+    b.setAttribute('aria-pressed', x.n === enc.n ? 'true' : 'false');
+    const nm = el('b', '', C.name); nm.style.color = C.color;
+    b.append(`Hero ${x.n + 1} · `, nm, ` ${x.d.level || 1}`);
+    b.addEventListener('click', () => { if (encBusy() || x.n === enc.n) return; enc.n = x.n; enc.item = ''; if (enc.phase === 'done') encPhase('idle'); drawEnch(); });
+    chips.appendChild(b);
+  }
+  const h = encHero();
+  if (!encBusy() && enc.item && !encItem(h)) enc.item = '';
+  for (const [id, tier] of [['enchminor', 'minor'], ['enchgreater', 'greater'], ['enchlegend', 'legendary']]) {
+    const box = $(id); box.textContent = '';
+    for (const r of Object.keys(A.ENCHANTS).filter(r => A.ENCHANTS[r].tier === tier).sort((p, q) => encKnown(q) - encKnown(p))) box.appendChild(encCard(r, h));
+  }
+  const grid = $('enchitems'), R = enc.rec && A.ENCHANTS[enc.rec]; grid.textContent = '';
+  const items = encItems(h);
+  for (const x of items) {
+    const it = x.it, E = A.enchOf(it), b = itemTile(it, 'enctile', h && h.d.cls), Rr = A.RARITY[it.rarity];
+    if (x.worn) b.appendChild(el('div', 'lb', 'Worn'));
+    if (E) { b.classList.add('enchd'); b.style.setProperty('--ec', A.enchColor(E)); b.appendChild(el('div', 'ebadge', '✦')); }
+    b.classList.toggle('on', enc.item === it.id); b.classList.toggle('no', encBusy() || (!!R && !A.enchFits(R, it)));
+    b.setAttribute('aria-pressed', enc.item === it.id ? 'true' : 'false');
+    b.setAttribute('aria-label', `${it.name}, ${Rr ? Rr.name + ' ' : ''}${A.typeLabel(it)}${x.worn ? ', worn' : ''}${E ? ', enchanted with ' + E.name : ''}`);
+    b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') showHover(b, it, h.d, 0); });
+    b.addEventListener('pointerleave', hideHover);
+    b.addEventListener('click', () => {
+      if (encBusy()) return;
+      if (enc.phase === 'done') { enc.phase = 'idle'; enc.done = null; }
+      enc.item = enc.item === it.id ? '' : it.id;
+      if (enc.item && R && !A.enchFits(R, it)) enc.rec = '';
+      $('enchmsg').textContent = ''; hideHover(); drawEnch();
+    });
+    grid.appendChild(b);
+  }
+  if (h && !items.length) grid.appendChild(el('p', 'dim', 'This hero has no items to enchant yet.'));
+  encCaption(); encCtl();
+}
+function encCard(id, h) {
+  const E = A.ENCHANTS[id], T = A.ENCH_TIERS[E.tier], b = el('button', 'rcard ' + E.tier); b.type = 'button';
+  const top = el('div', 'rtop');
+  if (!encKnown(id)) {
+    b.classList.add('locked'); b.setAttribute('aria-disabled', 'true');
+    b.title = E.tier === 'legendary' ? 'Only the last boss of a raid can teach it.' : 'The last boss of a dungeon or raid may teach it.';
+    b.setAttribute('aria-label', `Undiscovered ${T.name} enchant. ${b.title}`);
+    top.append(el('span', 'rseal', '?'), el('b', '', 'Undiscovered')); b.appendChild(top);
+    return b;
+  }
+  const it = encItem(h), fits = !it || A.enchFits(E, it), M = encMats();
+  b.classList.toggle('sel', enc.rec === id); b.classList.toggle('nofit', !fits); b.classList.toggle('poor', encShort(E).length > 0);
+  const nm = el('b', '', E.name); nm.style.color = A.enchColor(E);
+  top.append(nm, el('span', 'rslot', A.ENCH_ON[E.on].name)); b.appendChild(top);
+  b.appendChild(el('div', 'rfx', A.enchParts(E, h ? h.d.cls : '').join(' · ') + (E.tier === 'legendary' ? ' · past the caps' : '')));
+  const cost = el('div', 'rcost');
+  for (const k in E.cost) {
+    const have = M[k] || 0, s = el('span', 'rc' + (have < E.cost[k] ? ' no' : '')), im = document.createElement('img');
+    im.src = dropIcon(k); im.alt = ''; s.title = A.ELEMENTALS[k].name; s.append(im, `${have}/${E.cost[k]}`); cost.appendChild(s);
+  }
+  b.appendChild(cost);
+  const by = ench && ench.known && ench.known[id] && ench.known[id].by; if (by) b.appendChild(el('div', 'rby', 'Taught by ' + by));
+  b.setAttribute('aria-pressed', enc.rec === id ? 'true' : 'false');
+  b.setAttribute('aria-label', `${E.name}, ${T.name} ${A.ENCH_ON[E.on].name} enchant: ${A.enchParts(E, h ? h.d.cls : '').join(', ')}. Costs ${Object.keys(E.cost).map(k => E.cost[k] + ' ' + A.ELEMENTALS[k].name).join(', ')}.`);
+  b.addEventListener('click', () => {
+    if (encBusy()) return;
+    if (enc.phase === 'done') { enc.phase = 'idle'; enc.done = null; }
+    enc.rec = enc.rec === id ? '' : id;
+    const cur = encItem(encHero()); if (enc.rec && cur && !A.enchFits(E, cur)) enc.item = '';
+    if (enc.rec) encBurst(ENC.cx, ENC.cy - 10, A.enchColor(E), 24, 160);
+    $('enchmsg').textContent = ''; drawEnch();
+  });
+  return b;
+}
+function encReady() {
+  const it = encItem(encHero()), E = enc.rec && A.ENCHANTS[enc.rec];
+  return !!(it && E && encKnown(enc.rec) && A.enchFits(E, it) && it.ench !== enc.rec && !encShort(E).length);
+}
+function encCtl() {
+  const own = !!auth ? !!enc.login && enc.login === me : canLogin, ready = encReady() && !encBusy();
+  const go = auth ? '✨ Enchant' : '✨ Log in to enchant'; if ($('enchgo').textContent !== go) $('enchgo').textContent = go;
+  $('enchgo').classList.toggle('hidden', !own); $('enchgo').disabled = !ready;
+  $('enchpick').classList.toggle('hidden', own || !ready);
+  $('enchcmd').value = `!enchant ${enc.item} ${enc.rec}`; $('enchcopy').textContent = 'Copy';
+  $('enchctl').classList.toggle('ready', ready);
+}
+function encCaption() {
+  encSay();
+  const cap = $('enchcap'), h = encHero(), P = enc.phase; cap.textContent = '';
+  const line = (text, big, color) => { const e = el(big ? 'b' : 'span', '', text); if (color) e.style.color = color; cap.appendChild(e); };
+  if (!h) return;
+  if ((P === 'reveal' || P === 'done') && enc.done) {
+    const E = A.ENCHANTS[enc.job.rec];
+    line('✦ ' + E.name, true, A.enchColor(E)); line(`bound to ${enc.done.it.name}: ${A.enchParts(E, enc.done.cls).join(', ')}`); return;
+  }
+  if (P === 'watch') return line('Waiting for your !enchant in chat…');
+  if (P === 'infuse') return line('The elementals pour in…', true, '#c9a8ff');
+  if (P === 'wait') return line('The enchant is binding. The game answers in a moment…', true, '#c9a8ff');
+  const it = encItem(h), E = enc.rec && A.ENCHANTS[enc.rec], old = it && A.enchOf(it);
+  if (!it && !E) return line('Choose an item and an enchant.');
+  if (!E) return line(`${it.name}${old ? ' · ' + old.name : ''}`, false, old ? A.enchColor(old) : (A.RARITY[it.rarity] || {}).color);
+  if (!it) return line(`${E.name} · choose a ${A.ENCH_ON[E.on].name.toLowerCase()}`, false, A.enchColor(E));
+  if (!A.enchFits(E, it)) return line(`${E.name} does not go on ${it.name}.`);
+  if (it.ench === enc.rec) return line(`${it.name} already has ${E.name}.`);
+  const short = encShort(E), M = encMats();
+  if (short.length) return line('Needs ' + short.map(k => `${E.cost[k] - (M[k] || 0)} ${A.ELEMENTALS[k].name}`).join(', ') + ' more', false, '#ff8a7a');
+  line(`${E.name} on ${it.name}`, true, A.enchColor(E));
+  line(A.enchParts(E, h.d.cls).join(', ') + (old ? ` · replaces ${old.name}` : ''));
+}
+function encStart(now) {
+  const h = encHero(), it = encItem(h); if (!it || !enc.rec) return;
+  enc.prev = { id: it.id, at: it.enchAt || 0 };
+  enc.job = { it: JSON.parse(JSON.stringify(it)), cls: h.d.cls, rec: enc.rec, cost: Object.keys(A.ENCHANTS[enc.rec].cost) }; enc.done = null;
+  for (const t of enc.polls) clearTimeout(t);
+  enc.polls = [6, 12, 20, 30, 45, 65, 90, 120].map(s => setTimeout(() => load(true), s * 1000));
+  hideHover(); encPhase(now ? 'infuse' : 'watch'); drawEnch();
+}
+// After new data: is the enchant on the item now? (A new enchAt on it, with that enchant.)
+function enchLoaded() {
+  if (enc.prev && enc.job && !enc.done && ['watch', 'infuse', 'wait'].includes(enc.phase)) {
+    const h = encHero(), x = encItems(h).find(y => y.it.id === enc.prev.id);
+    if (x && x.it.ench === enc.job.rec && (x.it.enchAt || 0) !== enc.prev.at) {
+      enc.done = { it: x.it, cls: h.d.cls }; for (const t of enc.polls) clearTimeout(t); enc.polls = [];
+      if (enc.phase === 'wait') encPhase('reveal'); else if (enc.phase === 'watch') encPhase('infuse');
+    }
+  }
+  if (tab === 'ench' && !encBusy()) drawEnch();
+}
+$('enchgo').addEventListener('click', () => {
+  if (!encReady() || encBusy()) return;
+  if (!auth) return logIn();   // the page sends chat only as a logged-in viewer
+  altSaid = Date.now();
+  say([`!enchant ${enc.item} ${enc.rec}`, `!ench ${enc.item} ${enc.rec}`], () => encStart(true));
+});
+$('enchcopy').addEventListener('click', () => { copyCommand('enchcmd', 'enchcopy'); if (encReady() && !encBusy()) encStart(false); });
+
+function encPart(o) { if (enc.parts.length < 600) enc.parts.push(o); }
+function encBurst(x, y, color, n, speed) {
+  for (let i = 0; i < n; i++) {
+    const q = Math.random() * Math.PI * 2, v = speed * (0.25 + Math.random() * 0.75);
+    encPart({ k: 'spark', x, y, vx: Math.cos(q) * v, vy: Math.sin(q) * v * 0.7 - 20, g: 60, life: 0.6 + Math.random() * 0.8, max: 1.4, s: 1.5 + Math.random() * 2.5, col: color });
+  }
+}
+function encTick(ts) {
+  const t = ts / 1000;
+  for (const D of enc.drops) {   // the row of elementals
+    const c = D.cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 112, 136);
+    paintDrop(c, 56, 96 + Math.sin(t * 1.8 + D.i * 0.9) * 4, 26, D.key, t, D.i + 1);
+  }
+  const cv = $('enchcv'), V = sceneView(cv, ENC); if (!V) return;
+  const dt = Math.min(0.05, enc.last ? Math.max(0, t - enc.last) : 0.016); enc.last = t;
+  let e = (ts - enc.t0) / 1000;
+  if (enc.phase === 'infuse' && e >= ENC.infuse) { enc.flash = 0.35; enc.flashAt = ts; encPhase(enc.done ? 'reveal' : 'wait'); }
+  else if (enc.phase === 'reveal' && e >= ENC.reveal) { enc.rec = ''; encPhase('done'); drawEnch(); }
+  else if (enc.phase === 'wait' && e > 130) { encPhase('idle'); altSaid = Date.now(); playMsg('The enchant has not shown up yet. If the game is not running, nothing happens until it reads the command.', true); drawEnch(); }
+  else if (enc.phase === 'watch' && e > 180) { encPhase('idle'); drawEnch(); }
+  e = (ts - enc.t0) / 1000;
+  const P = enc.phase, h = encHero(), TAU = Math.PI * 2, cx = ENC.cx, cy = ENC.cy, W = ENC.W, H = ENC.H;
+  const show = ['watch', 'infuse', 'wait'].includes(P) ? enc.job : (P === 'reveal' || P === 'done') && enc.done ? enc.done : (h && encItem(h) ? { it: encItem(h), cls: h.d.cls } : null);
+  const E = P === 'idle' ? (enc.rec && A.ENCHANTS[enc.rec]) || null : enc.job ? A.ENCHANTS[enc.job.rec] : null;
+  const has = show && A.enchOf(show.it), col = E ? A.enchColor(E) : has ? A.enchColor(has) : '#7fa8ff';
+  const bp = P === 'infuse' ? Math.min(1, e / ENC.infuse) : 0;
+  const want = P === 'infuse' ? 0.6 + bp : P === 'wait' ? 1.1 : P === 'reveal' ? 0.9 : P === 'done' ? 0.55 : (show ? 0.3 : 0.15) + (E ? 0.25 : 0);
+  enc.heat += (want - enc.heat) * Math.min(1, dt * 3); const heat = enc.heat;
+  if (Math.random() < dt * (8 + heat * 30)) { const q = Math.random() * TAU, r = Math.random(); encPart({ k: 'mote', x: cx + Math.cos(q) * 130 * r, y: cy + Math.sin(q) * 34 * r, vx: 0, vy: -(20 + Math.random() * 50) * (1 + heat), g: 0, life: 2 + Math.random() * 1.5, max: 3.5, s: 1.2 + Math.random() * 1.8, col: Math.random() < 0.6 ? col : '#ffffff', ph: Math.random() * 9 }); }
+  if (P === 'wait' && Math.random() < dt * 40) { const q = Math.random() * TAU, r = 120 + Math.random() * 50; encPart({ k: 'pull', x: cx + Math.cos(q) * r, y: ENC.iy + Math.sin(q) * r * 0.7, vx: 0, vy: 0, g: 0, life: 1.2, max: 1.2, s: 2 + Math.random() * 2, col: Math.random() < 0.6 ? col : '#ffffff' }); }
+  for (let i = enc.parts.length - 1; i >= 0; i--) {
+    const p = enc.parts[i]; p.life -= dt; if (p.life <= 0) { enc.parts.splice(i, 1); continue; }
+    if (p.k === 'pull') { const dx = cx - p.x, dy = ENC.iy - p.y, d = Math.hypot(dx, dy) || 1, v = 80 + (1.2 - p.life) * 240; p.vx = dx / d * v; p.vy = dy / d * v; if (d < 12) p.life = 0; }
+    if (p.k === 'mote') p.vx = Math.sin(t * 2 + p.ph) * 10;
+    p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.g * dt;
+  }
+
+  const c = cv.getContext('2d');
+  c.setTransform(V.sx, 0, 0, V.sy, -V.ox * V.sx, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.shadowBlur = 0;
+  studyScene(c, t, heat, V);   // Elowen's Arcanum around the table
+  let g;
+  c.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 40; i++) {   // dust in the air, twinkling
+    const u = Math.sin(i * 91.7) * 43758.5, fx = u - Math.floor(u), v = Math.sin(i * 47.3) * 24634.6, fy = v - Math.floor(v);
+    c.fillStyle = `rgba(200,180,255,${0.08 + 0.12 * Math.abs(Math.sin(t * 0.8 + i))})`; c.fillRect(fx * W, fy * (H - 120), 1.5, 1.5);
+  }
+  g = c.createRadialGradient(cx, cy, 10, cx, cy, 220); g.addColorStop(0, hexA(col, 0.12 + heat * 0.18)); g.addColorStop(1, 'rgba(0,0,0,0)');
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+  c.globalCompositeOperation = 'source-over';
+  // the table: a pedestal, and a round top of dark stone with a gold rim
+  g = c.createLinearGradient(cx - 40, 0, cx + 40, 0); g.addColorStop(0, '#120c18'); g.addColorStop(0.5, '#2e2238'); g.addColorStop(1, '#120c18');
+  c.fillStyle = g; c.beginPath(); c.moveTo(cx - 34, cy + 30); c.lineTo(cx + 34, cy + 30); c.lineTo(cx + 56, H); c.lineTo(cx - 56, H); c.closePath(); c.fill();
+  g = c.createLinearGradient(0, cy, 0, cy + 60); g.addColorStop(0, '#3a2c44'); g.addColorStop(1, '#140e1a');
+  c.fillStyle = g; c.beginPath(); c.moveTo(cx - 165, cy); c.lineTo(cx - 165, cy + 16); c.ellipse(cx, cy + 16, 165, 44, 0, Math.PI, 0, true); c.lineTo(cx + 165, cy); c.closePath(); c.fill();
+  g = c.createRadialGradient(cx, cy, 10, cx, cy, 170); g.addColorStop(0, '#3c2e4c'); g.addColorStop(1, '#1c1424');
+  c.fillStyle = g; c.beginPath(); c.ellipse(cx, cy, 165, 44, 0, 0, TAU); c.fill();
+  c.strokeStyle = '#a8864a'; c.lineWidth = 3; c.stroke(); c.strokeStyle = 'rgba(255,230,160,0.25)'; c.lineWidth = 1; c.beginPath(); c.ellipse(cx, cy - 1, 160, 42, 0, Math.PI, TAU); c.stroke();
+  // the circle on it, in the enchant's colour, turning faster as it works
+  c.globalCompositeOperation = 'lighter';
+  const spin = t * (0.2 + heat * 0.8) + (P === 'infuse' ? bp * bp * 5 : 0);
+  c.strokeStyle = hexA(col, Math.min(1, 0.35 + heat * 0.5)); c.shadowColor = col; c.shadowBlur = 8 + heat * 14; c.lineWidth = 2;
+  c.beginPath(); c.ellipse(cx, cy, 138, 36, 0, 0, TAU); c.stroke();
+  c.lineWidth = 1.3; c.beginPath(); c.ellipse(cx, cy, 108, 28, 0, 0, TAU); c.stroke();
+  c.beginPath();   // two triangles, turning the other way
+  for (let k = 0; k < 2; k++) for (let i = 0; i <= 3; i++) { const q = -spin * 0.6 + k * Math.PI / 3 + i * TAU / 3, px = cx + Math.cos(q) * 108, py = cy + Math.sin(q) * 28; if (i) c.lineTo(px, py); else c.moveTo(px, py); }
+  c.stroke();
+  for (let i = 0; i < 20; i++) {
+    const q = spin + i * TAU / 20, x = cx + Math.cos(q) * 123, y = cy + Math.sin(q) * 32, R = ALT_RUNES[i % 16];
+    c.strokeStyle = hexA(i % 2 ? col : '#ffffff', Math.min(1, (0.3 + 0.7 * Math.abs(Math.sin(t * 2.2 + i * 1.3))) * (0.4 + heat * 0.6)));
+    c.beginPath(); for (const [a, b, d, f] of R) { c.moveTo(x + a * 0.7, y + b * 0.45); c.lineTo(x + d * 0.7, y + f * 0.45); } c.stroke();
+  }
+  c.shadowBlur = 0;
+  const bob = Math.sin(t * 1.6) * 5, iy = ENC.iy + bob;
+  if (show) {   // light rising from the circle to the item
+    g = c.createLinearGradient(0, cy, 0, iy - 40); g.addColorStop(0, hexA(col, 0.25 + heat * 0.25)); g.addColorStop(1, hexA(col, 0));
+    c.fillStyle = g; c.beginPath(); c.moveTo(cx - 60, cy); c.lineTo(cx + 60, cy); c.lineTo(cx + 26, iy - 40); c.lineTo(cx - 26, iy - 40); c.closePath(); c.fill();
+  }
+  if (P === 'infuse' || P === 'wait') {   // three beams from the circle into the item
+    c.lineWidth = 2 + heat * 2; c.shadowColor = col; c.shadowBlur = 14;
+    for (let i = 0; i < 3; i++) {
+      const q = spin + i * TAU / 3, x = cx + Math.cos(q) * 138, y = cy + Math.sin(q) * 36;
+      g = c.createLinearGradient(x, y, cx, iy); g.addColorStop(0, hexA(col, 0.1)); g.addColorStop(1, hexA('#ffffff', 0.7 * Math.min(1, heat)));
+      c.strokeStyle = g; c.beginPath(); c.moveTo(x, y); c.lineTo(cx, iy); c.stroke();
+    }
+    c.shadowBlur = 0;
+  }
+  if ((P === 'reveal' || P === 'done') && enc.done) {   // rays behind the item, rings over the table
+    const k = P === 'reveal' ? Math.min(1, e / 0.5) : 1, fade = P === 'done' ? 0.5 : 1;
+    c.fillStyle = hexA(col, 0.14 * fade);
+    for (let i = 0; i < 12; i++) { const q = t * 0.5 + i * TAU / 12, l = (i % 2 ? 150 : 210) * k; c.beginPath(); c.moveTo(cx, iy); c.lineTo(cx + Math.cos(q - 0.08) * l, iy + Math.sin(q - 0.08) * l); c.lineTo(cx + Math.cos(q + 0.08) * l, iy + Math.sin(q + 0.08) * l); c.fill(); }
+    if (P === 'reveal') {
+      c.strokeStyle = col; c.shadowColor = col; c.shadowBlur = 14;
+      for (let i = 0; i < 3; i++) { const p = e * 0.9 - i * 0.22; if (p <= 0 || p >= 1) continue; c.globalAlpha = 1 - p; c.lineWidth = 4 * (1 - p) + 1; c.beginPath(); c.ellipse(cx, cy, 30 + p * 220, (30 + p * 220) * 0.27, 0, 0, TAU); c.stroke(); }
+      c.globalAlpha = 1; c.shadowBlur = 0;
+    }
+  }
+  // the drops of the enchant's cost, circling the item; while it works they spiral into it
+  const orbit = E && (P === 'idle' || P === 'watch' || P === 'infuse') ? Object.keys(E.cost) : [];
+  const ring = []; while (orbit.length && ring.length < Math.max(3, orbit.length * 2)) ring.push(orbit[ring.length % orbit.length]);
+  const pull = P === 'infuse' ? Math.max(0, Math.min(1, (bp - 0.1) / 0.75)) : 0;
+  const dropAt = i => { const q = t * (0.8 + pull * pull * 8) + i * TAU / ring.length + pull * pull * 6, r = 1 - pull * pull; return { x: cx + Math.cos(q) * 125 * r, y: iy + 34 + Math.sin(q) * 30 * r - pull * 30, z: Math.sin(q), sc: 1 - pull * 0.6 }; };
+  const drawRing = front => ring.forEach((key, i) => {
+    const p = dropAt(i); if ((p.z > 0) !== front || pull >= 1) return;
+    c.globalCompositeOperation = 'source-over'; c.globalAlpha = 0.75 + 0.25 * (p.z + 1) / 2; paintDrop(c, p.x, p.y, 9 * p.sc * (0.85 + 0.15 * (p.z + 1) / 2), key, t, i + 3); c.globalAlpha = 1;
+    if (P === 'infuse' && Math.random() < dt * 30) encPart({ k: 'spark', x: p.x, y: p.y - 10, vx: (Math.random() - 0.5) * 30, vy: -20, g: 0, life: 0.5, max: 0.5, s: 2, col: A.ELEMENTALS[key].color });
+  });
+  drawRing(false);
+  if (show) {   // the item, floating
+    const pulse = P === 'wait' ? 1 + 0.04 * Math.sin(t * 6) : P === 'infuse' ? 1 + 0.05 * bp * Math.sin(t * 30) : P === 'reveal' ? 1 + 0.25 * Math.max(0, 1 - e / 0.6) : 1;
+    c.globalCompositeOperation = 'lighter';
+    g = c.createRadialGradient(cx, iy, 6, cx, iy, 110); g.addColorStop(0, hexA(col, 0.25 + heat * 0.35)); g.addColorStop(1, hexA(col, 0)); c.fillStyle = g; c.fillRect(cx - 120, iy - 120, 240, 240);
+    c.globalCompositeOperation = 'source-over';
+    const iw = 132 * pulse, ih = 168 * pulse; c.save(); c.translate(cx, iy); c.rotate(Math.sin(t * 0.9) * 0.05); c.translate(-iw / 2, -ih / 2); A.drawItem(c, show.it, show.cls, iw, ih, t); c.restore();
+    const lit = (P === 'reveal' || P === 'done') ? A.enchOf(enc.done.it) : P === 'idle' || P === 'watch' ? has : null;
+    if (lit || P === 'infuse' || P === 'wait') {   // an enchanted item shimmers in its enchant's colour
+      const lc = lit ? A.enchColor(lit) : col; c.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 8; i++) {
+        const q = t * 1.3 + i * TAU / 8, a = 0.5 + 0.5 * Math.sin(t * 4 + i * 1.7), px = cx + Math.cos(q) * 56, py = iy + Math.sin(q) * 70, z = 2 + a * 4;
+        c.fillStyle = hexA(i % 2 ? '#ffffff' : lc, a); c.beginPath(); c.moveTo(px, py - z); c.lineTo(px + z * 0.25, py); c.lineTo(px, py + z); c.lineTo(px - z * 0.25, py); c.closePath(); c.fill();
+      }
+      if (P === 'infuse' || P === 'wait') { g = c.createRadialGradient(cx, iy, 4, cx, iy, 70); g.addColorStop(0, hexA('#ffffff', 0.25 * heat)); g.addColorStop(1, hexA(col, 0)); c.fillStyle = g; c.fillRect(cx - 80, iy - 80, 160, 160); }
+    }
+  } else {   // nothing chosen: an empty ring where the item goes
+    c.globalCompositeOperation = 'lighter'; c.strokeStyle = hexA('#b8a0ff', 0.3 + 0.12 * Math.sin(t * 2)); c.lineWidth = 1.5; c.setLineDash([5, 6]); c.lineDashOffset = -t * 12;
+    c.beginPath(); c.ellipse(cx, iy, 48, 62, 0, 0, TAU); c.stroke(); c.setLineDash([]);
+  }
+  drawRing(true);
+  c.globalCompositeOperation = 'lighter';
+  for (const p of enc.parts) {
+    const f = p.life / p.max;
+    if (p.k === 'mote') { c.globalAlpha = Math.max(0, Math.min(1, f * 2) * (0.5 + 0.5 * Math.sin(t * 7 + p.ph))); c.fillStyle = p.col; c.fillRect(p.x, p.y, p.s, p.s); }
+    else { c.globalAlpha = Math.min(1, f * 1.6); c.fillStyle = p.col; c.fillRect(p.x - p.s / 2, p.y - p.s / 2, p.s, p.s); }
+  }
+  c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+  const flash = enc.flash * Math.max(0, 1 - (ts - enc.flashAt) / 600);
+  if (flash > 0) { c.fillStyle = `rgba(250,245,255,${flash})`; c.fillRect(0, 0, W, H); }
+  g = c.createRadialGradient(cx, H / 2, H * 0.4, cx, H / 2, V.vw * 0.8); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.7)');
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+}
+// ───────────────────────── the shop scene ─────────────────────────
+// The top of the Shop tab: Copperpot's shop. A plank wall with shelves of potions, books and jars, two lanterns, the
+// sign, a shield and the price list, and Copperpot himself behind the counter, drawn like any hero (drawHero). The
+// still parts are drawn once into two layers, the wall behind him and the counter in front; each frame adds him, the
+// lantern and candle light and the dust in the air. The counter's front, with the wares, is the page under it.
+const SHOP_ITEM = (slot, type, rarity, style, tint) => ({ slot, type, rarity, style, tint, name: '', classes: [], stats: {}, power: 1, ilvl: 1, icon: '' });
+const SHOPKEEP = { name: 'Copperpot', race: 'dwarf', cls: 'priest', level: 60, look: { hair: 2, hairColor: 3, beard: 6, acc: 7, build: 2, dye: 4 },
+  gear: { chest: SHOP_ITEM('chest', 'cloth', 'epic', 1, 4), weapon: SHOP_ITEM('weapon', 'wand', 'rare', 0, 1) } };
+const SCN = { W: 960, H: 290, top: 256, lamps: [150, 810] };   // top: the counter's top edge
+let scnBack = null, scnFront = null;
+const seeded = n => { let s = n >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); };
+const POTIONS = ['#e0443c', '#3c8ae0', '#4ac25a', '#b85ce0', '#e0b23c', '#3cd6c8', '#ff7ab8'];
+const LEATHER = ['#6a2a1e', '#2a4a6a', '#3a5a2a', '#5a3a6a', '#7a5a2a', '#2a2a2a', '#8a3a2a'];
+function scnFlask(c, x, y, r, col) {   // a round potion standing at y
+  const g = c.createRadialGradient(x, y - r, 1, x, y - r, r * 2.4); g.addColorStop(0, col + '55'); g.addColorStop(1, col + '00');
+  c.fillStyle = g; c.fillRect(x - r * 2.5, y - r * 3.5, r * 5, r * 4);
+  c.fillStyle = 'rgba(220,235,255,.25)'; c.beginPath(); c.arc(x, y - r, r, 0, Math.PI * 2); c.fill();
+  c.fillRect(x - r * 0.3, y - r * 2.6, r * 0.6, r * 0.8);
+  c.fillStyle = col; c.beginPath(); c.arc(x, y - r, r * 0.86, -0.2, Math.PI + 0.2); c.closePath(); c.fill();
+  c.fillStyle = '#8a6a44'; c.fillRect(x - r * 0.36, y - r * 3, r * 0.72, r * 0.5);
+  c.fillStyle = 'rgba(255,255,255,.7)'; c.beginPath(); c.arc(x - r * 0.38, y - r * 1.35, r * 0.2, 0, Math.PI * 2); c.fill();
+}
+function scnBottle(c, x, y, w, h, col) {   // a tall bottle
+  c.fillStyle = col; c.beginPath(); c.roundRect(x - w / 2, y - h, w, h, 3); c.fill();
+  c.fillRect(x - w * 0.18, y - h - 8, w * 0.36, 9); c.fillStyle = '#8a6a44'; c.fillRect(x - w * 0.2, y - h - 11, w * 0.4, 4);
+  c.fillStyle = '#e8d8b0'; c.fillRect(x - w / 2 + 2, y - h * 0.62, w - 4, h * 0.3);
+  c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(x - w / 2 + 2, y - h + 3, 2, h - 6);
+}
+function scnShelf(c, x0, x1, y, R) {   // a plank on two brackets, and what stands on it
+  let x = x0 + 8;
+  while (x < x1 - 26) {
+    const k = R();
+    if (k < 0.32) { const r = 8 + R() * 5; scnFlask(c, x + r, y, r, POTIONS[Math.floor(R() * POTIONS.length)]); x += r * 2 + 6; }
+    else if (k < 0.58) { const n = 3 + Math.floor(R() * 3); for (let i = 0; i < n; i++) { const w = 7 + R() * 4, h = 22 + R() * 12, col = LEATHER[Math.floor(R() * LEATHER.length)];
+        c.fillStyle = col; c.fillRect(x, y - h, w, h); c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(x + w - 2, y - h, 2, h);
+        c.fillStyle = '#d9b45a'; c.fillRect(x, y - h + 4, w, 2); c.fillRect(x, y - 7, w, 2); x += w + 1; } x += 8; }
+    else if (k < 0.72) { const w = 10 + R() * 4; scnBottle(c, x + w / 2, y, w, 26 + R() * 10, POTIONS[Math.floor(R() * POTIONS.length)]); x += w + 8; }
+    else if (k < 0.86) {   // a jar with a label
+      const w = 24; c.fillStyle = 'rgba(200,220,210,.3)'; c.beginPath(); c.roundRect(x, y - 24, w, 24, 5); c.fill();
+      c.fillStyle = ['#7a4a2a', '#5a7a3a', '#c9a24a'][Math.floor(R() * 3)]; c.beginPath(); c.roundRect(x + 2, y - 16, w - 4, 14, 3); c.fill();
+      c.fillStyle = '#6a4a2a'; c.fillRect(x - 1, y - 28, w + 2, 5); c.fillStyle = '#e8d8b0'; c.fillRect(x + 5, y - 13, w - 10, 6); x += w + 8;
+    } else {   // rolled scrolls
+      for (let i = 0; i < 3; i++) { const sy = y - 6 - (i === 2 ? 10 : 0), sx = x + (i === 2 ? 9 : i * 18);
+        c.fillStyle = '#e2cf9e'; c.fillRect(sx, sy - 5, 18, 10); c.fillStyle = '#b89a5a'; c.beginPath(); c.ellipse(sx + 18, sy, 3, 5, 0, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#9a2a2a'; c.fillRect(sx + 7, sy - 5, 3, 10); }
+      x += 44;
+    }
+  }
+  c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(x0 + 4, y + 10, x1 - x0 - 8, 8);
+  const g = c.createLinearGradient(0, y, 0, y + 11); g.addColorStop(0, '#9a6a3a'); g.addColorStop(0.3, '#7a4f28'); g.addColorStop(1, '#4a2c14');
+  c.fillStyle = g; c.fillRect(x0, y, x1 - x0, 11);
+  c.fillStyle = '#3a220e'; for (const bx of [x0 + 16, x1 - 26]) { c.beginPath(); c.moveTo(bx, y + 11); c.lineTo(bx + 10, y + 11); c.lineTo(bx + 10, y + 34); c.closePath(); c.fill(); }
+}
+function scnBuild() {
+  const { W, H, top } = SCN, mk = () => { const cv = document.createElement('canvas'); cv.width = W; cv.height = H; return cv; }, R = seeded(11);
+  scnBack = mk(); let c = scnBack.getContext('2d');
+  // the wall: planks, each a little lighter or darker, with a knot here and there
+  let g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#24140a'); g.addColorStop(1, '#4a2c16'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  for (let x = 0; x < W; x += 48) {
+    c.fillStyle = R() < 0.5 ? `rgba(0,0,0,${R() * 0.22})` : `rgba(255,200,140,${R() * 0.05})`; c.fillRect(x, 0, 48, H);
+    c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(x, 0, 2, H);
+    c.strokeStyle = 'rgba(0,0,0,.12)'; c.lineWidth = 1; for (let i = 0; i < 3; i++) { const gx = x + 8 + R() * 32; c.beginPath(); c.moveTo(gx, 0); c.bezierCurveTo(gx + 4, H * 0.3, gx - 4, H * 0.6, gx + 2, H); c.stroke(); }
+    if (R() < 0.4) { c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(x + 10 + R() * 28, 40 + R() * 180, 3, 6, 0, 0, Math.PI * 2); c.fill(); }
+  }
+  // the beam along the top, with nails
+  g = c.createLinearGradient(0, 0, 0, 24); g.addColorStop(0, '#2a1608'); g.addColorStop(1, '#5a3418'); c.fillStyle = g; c.fillRect(0, 0, W, 24);
+  c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(0, 24, W, 4); c.fillStyle = '#8a7a6a'; for (let x = 30; x < W; x += 120) { c.beginPath(); c.arc(x, 12, 2.5, 0, Math.PI * 2); c.fill(); }
+  // shelves, left and right
+  for (const [x0, x1] of [[18, 276], [690, 942]]) for (const y of [104, 182]) scnShelf(c, x0, x1, y, R);
+  // the shield and crossed swords, right of Copperpot
+  c.save(); c.translate(640, 176);
+  for (const a of [-0.7, 0.7]) { c.save(); c.rotate(a); c.fillStyle = '#c9ccd4'; c.fillRect(-3, -66, 6, 96); c.fillStyle = '#8a8d96'; c.fillRect(-1, -66, 2, 96);
+    c.beginPath(); c.moveTo(-3, -66); c.lineTo(0, -76); c.lineTo(3, -66); c.fill(); c.fillStyle = '#7a5a2a'; c.fillRect(-12, 30, 24, 5); c.fillStyle = '#4a2a12'; c.fillRect(-3, 35, 6, 16); c.restore(); }
+  g = c.createRadialGradient(-8, -8, 4, 0, 0, 36); g.addColorStop(0, '#5a2a8a'); g.addColorStop(1, '#2a1048'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, 33, 0, Math.PI * 2); c.fill();
+  c.strokeStyle = '#d9a521'; c.lineWidth = 5; c.stroke(); c.fillStyle = '#d9a521'; c.beginPath(); c.arc(0, 0, 9, 0, Math.PI * 2); c.fill();
+  c.lineWidth = 3; c.beginPath(); c.moveTo(0, -28); c.lineTo(0, 28); c.moveTo(-28, 0); c.lineTo(28, 0); c.stroke();
+  c.restore();
+  // the price list, pinned left of Copperpot
+  c.save(); c.translate(292, 100); c.rotate(-0.03);
+  g = c.createLinearGradient(0, 0, 0, 132); g.addColorStop(0, '#efe0b8'); g.addColorStop(1, '#d4bd88'); c.fillStyle = g; c.fillRect(0, 0, 96, 132);
+  c.strokeStyle = 'rgba(90,60,20,.5)'; c.lineWidth = 1; c.strokeRect(3, 3, 90, 126);
+  c.fillStyle = '#3a2410'; c.font = 'bold 12px Georgia, serif'; c.textAlign = 'center'; c.fillText('PRICES', 48, 19);
+  c.fillRect(18, 24, 60, 1); c.font = '11px Georgia, serif';
+  ['uncommon', 'rare', 'epic', 'legendary', 'mythic'].forEach((r, i) => {
+    const y = 42 + i * 19; c.fillStyle = A.RARITY[r].color; c.beginPath(); c.arc(12, y - 4, 4, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#3a2410'; c.textAlign = 'left'; c.fillText({ uncommon: 'Uncom', legendary: 'Lege' }[r] || A.RARITY[r].name, 20, y); c.textAlign = 'right'; c.fillText(A.buyPrice({ rarity: r, slot: 'ring' }), 78, y);
+    const cg = c.createRadialGradient(83, y - 6, 0.5, 84, y - 4, 5); cg.addColorStop(0, '#fff3b0'); cg.addColorStop(0.45, '#ffd24a'); cg.addColorStop(1, '#b87a12');   // a gold coin
+    c.fillStyle = cg; c.beginPath(); c.arc(84, y - 4, 4.6, 0, Math.PI * 2); c.fill(); c.strokeStyle = '#8a5a0a'; c.lineWidth = 0.8; c.stroke();
+    c.strokeStyle = 'rgba(138,90,10,.7)'; c.beginPath(); c.arc(84, y - 4, 2.6, 0, Math.PI * 2); c.stroke();
+  });
+  c.fillStyle = '#9a2a2a'; c.beginPath(); c.arc(48, 3, 4, 0, Math.PI * 2); c.fill();
+  c.restore();
+  // the sign, on two chains from the beam
+  c.strokeStyle = '#6a6a72'; c.lineWidth = 2; for (const x of [370, 590]) { c.setLineDash([4, 3]); c.beginPath(); c.moveTo(x, 20); c.lineTo(x, 36); c.stroke(); } c.setLineDash([]);
+  g = c.createLinearGradient(0, 34, 0, 84); g.addColorStop(0, '#6a3e1c'); g.addColorStop(1, '#3a1e0a'); c.fillStyle = g;
+  c.beginPath(); c.roundRect(330, 34, 300, 52, 8); c.fill(); c.strokeStyle = '#d9a521'; c.lineWidth = 3; c.stroke();
+  c.strokeStyle = 'rgba(217,165,33,.4)'; c.lineWidth = 1; c.beginPath(); c.roundRect(337, 40, 286, 40, 5); c.stroke();
+  c.textAlign = 'center'; c.font = 'bold 25px Georgia, "Palatino Linotype", serif';
+  g = c.createLinearGradient(0, 44, 0, 72); g.addColorStop(0, '#fff1b0'); g.addColorStop(1, '#d9a521');
+  c.lineWidth = 4; c.strokeStyle = '#2a1404'; c.strokeText("COPPERPOT'S WARES", 480, 69); c.fillStyle = g; c.fillText("COPPERPOT'S WARES", 480, 69);
+  // the lanterns' brackets and chains
+  for (const x of SCN.lamps) { c.strokeStyle = '#4a4a52'; c.lineWidth = 2; c.beginPath(); c.moveTo(x, 24); c.lineTo(x, 44); c.stroke(); }
+  // the counter in front of him: its top, and the things on it
+  scnFront = mk(); c = scnFront.getContext('2d');
+  c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(0, top - 8, W, 8);
+  g = c.createLinearGradient(0, top, 0, top + 14); g.addColorStop(0, '#b07a44'); g.addColorStop(1, '#7a4e26'); c.fillStyle = g; c.fillRect(0, top, W, 14);
+  c.fillStyle = 'rgba(255,230,180,.35)'; c.fillRect(0, top, W, 2);
+  g = c.createLinearGradient(0, top + 14, 0, H); g.addColorStop(0, '#4a2a12'); g.addColorStop(1, '#5a3418'); c.fillStyle = g; c.fillRect(0, top + 14, W, H - top - 14);
+  c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(0, top + 14, W, 3);
+  // the scales
+  c.save(); c.translate(250, top + 2);
+  c.fillStyle = '#b8862a'; c.fillRect(-16, -5, 32, 5); c.fillRect(-2, -56, 4, 52); c.fillRect(-36, -56, 72, 3);
+  for (const s of [-1, 1]) { c.strokeStyle = '#b8862a'; c.lineWidth = 1; c.beginPath(); c.moveTo(s * 34, -54); c.lineTo(s * 34 - 10, -26); c.moveTo(s * 34, -54); c.lineTo(s * 34 + 10, -26); c.stroke();
+    c.fillStyle = '#d9a521'; c.beginPath(); c.ellipse(s * 34, -25, 13, 4, 0, 0, Math.PI * 2); c.fill(); }
+  c.fillStyle = '#ffd95a'; for (let i = 0; i < 3; i++) { c.beginPath(); c.ellipse(-34, -29 - i * 2.5, 6, 2, 0, 0, Math.PI * 2); c.fill(); }
+  c.restore();
+  // coin stacks
+  for (const [x, n] of [[640, 6], [660, 9], [652, 3], [678, 5]]) for (let i = 0; i < n; i++) {
+    const y = top + 4 - i * 3 - (x === 652 ? 2 : 0); c.fillStyle = '#a8761a'; c.beginPath(); c.ellipse(x, y + 1, 9, 3.4, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = i === n - 1 ? '#ffe27a' : '#e0b030'; c.beginPath(); c.ellipse(x, y, 9, 3.2, 0, 0, Math.PI * 2); c.fill();
+  }
+  // the open ledger and a quill
+  c.save(); c.translate(780, top + 2);
+  c.fillStyle = '#3a1a0a'; c.beginPath(); c.moveTo(-46, 0); c.lineTo(46, 0); c.lineTo(40, -14); c.lineTo(-40, -14); c.closePath(); c.fill();
+  c.fillStyle = '#efe2c0'; c.beginPath(); c.moveTo(-42, -3); c.lineTo(0, -1); c.lineTo(0, -16); c.lineTo(-37, -17); c.closePath(); c.fill();
+  c.beginPath(); c.moveTo(42, -3); c.lineTo(0, -1); c.lineTo(0, -16); c.lineTo(37, -17); c.closePath(); c.fill();
+  c.strokeStyle = 'rgba(60,40,20,.5)'; for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(-34, -13 + i * 3.5); c.lineTo(-6, -12 + i * 3.5); c.moveTo(6, -12 + i * 3.5); c.lineTo(34, -13 + i * 3.5); c.stroke(); }
+  c.strokeStyle = '#f4f4f4'; c.lineWidth = 3; c.beginPath(); c.moveTo(18, -8); c.quadraticCurveTo(34, -34, 52, -50); c.stroke();
+  c.restore();
+  // the candle's stick (its flame is drawn every frame)
+  c.fillStyle = '#b8862a'; c.beginPath(); c.ellipse(190, top + 2, 14, 4, 0, 0, Math.PI * 2); c.fill();
+  c.fillStyle = '#f2ead2'; c.fillRect(184, top - 34, 12, 34); c.fillStyle = 'rgba(0,0,0,.12)'; c.fillRect(192, top - 34, 4, 34);
+}
+function shopScene(ts) {
+  const cv = $('shopcv'); if (!cv || !cv.offsetParent) return;
+  if (!scnBack) scnBuild();
+  const c = cv.getContext('2d'), t = ts / 1000, { W, H, top } = SCN;
+  c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(scnBack, 0, 0);
+  // the lanterns: a cage and a flame, and their light on the wall
+  for (const [i, x] of SCN.lamps.entries()) {
+    const fl = 0.85 + Math.sin(t * 9 + i * 2) * 0.06 + Math.sin(t * 23 + i) * 0.05;
+    c.save(); c.globalCompositeOperation = 'lighter';
+    let g = c.createRadialGradient(x, 64, 4, x, 64, 170 * fl); g.addColorStop(0, 'rgba(255,170,70,.34)'); g.addColorStop(1, 'rgba(255,120,30,0)'); c.fillStyle = g; c.fillRect(x - 180, 0, 360, H);
+    c.restore();
+    c.fillStyle = '#2a2a30'; c.fillRect(x - 13, 44, 26, 6); c.fillRect(x - 10, 80, 20, 5);
+    c.fillStyle = 'rgba(255,200,110,.85)'; c.fillRect(x - 10, 50, 20, 30);
+    c.fillStyle = '#fff3c0'; c.beginPath(); c.ellipse(x, 68 - fl * 2, 4 * fl, 9 * fl, 0, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = '#2a2a30'; c.lineWidth = 2; for (const dx of [-10, 0, 10]) { c.beginPath(); c.moveTo(x + dx, 50); c.lineTo(x + dx, 80); c.stroke(); }
+  }
+  // Copperpot: behind the counter, from the belt up
+  const h = A.heroHeight(SHOPKEEP), s = 250 / h;   // 250 px tall: the counter hides him from the belt down
+  c.save(); c.translate(480, 96 + 250); c.scale(s, s); A.drawHero(c, SHOPKEEP, { t }); c.restore();
+  c.drawImage(scnFront, 0, 0);
+  // the candle's flame
+  const cf = 1 + Math.sin(t * 11) * 0.08 + Math.sin(t * 29) * 0.05;
+  c.save(); c.globalCompositeOperation = 'lighter';
+  let g = c.createRadialGradient(190, top - 44, 2, 190, top - 44, 70 * cf); g.addColorStop(0, 'rgba(255,190,90,.4)'); g.addColorStop(1, 'rgba(255,140,40,0)'); c.fillStyle = g; c.fillRect(110, top - 120, 160, 150);
+  c.restore();
+  c.fillStyle = '#ffcf6a'; c.beginPath(); c.ellipse(190 + Math.sin(t * 7) * 0.8, top - 42, 4 * cf, 9 * cf, 0, 0, Math.PI * 2); c.fill();
+  c.fillStyle = '#fff6d8'; c.beginPath(); c.ellipse(190, top - 40, 2, 4.5, 0, 0, Math.PI * 2); c.fill();
+  // dust in the lantern light
+  for (let k = 0; k < 26; k++) {
+    const R = seeded(k + 1), bx = R() * W, sp = 6 + R() * 10, y = (R() * H - t * sp) % H, yy = y < 0 ? y + H : y, x = bx + Math.sin(t * 0.6 + k) * 12;
+    c.globalAlpha = 0.12 + 0.2 * Math.abs(Math.sin(t * 0.8 + k)); c.fillStyle = '#ffe0a0'; c.beginPath(); c.arc(x, yy, 1.1 + (k % 3) * 0.4, 0, Math.PI * 2); c.fill();
+  }
+  c.globalAlpha = 1;
+  // a dark edge all around
+  g = c.createRadialGradient(W / 2, H * 0.55, H * 0.4, W / 2, H * 0.55, W * 0.62); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.55)'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+}
+// What Copperpot says: the shop's news first, else a line of his own that changes now and then.
+const SHOP_TALK = ['Welcome, welcome! Everything here is genuine. Mostly.', 'Gold talks, and I am a very good listener.', 'First come, first served. No haggling!',
+  'Psst… the good stuff is in the back room. If you have the key.', 'That Mystery Box? Even I don\'t know what\'s in it.', 'Mind the potions. The pink ones bite.',
+  'Fresh wares every half hour, straight off the caravan.', 'Adventurers always need a new pair of boots. Always.'];
+function shopTalk() {
+  const d = chars[shopper()], day = seasonNowDay(), next = season ? A.shopNextTier(day) : null;
+  if (!shop) return 'Closed! Come back when the stream is on.';
+  if (shopShut()) return 'Shop\'s shut until the next stream, friend.';
+  if (!shop.items.some(x => !x.sold)) return 'Cleaned me out! New wares are on the way.';
+  const lines = SHOP_TALK.slice();
+  if (!d) lines.push('Find your hero first, or log in with Twitch, and let\'s talk gold.', 'Find your hero first, or log in with Twitch, and let\'s talk gold.');
+  if (next) { const R = A.RARITY[A.tierTop(next)]; lines.push(`${R.name} wares arrive in ${hm(season.at + (next.day - 1) * A.DAY_MS - Date.now())}. Patience!`); }
+  if (d && A.goldOf(d) < 5) lines.push('Empty purse? Sell me your spare gear on the Hero tab.');
+  return lines[Math.floor(Date.now() / 14000) % lines.length];
+}
+// ───────────────────────── the shrine and the study (Sacrifice and Enchant tabs) ─────────────────────────
+// Rooms like Copperpot's shop around the altar and the enchanting table, each with its keeper. The still parts are drawn
+// once into an offscreen layer; every frame adds the fire and candle light and the keeper, drawn like any hero. Both
+// canvases are 960 wide; on a narrow screen they show only the middle (S.vw) and the keeper's words go under it.
+const NARROW = matchMedia('(max-width: 640px)');
+function sceneView(cv, S) {
+  const w = cv.clientWidth; if (!w) return null;
+  const narrow = NARROW.matches, vw = narrow ? S.vw : S.W, dpr = Math.min(2, devicePixelRatio || 1), cw = Math.round(w * dpr), ch = Math.round(w * S.H / vw * dpr);
+  if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
+  return { cw, ch, vw, narrow, ox: (S.W - vw) / 2, sx: cw / vw, sy: ch / S.H };
+}
+const CINDER = { name: 'Brother Cinder', race: 'human', cls: 'warlock', level: 60, look: { eyes: 9, dye: 1, build: 3, height: 2, beard: 3, hairColor: 5 },
+  gear: { head: SHOP_ITEM('head', 'cloth', 'epic', 2, 0), chest: SHOP_ITEM('chest', 'cloth', 'epic', 2, 0), weapon: SHOP_ITEM('weapon', 'staff', 'uncommon', 0, 0) } };
+const ELOWEN = { name: 'Elowen', race: 'elf', cls: 'mage', level: 60, look: { body: 1, hair: 2, hairColor: 5, eyes: 14, dye: 5, acc: 5 },
+  gear: { chest: SHOP_ITEM('chest', 'cloth', 'legendary', 1, 4), legs: SHOP_ITEM('legs', 'cloth', 'epic', 0, 4), weapon: SHOP_ITEM('weapon', 'staff', 'legendary', 2, 4) } };
+function flame(c, x, y, k, t, seed) {   // a candle flame with its glow
+  const f = 1 + Math.sin(t * 11 + seed) * 0.08 + Math.sin(t * 27 + seed * 2) * 0.05;
+  c.save(); c.globalCompositeOperation = 'lighter';
+  const g = c.createRadialGradient(x, y, 1, x, y, 42 * k * f); g.addColorStop(0, 'rgba(255,190,90,.38)'); g.addColorStop(1, 'rgba(255,140,40,0)'); c.fillStyle = g; c.fillRect(x - 46 * k, y - 46 * k, 92 * k, 92 * k);
+  c.restore();
+  c.fillStyle = '#ffcf6a'; c.beginPath(); c.ellipse(x + Math.sin(t * 7 + seed) * 0.6, y, 3 * k * f, 7 * k * f, 0, 0, Math.PI * 2); c.fill();
+  c.fillStyle = '#fff6d8'; c.beginPath(); c.ellipse(x, y + 2 * k, 1.5 * k, 3.4 * k, 0, 0, Math.PI * 2); c.fill();
+}
+function skull(c, x, y, k) {   // a small skull resting at y
+  c.fillStyle = '#d8ccb0'; c.beginPath(); c.arc(x, y - 15 * k, 11 * k, 0, Math.PI * 2); c.fill(); c.fillRect(x - 6 * k, y - 8 * k, 12 * k, 8 * k);
+  c.fillStyle = '#1a0e0c'; for (const s of [-1, 1]) { c.beginPath(); c.ellipse(x + s * 4.5 * k, y - 14 * k, 3.2 * k, 3.8 * k, 0, 0, Math.PI * 2); c.fill(); }
+  c.beginPath(); c.moveTo(x, y - 10 * k); c.lineTo(x - 1.6 * k, y - 7 * k); c.lineTo(x + 1.6 * k, y - 7 * k); c.closePath(); c.fill();
+  for (let i = -2; i <= 2; i++) c.fillRect(x + i * 2.4 * k - 0.5, y - 4 * k, 1, 4 * k);
+}
+function stoneWall(c, W, top, bottom, R, light, dark) {   // rough blocks in rows
+  for (let row = 0, y = top; y < bottom; row++, y += 36) for (let x = -(row % 2) * 46; x < W; x += 92) {
+    const k = R(); c.fillStyle = k < 0.5 ? `rgba(0,0,0,${0.1 + R() * 0.25})` : `rgba(${light},${R() * 0.06})`; c.fillRect(x + 2, y + 2, 88, 32);
+    c.fillStyle = `rgba(${light},.05)`; c.fillRect(x + 2, y + 2, 88, 2); c.fillStyle = dark; c.fillRect(x, y, 92, 2); c.fillRect(x, y, 2, 36);
+    if (R() < 0.15) { const x0 = x + 10 + R() * 60; c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = 1; c.beginPath(); c.moveTo(x0, y + 4); c.lineTo(x0 + 6, y + 14); c.lineTo(x0 + 2, y + 26); c.stroke(); }
+  }
+}
+function signText(c, text, x, y, size, top, bot, edge) {
+  c.textAlign = 'center'; c.font = `bold ${size}px Georgia, "Palatino Linotype", serif`;
+  const g = c.createLinearGradient(0, y - size, 0, y); g.addColorStop(0, top); g.addColorStop(1, bot);
+  c.lineWidth = 4; c.strokeStyle = edge; c.strokeText(text, x, y); c.fillStyle = g; c.fillText(text, x, y);
+}
+
+// ── the Ember Shrine ──
+const SHR = { W: 960, H: 420, floor: 336, braziers: [70, 890], bowl: 268, keep: 176, win: [480, 124, 62], stubs: [760, 792, 830, 846] };
+let shrBack = null;
+function shrBuild() {
+  const { W, H, floor } = SHR, R = seeded(31), TAU = Math.PI * 2; shrBack = document.createElement('canvas'); shrBack.width = W; shrBack.height = H;
+  const c = shrBack.getContext('2d');
+  let g = c.createLinearGradient(0, 0, 0, floor); g.addColorStop(0, '#140b0c'); g.addColorStop(1, '#2e1d1a'); c.fillStyle = g; c.fillRect(0, 0, W, floor);
+  stoneWall(c, W, 0, floor, R, '255,200,170', 'rgba(0,0,0,.45)');
+  // the floor: flagstones running off toward the back
+  g = c.createLinearGradient(0, floor, 0, H); g.addColorStop(0, '#22161a'); g.addColorStop(1, '#0e090b'); c.fillStyle = g; c.fillRect(0, floor, W, H - floor);
+  c.strokeStyle = 'rgba(0,0,0,.5)'; c.lineWidth = 2;
+  for (const y of [350, 370, 398]) { c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); }
+  for (let i = -10; i <= 10; i++) { c.beginPath(); c.moveTo(480 + i * 64, floor); c.lineTo(480 + i * 150, H); c.stroke(); }
+  c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(0, floor - 3, W, 6);
+  // the arch behind the altar, and the round window of fire glass in it
+  c.fillStyle = '#3e2c28'; c.beginPath(); c.moveTo(330, floor); c.lineTo(330, 168); c.arc(480, 168, 150, Math.PI, 0); c.lineTo(630, floor); c.closePath(); c.fill();
+  g = c.createLinearGradient(0, 20, 0, floor); g.addColorStop(0, '#090405'); g.addColorStop(1, '#1c0e0c'); c.fillStyle = g;
+  c.beginPath(); c.moveTo(352, floor); c.lineTo(352, 168); c.arc(480, 168, 128, Math.PI, 0); c.lineTo(608, floor); c.closePath(); c.fill();
+  c.strokeStyle = 'rgba(0,0,0,.55)'; c.lineWidth = 2;
+  for (let i = 0; i <= 10; i++) { const q = Math.PI + i * Math.PI / 10; c.beginPath(); c.moveTo(480 + Math.cos(q) * 128, 168 + Math.sin(q) * 128); c.lineTo(480 + Math.cos(q) * 150, 168 + Math.sin(q) * 150); c.stroke(); }
+  const [wx, wy, wr] = SHR.win;
+  for (let i = 0; i < 12; i++) { const q0 = i * Math.PI / 6; c.fillStyle = i % 2 ? '#6a160c' : '#9a3a0e'; c.beginPath(); c.moveTo(wx, wy); c.arc(wx, wy, wr, q0, q0 + Math.PI / 6); c.closePath(); c.fill(); }
+  c.fillStyle = '#b8581a'; c.beginPath(); c.arc(wx, wy, wr * 0.42, 0, TAU); c.fill();
+  c.fillStyle = '#ffcf6a'; c.beginPath(); c.moveTo(wx, wy - 20); c.quadraticCurveTo(wx + 16, wy - 2, wx + 8, wy + 14); c.quadraticCurveTo(wx, wy + 20, wx - 8, wy + 14); c.quadraticCurveTo(wx - 16, wy - 2, wx, wy - 20); c.fill();
+  c.strokeStyle = '#140808'; c.lineWidth = 3; c.beginPath(); c.arc(wx, wy, wr, 0, TAU); c.stroke(); c.beginPath(); c.arc(wx, wy, wr * 0.42, 0, TAU); c.stroke();
+  for (let i = 0; i < 12; i++) { const q = i * Math.PI / 6; c.beginPath(); c.moveTo(wx + Math.cos(q) * wr * 0.42, wy + Math.sin(q) * wr * 0.42); c.lineTo(wx + Math.cos(q) * wr, wy + Math.sin(q) * wr); c.stroke(); }
+  c.strokeStyle = '#4e3a32'; c.lineWidth = 8; c.beginPath(); c.arc(wx, wy, wr + 5, 0, TAU); c.stroke();
+  // banners either side of the arch: crimson, a flame stitched in gold
+  for (const bx of [282, 678]) {
+    c.fillStyle = '#2a2a30'; c.fillRect(bx - 36, 44, 72, 6);
+    g = c.createLinearGradient(bx - 28, 0, bx + 28, 0); g.addColorStop(0, '#4a0c0c'); g.addColorStop(0.5, '#8a1a14'); g.addColorStop(1, '#4a0c0c'); c.fillStyle = g;
+    c.beginPath(); c.moveTo(bx - 28, 50); c.lineTo(bx + 28, 50); c.lineTo(bx + 28, 224); c.lineTo(bx, 204); c.lineTo(bx - 28, 224); c.closePath(); c.fill();
+    c.strokeStyle = '#c9962a'; c.lineWidth = 2; c.beginPath(); c.moveTo(bx - 23, 54); c.lineTo(bx - 23, 213); c.lineTo(bx, 196); c.lineTo(bx + 23, 213); c.lineTo(bx + 23, 54); c.stroke();
+    const fy = 122; c.fillStyle = '#e0a83a';
+    c.beginPath(); c.moveTo(bx, fy - 26); c.quadraticCurveTo(bx + 18, fy, bx + 9, fy + 18); c.quadraticCurveTo(bx, fy + 24, bx - 9, fy + 18); c.quadraticCurveTo(bx - 18, fy, bx, fy - 26); c.fill();
+    c.fillStyle = '#8a1a14'; c.beginPath(); c.moveTo(bx, fy - 6); c.quadraticCurveTo(bx + 8, fy + 6, bx + 4, fy + 14); c.quadraticCurveTo(bx, fy + 17, bx - 4, fy + 14); c.quadraticCurveTo(bx - 8, fy + 6, bx, fy - 6); c.fill();
+  }
+  // a niche on the right with skulls and candle stubs (their flames come every frame)
+  c.fillStyle = '#0a0607'; c.beginPath(); c.moveTo(748, 238); c.lineTo(748, 178); c.arc(800, 178, 52, Math.PI, 0); c.lineTo(852, 238); c.closePath(); c.fill();
+  c.fillStyle = '#3e2c28'; c.fillRect(740, 238, 120, 10);
+  skull(c, 784, 238, 1); skull(c, 814, 238, 0.8);
+  for (const [i, x] of SHR.stubs.entries()) { const hh = 10 + i * 4 % 9; c.fillStyle = '#e8dcc0'; c.fillRect(x - 3, 238 - hh, 6, hh); c.fillStyle = 'rgba(0,0,0,.15)'; c.fillRect(x + 1, 238 - hh, 2, hh); }
+  // chains hanging from the dark above Brother Cinder
+  for (const [x, l] of [[118, 92], [232, 130]]) {
+    c.strokeStyle = '#3a3a42'; c.lineWidth = 3; c.setLineDash([7, 4]); c.beginPath(); c.moveTo(x, 0); c.lineTo(x, l); c.stroke(); c.setLineDash([]);
+    c.beginPath(); c.arc(x, l + 8, 8, 0, TAU); c.stroke();
+  }
+  // the lintel over the arch: the shrine's name is cut in it (and glows every frame)
+  g = c.createLinearGradient(0, 4, 0, 40); g.addColorStop(0, '#4a3832'); g.addColorStop(1, '#241a18'); c.fillStyle = g;
+  c.beginPath(); c.roundRect(334, 4, 292, 36, 4); c.fill(); c.strokeStyle = '#6a544a'; c.lineWidth = 2; c.stroke();
+  // the braziers: iron tripods holding a bowl of coals
+  for (const x of SHR.braziers) {
+    c.strokeStyle = '#201a1c'; c.lineWidth = 5;
+    for (const dx of [-26, 0, 26]) { c.beginPath(); c.moveTo(x + dx * 0.3, SHR.bowl + 10); c.lineTo(x + dx, 406); c.stroke(); }
+    g = c.createLinearGradient(0, SHR.bowl - 6, 0, SHR.bowl + 20); g.addColorStop(0, '#5a5258'); g.addColorStop(1, '#141014'); c.fillStyle = g;
+    c.beginPath(); c.moveTo(x - 36, SHR.bowl - 4); c.quadraticCurveTo(x, SHR.bowl + 36, x + 36, SHR.bowl - 4); c.closePath(); c.fill();
+    c.fillStyle = '#3a0c06'; c.beginPath(); c.ellipse(x, SHR.bowl - 4, 36, 7, 0, 0, TAU); c.fill();
+  }
+}
+function shrineScene(c, t, heat, V) {
+  if (!shrBack) shrBuild();
+  c.drawImage(shrBack, 0, 0);
+  const [wx, wy, wr] = SHR.win;
+  c.save(); c.globalCompositeOperation = 'lighter';
+  let g = c.createRadialGradient(wx, wy, wr * 0.3, wx, wy, wr * (2.2 + heat));   // the window glows with the fire
+  g.addColorStop(0, `rgba(255,140,50,${0.22 + heat * 0.3})`); g.addColorStop(1, 'rgba(255,60,10,0)'); c.fillStyle = g; c.fillRect(wx - 320, 0, 640, SHR.floor);
+  g = c.createRadialGradient(480, 300, 20, 480, 300, 380); g.addColorStop(0, `rgba(255,90,30,${0.08 + heat * 0.12})`); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, SHR.W, SHR.H);
+  for (const [i, x] of SHR.braziers.entries()) {
+    const f = 0.85 + Math.sin(t * 8 + i * 3) * 0.08 + Math.sin(t * 19 + i) * 0.06;
+    g = c.createRadialGradient(x, SHR.bowl - 30, 6, x, SHR.bowl - 30, 240 * f); g.addColorStop(0, 'rgba(255,140,50,.34)'); g.addColorStop(1, 'rgba(255,80,20,0)'); c.fillStyle = g; c.fillRect(x - 250, 0, 500, SHR.H);
+  }
+  c.restore();
+  SHR.stubs.forEach((x, i) => flame(c, x, 238 - (10 + i * 4 % 9) - 6, 0.8, t, i * 1.9));
+  c.save(); c.shadowColor = '#ff6a1a'; c.shadowBlur = 6 + heat * 10;
+  signText(c, 'THE EMBER SHRINE', 480, 30, 22, `rgb(255,${Math.round(200 + heat * 40)},140)`, `rgb(${Math.round(200 + heat * 55)},${Math.round(80 + heat * 50)},30)`, '#1a0c08');
+  c.restore();
+  if (!V.narrow) { const s = 236 / A.heroHeight(CINDER); c.save(); c.translate(SHR.keep, 398); c.scale(s, s); A.drawHero(c, CINDER, { t }); c.restore(); }
+}
+// What Brother Cinder says: what is going on at the altar, else a line of his own now and then.
+const ALT_TALK = ['The flame takes three, and gives back one.', 'Old gear, new fate. Feed the fire.', 'Ash to ash, loot to loot.',
+  'Mind the robes. They were white once.', 'Three of one kind. The fire is very particular.', 'Every hero leaves something behind. Usually boots.'];
+function altSay() {
+  const el2 = $('altarsay'); if (!el2) return;
+  const h = altHero(), P = alt.phase, picked = altPicked(h), R = picked[0] && A.RARITY[picked[0].rarity];
+  let s = ALT_TALK[Math.floor(Date.now() / 12000) % ALT_TALK.length];
+  if (!h) s = 'Who goes there? Find your hero first, or log in with Twitch.';
+  else if ((P === 'reveal' || P === 'done') && alt.found) s = `${A.RARITY[alt.found.it.rarity].name}! The fire smiles on you.`;
+  else if (P === 'watch') s = 'Say the word in chat, and the fire will hear you.';
+  else if (P === 'burn') s = 'Burn… burn…';
+  else if (P === 'wait') s = 'The flames are forging something. Patience.';
+  else if (!altSpare(h).length) s = 'You bring me nothing to burn. Come back with spare items in your bag.';
+  else if (picked.length === 3) s = 'Three offerings. Speak the word, and they burn.';
+  else if (picked.length) s = `${3 - picked.length} more ${R.name}, and the fire will listen.`;
+  if (el2.textContent !== s) el2.textContent = s;
+}
+
+// ── Elowen's Arcanum ──
+const STD = { W: 960, H: 400, floor: 336, keep: 800, wins: [250, 690], ball: [210, 262],
+  candles: [[180, 74], [300, 46], [372, 112], [600, 108], [652, 50], [880, 92], [120, 130], [770, 140]] };
+let stdBack = null;
+function stdBuild() {
+  const { W, H, floor } = STD, R = seeded(47), TAU = Math.PI * 2; stdBack = document.createElement('canvas'); stdBack.width = W; stdBack.height = H;
+  const c = stdBack.getContext('2d');
+  let g = c.createLinearGradient(0, 0, 0, floor); g.addColorStop(0, '#0e0a1c'); g.addColorStop(1, '#241a3c'); c.fillStyle = g; c.fillRect(0, 0, W, floor);
+  stoneWall(c, W, 0, floor, R, '200,190,255', 'rgba(0,0,0,.5)');
+  // two tall windows full of night sky, the moon in one
+  for (const [n, wx] of STD.wins.entries()) {
+    c.fillStyle = '#3a3052'; c.beginPath(); c.moveTo(wx - 66, 262); c.lineTo(wx - 66, 112); c.arc(wx, 112, 66, Math.PI, 0); c.lineTo(wx + 66, 262); c.closePath(); c.fill();
+    g = c.createLinearGradient(0, 50, 0, 256); g.addColorStop(0, '#050a22'); g.addColorStop(1, '#1c2a5a'); c.fillStyle = g;
+    c.beginPath(); c.moveTo(wx - 54, 256); c.lineTo(wx - 54, 112); c.arc(wx, 112, 54, Math.PI, 0); c.lineTo(wx + 54, 256); c.closePath(); c.fill();
+    c.save(); c.clip();
+    for (let i = 0; i < 40; i++) { c.fillStyle = `rgba(255,255,255,${0.3 + R() * 0.6})`; const s = R() < 0.15 ? 2 : 1; c.fillRect(wx - 54 + R() * 108, 58 + R() * 196, s, s); }
+    if (n === 0) { c.fillStyle = '#f6f0d6'; c.beginPath(); c.arc(wx - 14, 102, 20, 0, TAU); c.fill(); c.fillStyle = '#0a1230'; c.beginPath(); c.arc(wx - 4, 96, 18, 0, TAU); c.fill(); }
+    else { g = c.createLinearGradient(wx - 54, 0, wx + 54, 0); g.addColorStop(0, 'rgba(120,80,220,0)'); g.addColorStop(0.5, 'rgba(120,200,255,.18)'); g.addColorStop(1, 'rgba(120,80,220,0)'); c.fillStyle = g; c.fillRect(wx - 54, 120, 108, 40); }   // a faint aurora
+    c.restore();
+    c.fillStyle = '#3a3052'; c.fillRect(wx - 3, 58, 6, 198); c.fillRect(wx - 54, 172, 108, 5);   // the mullions
+    c.fillStyle = '#4a4064'; c.fillRect(wx - 74, 258, 148, 10); c.fillStyle = 'rgba(0,0,0,.4)'; c.fillRect(wx - 74, 268, 148, 4);   // the sill
+  }
+  // bookcases at both ends
+  for (const [x0, x1] of [[0, 158], [872, 960]]) {
+    c.fillStyle = '#2a1a12'; c.fillRect(x0, 20, x1 - x0, floor - 20); c.fillStyle = '#140c08'; c.fillRect(x0 + 6, 28, x1 - x0 - 12, floor - 36);
+    for (const y of [96, 168, 240, 312]) scnShelf(c, x0 + 6, x1 - 6, y, R);
+    c.fillStyle = '#3a2618'; c.fillRect(x0, 20, x1 - x0, 10);
+  }
+  // the floor: dark planks and a round rug under the table
+  g = c.createLinearGradient(0, floor, 0, H); g.addColorStop(0, '#1e1426'); g.addColorStop(1, '#0c0812'); c.fillStyle = g; c.fillRect(0, floor, W, H - floor);
+  c.fillStyle = 'rgba(0,0,0,.35)'; for (let x = 0; x < W; x += 70) c.fillRect(x, floor, 2, H - floor);
+  c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(0, floor - 3, W, 6);
+  c.fillStyle = '#3a1450'; c.beginPath(); c.ellipse(480, 372, 290, 34, 0, 0, TAU); c.fill();
+  c.strokeStyle = '#c9a24a'; c.lineWidth = 3; c.stroke(); c.strokeStyle = 'rgba(201,162,74,.45)'; c.lineWidth = 1.5; c.beginPath(); c.ellipse(480, 372, 266, 28, 0, 0, TAU); c.stroke();
+  // the crystal ball's stand, and a pile of big books by the right window
+  const [bx, by] = STD.ball;
+  c.fillStyle = '#2a1a12'; c.fillRect(bx - 4, by + 20, 8, floor - by - 20); c.beginPath(); c.ellipse(bx, floor, 26, 6, 0, 0, TAU); c.fill();
+  c.fillStyle = '#c9a24a'; c.beginPath(); c.moveTo(bx - 20, by + 22); c.lineTo(bx + 20, by + 22); c.lineTo(bx + 12, by + 12); c.lineTo(bx - 12, by + 12); c.closePath(); c.fill();
+  for (const [i, col] of ['#4a1a2a', '#1a2a4a', '#2a4a2a'].entries()) { const w = 74 - i * 8, y = floor - 14 - i * 14; c.fillStyle = col; c.fillRect(700 - w / 2 + i * 3, y, w, 14); c.fillStyle = '#e8dcc0'; c.fillRect(700 + w / 2 - 4 + i * 3, y + 2, 3, 10); c.fillStyle = '#c9a24a'; c.fillRect(700 - w / 2 + i * 3, y + 3, w - 4, 2); }
+  // the sign on two chains: the Arcanum's name in silver
+  c.strokeStyle = '#6a6a7a'; c.lineWidth = 2; c.setLineDash([4, 3]); for (const x of [380, 580]) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, 12); c.stroke(); } c.setLineDash([]);
+  g = c.createLinearGradient(0, 10, 0, 48); g.addColorStop(0, '#3a2460'); g.addColorStop(1, '#1c1034'); c.fillStyle = g;
+  c.beginPath(); c.roundRect(340, 10, 280, 40, 8); c.fill(); c.strokeStyle = '#c8d0ec'; c.lineWidth = 2.5; c.stroke();
+  c.strokeStyle = 'rgba(200,208,236,.35)'; c.lineWidth = 1; c.beginPath(); c.roundRect(346, 15, 268, 30, 5); c.stroke();
+  signText(c, "ELOWEN'S ARCANUM", 480, 38, 21, '#ffffff', '#a8b4e0', '#0c0618');
+}
+function studyScene(c, t, heat, V) {
+  if (!stdBack) stdBuild();
+  c.drawImage(stdBack, 0, 0);
+  c.save(); c.globalCompositeOperation = 'lighter';
+  for (const wx of STD.wins) {   // moonlight falling to the floor
+    const g = c.createLinearGradient(0, 80, 0, STD.H); g.addColorStop(0, 'rgba(140,170,255,.10)'); g.addColorStop(1, 'rgba(140,170,255,0)');
+    c.fillStyle = g; c.beginPath(); c.moveTo(wx - 50, 110); c.lineTo(wx + 50, 110); c.lineTo(wx + 140, STD.H); c.lineTo(wx + 10, STD.H); c.closePath(); c.fill();
+  }
+  const [bx, by] = STD.ball;   // the crystal ball, something stirring in it
+  let g = c.createRadialGradient(bx, by, 2, bx, by, 60); g.addColorStop(0, 'rgba(190,140,255,.35)'); g.addColorStop(1, 'rgba(120,60,255,0)'); c.fillStyle = g; c.fillRect(bx - 60, by - 60, 120, 120);
+  c.restore();
+  g = c.createRadialGradient(bx - 6, by - 6, 2, bx, by, 20); g.addColorStop(0, '#f0e0ff'); g.addColorStop(0.4, '#8a5ad8'); g.addColorStop(1, '#2a1250'); c.fillStyle = g; c.beginPath(); c.arc(bx, by, 18, 0, Math.PI * 2); c.fill();
+  c.save(); c.beginPath(); c.arc(bx, by, 18, 0, Math.PI * 2); c.clip(); c.globalCompositeOperation = 'lighter'; c.lineWidth = 2;
+  for (let i = 0; i < 3; i++) { const q = t * (1.2 + i * 0.5) + i * 2; c.strokeStyle = `rgba(${i === 1 ? '120,220,255' : '220,160,255'},.55)`; c.beginPath(); c.arc(bx + Math.cos(q) * 4, by + Math.sin(q) * 3, 6 + i * 3, q, q + 2.2); c.stroke(); }
+  c.restore();
+  STD.candles.forEach(([x, y], i) => {   // candles floating in the air
+    const yy = y + Math.sin(t * 1.1 + i * 1.7) * 5, hh = 22 + (i % 3) * 6;
+    c.fillStyle = '#efe6d0'; c.fillRect(x - 4, yy, 8, hh); c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(x + 1, yy, 3, hh);
+    c.fillStyle = '#efe6d0'; c.beginPath(); c.ellipse(x - 2, yy + 3, 2, 4, 0, 0, Math.PI * 2); c.fill();   // a drip
+    flame(c, x, yy - 7, 0.85, t, i * 2.3);
+  });
+  if (!V.narrow) { const s = 244 / A.heroHeight(ELOWEN); c.save(); c.translate(STD.keep, 392); c.scale(-s, s); A.drawHero(c, ELOWEN, { t }); c.restore(); }
+}
+// What Elowen says: what is happening at the table, else a line of her own now and then.
+const ENC_TALK = ['Elementals hum when they want to be used. Listen.', 'One enchant to an item. Magic is jealous.', 'Mind the candles. They float because I asked nicely.',
+  'Every last boss leaves a little magic behind. I collect it.', 'The stars say you need more Crit. The stars are often right.', 'Choose an item, then an enchant from my grimoire.'];
+function encSay() {
+  const el2 = $('enchsay'); if (!el2) return;
+  const h = encHero(), P = enc.phase, it = encItem(h), E = enc.rec && A.ENCHANTS[enc.rec];
+  let s = ENC_TALK[Math.floor(Date.now() / 12000) % ENC_TALK.length];
+  if (!h) s = 'Welcome, traveller. Find your hero first, or log in with Twitch.';
+  else if ((P === 'reveal' || P === 'done') && enc.done) s = `${A.ENCHANTS[enc.job.rec].name}, bound. Wear it well.`;
+  else if (P === 'watch') s = 'Speak the words in chat, and I will begin.';
+  else if (P === 'infuse' || P === 'wait') s = 'Hold still… the magic is settling in.';
+  else if (it && E && !A.enchFits(E, it)) s = `${E.name} will not take on that. Choose a ${A.ENCH_ON[E.on].name.toLowerCase()}.`;
+  else if (E && encShort(E).length) s = 'You lack the elementals for that one. Beat more last bosses.';
+  else if (it && E && it.ench === enc.rec) s = 'It already carries that enchant, dear.';
+  else if (it && E) s = 'Everything is ready. Bind it!';
+  else if (it) s = 'A fine piece. Now choose an enchant from the grimoire.';
+  else if (E) s = `${E.name}? Then show me a ${A.ENCH_ON[E.on].name.toLowerCase()}.`;
+  if (el2.textContent !== s) el2.textContent = s;
+}
+setInterval(() => { if (tab === 'altar') altSay(); else if (tab === 'ench') encSay(); }, 6000);
+// ───────────────────────── animated portraits ─────────────────────────
 function paintAll(ts) {
-  if (hov) { const c = hovArt.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 176, 224); A.drawItem(c, hov.it, hov.cls, 176, 224, ts / 1000, tipAura(hovFx, hovTip, hov.it, ts)); }
+  if (tab === 'shop') { shopScene(ts); boxArt(ts); }
+  if (tab === 'altar') altTick(ts);
+  if (tab === 'ench') encTick(ts);
+  if (hov) { const c = hovArt.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 176, 176); A.drawItemIcon(c, hov.it, hov.cls, 176, 176, ts / 1000, A.tipAura(hovFx, hovTip, hov.it, ts)); }
   if (itOpen && itOpen.item && $('itmenu').open) {
     const c = $('itmart').getContext('2d'), h = heroesOf(itOpen.login).find(x => x.n === itOpen.n);
-    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 176, 224);
-    if (h) A.drawItem(c, itOpen.item, h.d.cls, 176, 224, ts / 1000, tipAura($('itmfx'), $('itmtip'), itOpen.item, ts));
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 176, 176);
+    if (h) A.drawItemIcon(c, itOpen.item, h.d.cls, 176, 176, ts / 1000, A.tipAura($('itmfx'), $('itmtip'), itOpen.item, ts));
   }
   if (shOpen && $('shmenu').open) {
     const c = $('shmart').getContext('2d'), k = shopper(), d = chars[k];
-    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 176, 224);
-    A.drawItem(c, shOpen, d && shOpen.classes.includes(d.cls) ? d.cls : shOpen.classes[0], 176, 224, ts / 1000, tipAura($('shmfx'), $('shmtip'), shOpen, ts));
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 176, 176);
+    A.drawItemIcon(c, shOpen, d && shOpen.classes.includes(d.cls) ? d.cls : shOpen.classes[0], 176, 176, ts / 1000, A.tipAura($('shmfx'), $('shmtip'), shOpen, ts));
   }
   if (dum && $('dumenu').open) dumTick(ts);
   if (duo && $('duelmenu').open) duoTick(ts);
-  if (screen === 'hero') paintHero($('portrait'), shown, ts, shownRide);
-  else if (screen === 'builder') paintHero($('bportrait'), previewHero(), ts);
-}
-// A Unique's or an elemental Mythic's aura goes on its tooltip box (cv, over the text), not behind the picture: a faint glow
-// under the text, the frame and sparks brighter. True when the item has one, so the picture is drawn without it.
-function tipAura(cv, tip, it, ts) {
-  const on = A.hasAura(it); cv.classList.toggle('hidden', !on); if (!on) return false;
-  const k = devicePixelRatio || 1, w = tip.offsetWidth, h = tip.offsetHeight, pw = Math.round(w * k), ph = Math.round(h * k);
-  if (!w || !h) return true;
-  if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
-  const f = cv.getContext('2d'); f.setTransform(1, 0, 0, 1, 0, 0); f.clearRect(0, 0, pw, ph); f.setTransform(k, 0, 0, k, 0, 0);
-  f.globalAlpha = 0.3; A.itemAura(f, it, w, h, ts / 1000, true); f.globalAlpha = 0.8; A.itemAura(f, it, w, h, ts / 1000, false); f.globalAlpha = 1;
-  return true;
+  if (screen === 'hero') A.paintHero($('portrait'), shown, ts, shownRide);
+  else if (screen === 'builder') A.paintHero($('bportrait'), previewHero(), ts);
 }
 function paint(ts) { paintAll(ts); requestAnimationFrame(paint); }
 requestAnimationFrame(paint);
@@ -2093,7 +3367,7 @@ $('find').addEventListener('submit', e => {
   e.preventDefault();
   const text = $('who').value, hit = findHero(text);
   if (hit) { try { localStorage.setItem(ME_KEY, hit); } catch (err) { /* no storage */ } note(''); showHero(hit); }
-  else note(text.trim() ? `No hero named "${text.trim()}" yet. Design one here or type !join <race> <male/female> <class> in chat, then give it a few minutes to show up.` : 'Type your Twitch name to find your hero.');
+  else note(text.trim() ? `No hero named "${text.trim()}" yet. Design one here or type !join <race> <male/female> <class> in chat, then give it a few minutes to show up. Heroes from last season are in the Hall of Fame.` : 'Type your Twitch name to find your hero.');
 });
 $('back').addEventListener('click', showRoster);
 $('design').addEventListener('click', () => openBuilder(screen === 'hero' ? current : remembered(), -1));   // always a new hero
@@ -2135,13 +3409,16 @@ $('itmsgo').addEventListener('click', () => {   // Epic and better ask once more
 $('shmclose').addEventListener('click', () => $('shmenu').close());
 $('shmenu').addEventListener('click', e => { if (e.target === $('shmenu')) $('shmenu').close(); });
 $('shmcopy').addEventListener('click', () => copyCommand('shmcmd', 'shmcopy'));
+$('mboxform').addEventListener('submit', boxOffer);
+$('mboxamt').addEventListener('input', () => { const t = mbox && mbox.top, mine = t && t.login === shopper(); $('mboxgo').disabled = !chars[shopper()] || (mine && !(+$('mboxamt').value > t.gold)); });
+$('mboxcopy').addEventListener('click', () => copyCommand('mboxcmd', 'mboxcopy'));
 $('shmgo').addEventListener('click', () => {
   const it = shOpen; if (!it) return;
   say(['!buy ' + it.id, '!purchase ' + it.id], () => { buying.set(it.id, Date.now()); refreshSoon(); drawShop(); drawShopMenu(); })
     .then(() => { if (!isBuying(it)) $('shmnote').textContent = $('playmsg').textContent; });
 });
 $('skmenu').addEventListener('click', e => { if (e.target === $('skmenu')) $('skmenu').close(); });   // a tap outside the sheet
-for (const id of ['bcmd', 'pcmd', 'skcmd', 'itmcmd', 'itmscmd', 'shmcmd']) $(id).addEventListener('focus', e => e.target.select());
+for (const id of ['bcmd', 'pcmd', 'skcmd', 'itmcmd', 'itmscmd', 'shmcmd', 'mboxcmd']) $(id).addEventListener('focus', e => e.target.select());
 // The designer's Send goes back to the hero sheet once Twitch has taken the command. The sheet shows the change when
 // the game has uploaded it; a new hero is opened as soon as it arrives.
 $('bsend').addEventListener('click', () => say($('bcmd').value, () => {

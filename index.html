@@ -4,9 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Chat Raid — Heroes</title>
-<link rel="stylesheet" href="panel.css?v=20261214d">
+<link rel="stylesheet" href="panel.css?v=20261219p">
 </head>
 <body>
+<nav id="navtabs" class="navtabs" aria-label="Pages">
+  <button type="button" data-tab="hero" aria-current="page"><span class="ico">⚔️ </span>Hero</button>
+  <button type="button" data-tab="realm"><span class="ico">👑 </span>Realm</button>
+  <button type="button" data-tab="shop"><span class="ico">🪙 </span>Shop</button>
+  <button type="button" data-tab="altar"><span class="ico">🔥 </span>Sacrifice</button>
+  <button type="button" data-tab="ench"><span class="ico">✨ </span>Enchant</button>
+  <a href="bestiary.html"><span class="ico">📖 </span>Wiki</a>
+  <a id="hall" href="hall.html"><span class="ico">🏆 </span>Hall<span class="long"> of Fame</span></a>
+</nav>
 <div class="page">
 <div class="wrap">
   <section id="topbar" class="topbar" aria-label="Search and settings">
@@ -24,12 +33,11 @@
 
   <div id="twbar" class="twbar hidden">
     <button id="twlogin" type="button" class="wide">Log in with Twitch to play from this page</button>
-    <p id="twwhy" class="dim">After that, the buttons here send your chat commands for you: joining, loot rolls, and hero, gear and skill changes. The page writes only in this channel's chat, and only when you press a button.</p>
+    <p id="twwhy" class="dim">It only posts in this channel's chat, and only when you press a button.</p>
     <div id="twme" class="twme hidden"><span id="twname"></span><button id="twout" type="button" class="linkbtn">Log out</button></div>
   </div>
   <button id="mine" type="button" class="wide hidden">Show my hero</button>
   <button id="design" type="button" class="wide">Design a new hero</button>
-  <a id="bestiary" class="wide" href="bestiary.html" title="Every boss, ambush and raid foe: where to meet it, its moves, what it is weak to and what it drops">📖 Bestiary: bosses and loot</a>
   <div id="note" class="note hidden"></div>
   </section>
 
@@ -157,14 +165,125 @@
   </section>
   <section id="stmade" class="card"></section>
   <section id="stnow" class="card"></section>
-  <section id="shop" class="card hidden" aria-label="Shop">
-    <h2>Shop</h2>
-    <p id="shopwhen" class="dim"></p>
-    <div id="shopgrid" class="shopgrid"></div>
-    <p id="shopgold" class="shopgold hidden"></p>
-  </section>
 </aside>
 </div>
+
+<main id="shoptab" class="shoptab" aria-label="Shop">
+  <div class="shopstage">
+    <canvas id="shopcv" width="960" height="290" aria-hidden="true"></canvas>
+    <p id="shopsay" class="shopsay" role="status" aria-live="polite"></p>
+    <div class="shopboard"><small id="shopwhenl">New wares in</small><b id="shopwhen"></b></div>
+    <p id="shopgold" class="shoppurse hidden"></p>
+  </div>
+  <div id="shopoff" class="note hidden">The shop is closed.</div>
+  <section class="shopcounter" aria-labelledby="shopfronth">
+    <h2 id="shopfronth" class="woodsign" title="Open to everyone: first to buy gets it">The Counter</h2>
+    <div id="shopfront" class="shoprow"></div>
+  </section>
+  <section class="backroom" aria-labelledby="shopbackh">
+    <h2 id="shopbackh" class="paintsign" title="One cabinet for each key, never Uncommon">The Back Room</h2>
+    <div id="shopback" class="shoprow"></div>
+  </section>
+  <section id="mbox" class="mbox" aria-labelledby="mboxh">
+    <div class="mboxart"><canvas id="mboxcv" width="240" height="240" aria-hidden="true"></canvas></div>
+    <div class="notice">
+      <h2 id="mboxh" title="One random item made for the hero you play: Uncommon, Rare, Epic, Legendary or Mythic, each as likely as the next. When the time is up the highest offer wins, and only the winner pays."><small>The</small> Mystery Box</h2>
+      <div id="mboxstate" class="mboxstate" role="status"></div>
+      <form id="mboxform" class="mboxform hidden">
+        <label class="cmdlabel" for="mboxamt">Bid here:</label>
+        <div class="cmd">
+          <input id="mboxamt" type="number" inputmode="numeric" min="1" step="1" aria-describedby="mboxh">
+          <button id="mboxgo" type="submit">Send</button>
+        </div>
+      </form>
+      <div id="mboxpick" class="pick hidden">
+        <label class="cmdlabel" for="mboxcmd">Bid here:</label>
+        <div class="cmd">
+          <input id="mboxcmd" readonly spellcheck="false">
+          <button id="mboxcopy" type="button">Copy</button>
+        </div>
+      </div>
+      <p id="shopmsg" class="playmsg" role="status" aria-live="polite"></p>
+      <div id="mboxlast" class="mboxlast"></div>
+    </div>
+  </section>
+  <section class="ledger" aria-labelledby="ledgerh">
+    <h2 id="ledgerh">Copperpot's ledger <small>wares coming this season</small></h2>
+    <div id="shopseason" class="shopseason" role="list"></div>
+  </section>
+</main>
+
+<main id="altar" class="altar" aria-label="Sacrifice">
+  <div class="altarstage">
+    <canvas id="altarcv" width="960" height="420" aria-hidden="true"></canvas>
+    <p id="altarsay" class="keepsay" role="status" aria-live="polite"></p>
+    <div id="altarcap" class="altarcap" role="status" aria-live="polite"></div>
+  </div>
+  <ol class="rite" aria-label="The rite">
+    <li><b>Choose</b> three of one rarity</li>
+    <li><b>Burn</b> them on the altar</li>
+    <li><b>Receive</b> a new one for your class</li>
+  </ol>
+  <div id="altarnone" class="note hidden">Find your hero on the Hero tab first, or log in with Twitch.</div>
+  <div id="altarheroes" class="altarheroes" role="group" aria-label="Hero"></div>
+  <section class="offerings" aria-labelledby="offerh">
+    <h2 id="offerh" class="plaque" title="Spare items in the bag: choose three of one rarity. Worn items, Uniques, raid set pieces, moon items, pets and special items can't be offered.">Your Offerings</h2>
+    <div id="altarbag" class="altarbag"></div>
+  </section>
+  <div id="altarctl" class="altarctl">
+    <button id="altargo" type="button" class="wide hidden" disabled>🔥 Sacrifice</button>
+    <div id="altarpick" class="pick hidden">
+      <label class="cmdlabel" for="altarcmd">Burn here:</label>
+      <div class="cmd">
+        <input id="altarcmd" readonly spellcheck="false">
+        <button id="altarcopy" type="button">Copy</button>
+      </div>
+    </div>
+    <p id="altarmsg" class="playmsg" role="status" aria-live="polite"></p>
+  </div>
+</main>
+
+<main id="ench" class="ench" aria-label="Enchanting">
+  <div class="altarstage enchstage">
+    <canvas id="enchcv" width="960" height="400" aria-hidden="true"></canvas>
+    <p id="enchsay" class="keepsay" role="status" aria-live="polite"></p>
+    <div id="enchcap" class="altarcap" role="status" aria-live="polite"></div>
+  </div>
+  <ol class="rite" aria-label="How enchanting works">
+    <li title="The last boss of a dungeon or raid gives them to every hero who fought it"><b>Gather</b> elementals from last bosses</li>
+    <li><b>Choose</b> an item and an enchant</li>
+    <li title="One enchant per item: a new one replaces the old"><b>Bind</b> one to each item</li>
+  </ol>
+  <div id="enchnone" class="note hidden">Find your hero on the Hero tab first, or log in with Twitch.</div>
+  <section class="vialshelf" aria-labelledby="vialh">
+    <h2 id="vialh" class="plaque" title="The last boss of a dungeon or raid gives them to every hero who fought it">Your Elementals</h2>
+    <div id="enchelems" class="enchelems" role="list" aria-label="Your elementals"></div>
+  </section>
+  <div id="enchheroes" class="altarheroes" role="group" aria-label="Hero"></div>
+  <section class="satchel" aria-labelledby="satchelh">
+    <h2 id="satchelh" class="plaque" title="Worn and in the bag: choose one">Your Items</h2>
+    <div id="enchitems" class="itgrid enchitems"></div>
+  </section>
+  <section class="grimoire" aria-labelledby="grimh">
+    <h2 id="grimh" class="plaque" title="The enchants the realm has learned: choose one">The Grimoire</h2>
+    <div class="gbook">
+      <div class="gpage"><h3 class="enchtier minor">Minor</h3><div id="enchminor" class="rlist"></div></div>
+      <div class="gpage"><h3 class="enchtier greater">Greater</h3><div id="enchgreater" class="rlist"></div></div>
+    </div>
+    <div class="gpage gilded"><h3 class="enchtier legendary">Legendary</h3><div id="enchlegend" class="rlist rrow"></div></div>
+  </section>
+  <div id="enchctl" class="altarctl">
+    <button id="enchgo" type="button" class="wide hidden" disabled>✨ Enchant</button>
+    <div id="enchpick" class="pick hidden">
+      <label class="cmdlabel" for="enchcmd">Bind here:</label>
+      <div class="cmd">
+        <input id="enchcmd" readonly spellcheck="false">
+        <button id="enchcopy" type="button">Copy</button>
+      </div>
+    </div>
+    <p id="enchmsg" class="playmsg" role="status" aria-live="polite"></p>
+  </div>
+</main>
 
 <div id="arrangehint" class="arrangehint hidden" role="status"><div class="seg" role="group" aria-label="How the boxes are placed"><button id="modecols" type="button" aria-pressed="true" title="The boxes stay in the two side columns">Columns</button><button id="modefree" type="button" aria-pressed="false">Free</button></div><span class="hcols">Drag a box by its title bar, or use ▲ ▼ and ⇄.</span><span class="hfree">Drag a box by its title bar to anywhere on the page.</span><span><b>Hide</b> takes it off your page. Only this browser keeps the layout.</span><button id="arrangedone" type="button">Done</button></div>
 
@@ -195,7 +314,7 @@
     <p id="itmhelp" class="dim"></p>
     <div id="itmgrid" class="itgrid"></div>
     <div id="itmone" class="itone hidden">
-      <canvas id="itmart" width="176" height="224" aria-hidden="true"></canvas>
+      <canvas id="itmart" width="176" height="176" aria-hidden="true"></canvas>
       <div>
         <div class="tipwrap"><div id="itmtip" class="tip"></div><canvas id="itmfx" class="hidden" aria-hidden="true"></canvas></div>
         <div id="itmdiff" class="df"></div>
@@ -246,7 +365,7 @@
       <button id="shmclose" type="button">Close</button>
     </div>
     <div class="itone first">
-      <canvas id="shmart" width="176" height="224" aria-hidden="true"></canvas>
+      <canvas id="shmart" width="176" height="176" aria-hidden="true"></canvas>
       <div>
         <div class="tipwrap"><div id="shmtip" class="tip"></div><canvas id="shmfx" class="hidden" aria-hidden="true"></canvas></div>
         <div id="shmdiff" class="df"></div>
@@ -285,7 +404,7 @@
     </div>
     <h3 class="duelh">Recent duels</h3>
     <div id="duellist" class="duellist"></div>
-    <p class="dim">The stream's game fights every duel the moment it is sent, so the stream has to be on. The fight comes back here within a minute. Duels follow the same rules as on stream: attacks, the two skills a hero uses, crits, Haste, speed, armour, pets and special items, with class damage evened out so that level and gear decide. Duels won count for the top list and the duel achievement, at most three a day over the same viewer.</p>
+    <p class="dim">Needs the stream on: the fight shows here within a minute. Wins count for the top list, at most three a day against the same viewer.</p>
   </div>
 </dialog>
 
@@ -305,17 +424,17 @@
     </div>
     <div id="dumsum" class="dumsum"></div>
     <div id="dumtab" class="dumtab" role="table" aria-label="Damage by source"></div>
-    <p class="dim">Same rules as a boss fight on stream: attacks, the skills this hero uses, crits, Haste, speed, Hit, its pet, special item, Unique items and raid set. The dummy never fights back, so there is nothing to dodge and nobody to heal. Its health runs down every minute and fills again, so skills that hit harder on a weak boss work as often as in a real fight. Nothing here changes your hero.</p>
+    <p class="dim">Same rules as a boss fight, but the dummy never hits back. Nothing here changes your hero.</p>
   </div>
 </dialog>
 
 <!-- Twitch's helper has to be the first script of a panel extension; outside Twitch it does nothing -->
 <script src="https://extension-files.twitch.tv/helper/v1/twitch-ext.min.js"></script>
-<script src="config.js?v=20261214d"></script>
-<script src="heroart.js?v=20261214d"></script>
-<script src="dummy.js?v=20261214d"></script>
-<script src="duel.js?v=20261214d"></script>
-<script src="panel.js?v=20261214d"></script>
+<script src="config.js?v=20261219p"></script>
+<script src="heroart.js?v=20261219p"></script>
+<script src="dummy.js?v=20261219p"></script>
+<script src="duel.js?v=20261219p"></script>
+<script src="panel.js?v=20261219p"></script>
 </body>
 </html>
 

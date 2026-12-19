@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 const B = window.CHAT_RAID_BESTIARY, A = window.ChatRaidArt || {};
-const CFG = Object.assign({ raidIlvl: 400, raidHeroes: 10, raid2Ilvl: 450, raid2Min: 10, raid2Max: 15, theme: 'tavern', font: 'classic' }, window.CHAT_RAID_PANEL || {});
+const CFG = Object.assign({ raid0Ilvl: 150, raid0Min: 8, raid0Max: 12, raidIlvl: 400, raidHeroes: 10, raid2Ilvl: 450, raid2Min: 10, raid2Max: 15, theme: 'tavern', font: 'classic' }, window.CHAT_RAID_PANEL || {});
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const R = B.rules, DIFF = R.DIFF;
@@ -15,6 +15,7 @@ const R = B.rules, DIFF = R.DIFF;
   document.documentElement.dataset.theme = q.get('theme') || t || CFG.theme;
   document.documentElement.dataset.font = q.get('font') || f || CFG.font;
   const back = $('bback'); if (back && location.search) back.href = 'index.html' + location.search;
+  for (const [id, tab] of [['brealm', 'realm'], ['baltar', 'altar'], ['bench', 'ench']]) { const a = $(id); if (a && location.search) a.href = 'index.html' + location.search + '#' + tab; }
 }
 
 const EL = { fire: ['🔥', 'Fire'], frost: ['❄️', 'Frost'], thunder: ['⚡', 'Storm'], venom: ['🧪', 'Venom'], shadow: ['🌑', 'Shadow'], holy: ['✨', 'Holy'], arcane: ['🔮', 'Arcane'], blood: ['🩸', 'Blood'] };
@@ -32,14 +33,42 @@ const GROUPS = [
   { id: 'trial', name: 'The Trial', color: '#ff7a1a' }];
 const TAG = { easy: 'Easy', medium: 'Medium', hard: 'Hard', mythic: 'Mythic', raid: 'Raid', xmas: 'Christmas', ambush: 'Ambush', trash: 'Raid trash', trial: 'Trial' };
 const RAIDS = {
-  wyrmhollow: { name: 'Wyrmhollow Keep', bosses: B.bosses.filter(b => b.raid && !b.r2).sort((p, q) => p.raid - q.raid), size: () => `${CFG.raidHeroes} heroes`, ilvl: () => CFG.raidIlvl },
-  cathedral: { name: 'The Cathedral of Vaelmont', bosses: B.bosses.filter(b => b.r2).sort((p, q) => p.raid - q.raid), size: () => `${CFG.raid2Min}–${CFG.raid2Max} heroes`, ilvl: () => CFG.raid2Ilvl } };
-const raidOf = b => (b.r2 ? RAIDS.cathedral : RAIDS.wyrmhollow);
+  harrowfield: { name: 'Harrowfield Farm', trash: 'strawfolk', bosses: B.bosses.filter(b => b.starter).sort((p, q) => p.raid - q.raid), size: () => `${CFG.raid0Min}–${CFG.raid0Max} heroes`, ilvl: () => CFG.raid0Ilvl },
+  wyrmhollow: { name: 'Wyrmhollow Keep', trash: 'scaleborn', bosses: B.bosses.filter(b => b.raid && !b.r2 && !b.starter).sort((p, q) => p.raid - q.raid), size: () => `${CFG.raidHeroes} heroes`, ilvl: () => CFG.raidIlvl },
+  cathedral: { name: 'The Cathedral of Vaelmont', trash: 'hollowchoir', bosses: B.bosses.filter(b => b.r2).sort((p, q) => p.raid - q.raid), size: () => `${CFG.raid2Min}–${CFG.raid2Max} heroes`, ilvl: () => CFG.raid2Ilvl } };
+const raidOf = b => (b.starter ? RAIDS.harrowfield : b.r2 ? RAIDS.cathedral : RAIDS.wyrmhollow);
+const trashRaid = e => Object.keys(RAIDS).find(k => RAIDS[k].trash === e.id);   // the raid a trash gang belongs to
 const dungeon = id => B.dungeons.find(D => D.id === id);
 const place = id => B.places.find(P => P.id === id);
 const kindName = k => (R.KINDS[k] && R.KINDS[k].name ? R.KINDS[k].name.toLowerCase() : k);
+const SLOT_WORD = { weapon: 'a weapon', head: 'a helmet', shoulders: 'shoulders', chest: 'a chest piece', back: 'a cloak', gloves: 'gloves', belt: 'a belt', legs: 'legs', ring: 'a ring', trinket: 'a trinket' };
 const list = words => (words.length < 2 ? words.join('') : words.slice(0, -1).join(', ') + ' and ' + words[words.length - 1]);
 const pct = v => (Math.round(v * 10) / 10) + '%';
+
+// Bosses remember: how much stronger each boss has grown this season, read from the season's online save (game.js: GROW)
+let GROW = null;
+function repoName() {
+  if (CFG.repo || !/\.github\.io$/.test(location.hostname)) return CFG.repo;
+  const seg = location.pathname.split('/').filter(Boolean)[0];
+  return location.hostname.split('.')[0] + '/' + (seg && !/\.html?$/i.test(seg) ? seg : location.hostname);
+}
+async function loadGrow() {
+  if (new URLSearchParams(location.search).has('preview')) GROW = { step: 0.003, max: 0.2, kills: { gorvax: 41, urgokk: 12, sythria: 80 } };   // made-up numbers to look at
+  else {
+    const url = CFG.dataUrl || (repoName() && `https://raw.githubusercontent.com/${repoName()}/${CFG.branch || 'chat-raid-data'}/${CFG.file || 'characters-season1.json'}`);
+    if (!url) return;
+    try { const r = await fetch(url, { cache: 'no-cache' }); if (r.ok) { const j = await r.json(); if (j.grow && j.grow.kills) GROW = j.grow; } } catch (e) { return; }
+  }
+  const id = location.hash.slice(1); if (GROW && id && $('bsheet').open) open(id, false);   // the page opened on a boss before the numbers came
+}
+function growBoss(box, e) {
+  const k = (GROW && GROW.kills[e.id]) || 0, pc = GROW ? Math.round(Math.min(GROW.max, k * GROW.step) * 100) : 0;
+  const all = GROW ? Math.round(GROW.max / GROW.step) : 0;
+  section(box, 'It remembers');
+  if (!GROW) { para(box, 'Every time a raid beats a boss, it comes back a little stronger for the rest of the season.', 'btext dim'); return; }
+  para(box, [k ? `Beaten ${k} time${k === 1 ? '' : 's'} this season, so it has ` : 'Not beaten yet this season. ', el('b', '', k ? `+${pc}% health and damage` : ''), k ? '.' : '']);
+  para(box, `Every win makes it ${pct(GROW.step * 100)} stronger, too little to feel from one fight to the next, up to +${Math.round(GROW.max * 100)}% after ${all} wins. It keeps up with the raid's gear.`, 'btext dim');
+}
 
 // every entry in one list: bosses, ambush gangs, raid trash, the Trial's Colossus
 const ENTRIES = [
@@ -55,7 +84,7 @@ function words(e) {
   for (const m of e.moves || []) w.push(m.name);
   for (const id of e.lastOf || []) w.push(dungeon(id).name);
   if (e.raid) w.push(raidOf(e).name);
-  if (e.kind === 'trash') w.push(e.id === 'scaleborn' ? RAIDS.wyrmhollow.name : RAIDS.cathedral.name);
+  if (e.kind === 'trash') w.push(RAIDS[trashRaid(e)].name);
   return w.filter(Boolean).join(' ').toLowerCase();
 }
 
@@ -97,7 +126,7 @@ function drawList() {
       for (const [k, Rd] of Object.entries(RAIDS)) {
         box.appendChild(el('h3', 'bsub', Rd.name));
         const grid = el('div', 'bgrid'); box.appendChild(grid);
-        for (const e of items.filter(e => (e.kind === 'trash' ? (e.id === 'scaleborn') === (k === 'wyrmhollow') : raidOf(e) === Rd))) { grid.appendChild(card(e)); shown++; }
+        for (const e of items.filter(e => (e.kind === 'trash' ? trashRaid(e) === k : raidOf(e) === Rd))) { grid.appendChild(card(e)); shown++; }
       }
       continue;
     }
@@ -156,7 +185,12 @@ function whereBoss(box, e) {
   for (const t of out) para(box, t);
 }
 function lootBoss(box, e) {
-  if (e.group === 'raid') {
+  if (e.starter) {   // Season 1: the starter raid
+    lootBar(box, Object.assign({ uncommon: 0 }, e.lootOdds));
+    para(box, `It drops ${R.R0.items + (e.last ? 1 : 0)} items, one more with 11 heroes or more` + (e.last ? ', and at least one of them is Legendary or Mythic.' : '.') + ' No Unique items and no raid set pieces here: those are in the bigger raids.');
+    if (e.own) para(box, `Every Legendary and Mythic item it drops is one of its own: ${list(e.own.map(k => SLOT_WORD[k]))}. Each is named after it, burns with ${EL[e.element][1].toLowerCase()} and has a look of its own. Its Epic and lower items are random.`, 'btext own');
+    else para(box, `Its Legendary and Mythic items often burn with its element, ${EL[e.element][1].toLowerCase()}.`);
+  } else if (e.group === 'raid') {
     lootBar(box, DIFF.mythic.loot);
     const uq = e.uniq || (e.last ? R.RAID.endUniq : R.RAID.uniq);
     if (e.r2) para(box, `It drops two items, three with 13 heroes or more, and always at least one of them Mythic. Each Mythic item has a ${uq}% chance to be a Unique item instead.`);
@@ -168,7 +202,11 @@ function lootBoss(box, e) {
     const end = (e.lastOf || []).map(dungeon).find(D => D.kind === 'medium');
     if (end && R.KINDS.medium.end) lootBar(box, R.KINDS.medium.end.loot, `As the last boss of ${end.name}`);
     if (e.group === 'mythic') para(box, `Each Mythic item it drops has a ${R.UNIQUE_DROP}% chance to be a Unique item instead: one of a kind, with an effect no other item has.`);
-    para(box, `Legendary and Mythic items often burn with its element, ${EL[e.element][1].toLowerCase()}.` + (e.tier >= 3 ? ' Hard and Mythic bosses drop one item more than the others.' : ''));
+    if (e.own && e.lastOf && e.lastOf.length) {   // Season 1: its own pieces, as the last boss of its dungeon
+      const D = dungeon(e.lastOf[0]);
+      para(box, `As the last boss of ${D.name}, every Legendary and Mythic item it drops is one of its own: ${list(e.own.map(k => SLOT_WORD[k]))}. Each is named after it, burns with ${EL[e.element][1].toLowerCase()} and has a look of its own. Its Epic and lower items are random, and so is its loot when it turns up in a random room.`, 'btext own');
+      para(box, 'In a random room its Legendary and Mythic items often burn with its element.' + (e.tier >= 3 ? ' Hard and Mythic bosses drop one item more than the others.' : ''));
+    } else para(box, `Legendary and Mythic items often burn with its element, ${EL[e.element][1].toLowerCase()}.` + (e.tier >= 3 ? ' Hard and Mythic bosses drop one item more than the others.' : ''));
   }
   para(box, 'Now and then it also drops a special item for one of the classes that fought it' + (e.group === 'easy' ? '.' : ', more often the harder the boss.'), 'btext dim');
 }
@@ -199,6 +237,7 @@ function open(id, push = true) {
   top.appendChild(info); box.appendChild(top);
   if (e.kind === 'boss') {
     section(box, 'Where to meet it'); whereBoss(box, e);
+    growBoss(box, e);
     section(box, 'Moves');
     const ml = el('ul', 'bmoves');
     for (const m of e.moves || []) { const li = el('li'); li.appendChild(el('b', '', m.name)); if (m.hint) li.append(' · ' + m.hint); ml.appendChild(li); }
@@ -219,7 +258,7 @@ function open(id, push = true) {
     section(box, 'Loot'); lootBar(box, DIFF.ambush.loot);
     para(box, `One item when the gang is beaten, with a ${pct(R.AMB.pet)} chance that it is a pet instead.`); names(box, e);
   } else if (e.kind === 'trash') {
-    const k = e.id === 'scaleborn' ? 'wyrmhollow' : 'cathedral', Rd = RAIDS[k];
+    const k = trashRaid(e), Rd = RAIDS[k];
     section(box, 'Where to meet it');
     para(box, `The rooms between the bosses of ${Rd.name}. ${e.name} leads the ${e.many}.`);
     section(box, 'Moves'); para(box, `They swarm the raid like an ambush. ${e.name}'s big move is ${e.slam}.`);
@@ -249,4 +288,5 @@ $('bsearch').addEventListener('input', drawList);
 $('bcount').textContent = `${B.bosses.length} bosses, ${B.gangs.length} ambush gangs, ${B.trash.length} raid gangs and the Colossus of the Trial.`;
 drawFilters(); drawList();
 if (location.hash.length > 1) open(location.hash.slice(1), false);
+loadGrow();
 })();

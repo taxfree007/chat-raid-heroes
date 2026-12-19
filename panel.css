@@ -68,6 +68,7 @@ button:hover { background: var(--btn2); }
 .wide { display: block; width: 100%; margin-bottom: 8px; font-weight: 700; }
 a.wide { text-align: center; text-decoration: none; color: #fff; background: var(--btn); border: 1px solid var(--edge); border-radius: 5px; padding: 6px 10px; }
 a.wide:hover { background: var(--btn2); }
+.ext #hall { display: none; }   /* not among the files of the Twitch panel */
 a.wide:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
 /* deleting a hero: a red button, and a big warning that needs DELETE typed */
 button.danger { background: #6e1a1a; border-color: #ff5a4a; color: #fff; }
@@ -169,6 +170,9 @@ button.danger:disabled { opacity: .4; cursor: not-allowed; background: #6e1a1a; 
 .slot .lb { position: absolute; left: 0; right: 0; bottom: 2px; font-size: 8.5px; letter-spacing: 0; text-transform: uppercase; color: var(--text3); }
 .slot .pw { position: absolute; right: 3px; top: 1px; font-size: 11px; font-weight: 700; color: #fff; text-shadow: 0 1px 2px #000; }
 .slot.empty .ic { opacity: .22; filter: grayscale(1); }
+.slot.icon { border-color: transparent; background: transparent; }   /* an item: its icon fills the slot, frame and all */
+.slot.icon .lb { left: 3px; right: 3px; bottom: 3px; padding: 1px 0; border-radius: 3px; background: rgba(0, 0, 0, .7); }   /* a label over an icon */
+.slot .ic.icon { position: absolute; inset: -2px; width: calc(100% + 4px) !important; height: calc(100% + 4px) !important; border-radius: 6px; display: block; }
 button.slot { display: block; padding: 0; color: inherit; font: inherit; line-height: inherit; cursor: pointer; }
 button.slot:hover, button.slot:focus-visible { background: var(--tile3); filter: brightness(1.25); }
 .slot .more { position: absolute; left: 2px; top: 1px; padding: 0 3px; border-radius: 6px; background: var(--gold); color: var(--on-gold); font-size: 10px; font-weight: 700; line-height: 13px; }
@@ -179,7 +183,7 @@ button.slot:hover, button.slot:focus-visible { background: var(--tile3); filter:
 .itgrid .slot .lb { color: var(--text); font-weight: 700; }
 .itgrid .slot.on { outline: 2px solid var(--gold); outline-offset: 2px; }
 .itone { display: grid; grid-template-columns: 88px 1fr; gap: 10px; align-items: center; margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(var(--edge-rgb),.3); }
-.itone > canvas { width: 88px; height: 112px; background: radial-gradient(ellipse at 50% 60%, rgba(255,255,255,.10), rgba(0,0,0,0) 68%); }
+.itone > canvas { width: 96px; height: 96px; background: radial-gradient(ellipse at 50% 60%, rgba(255,255,255,.10), rgba(0,0,0,0) 68%); }
 .itone { align-items: start; }
 /* an item described like a game tooltip: name in its rarity colour, then one fact per line */
 .tip { padding: 6px 9px 7px; background: rgba(7,9,26,.95); border: 1px solid #a9adb8; border-radius: 6px; box-shadow: 0 0 0 1px #000, inset 0 0 16px rgba(70,90,170,.2);
@@ -192,12 +196,16 @@ button.slot:hover, button.slot:focus-visible { background: var(--tile3); filter:
 .tip .unique { color: #2ff5c4; font-weight: 600; }
 .tip .ilvl { color: #ffd100; }
 .tip .equip { color: #1eff00; }
+.tip .enchname { margin-top: 5px; padding-top: 5px; border-top: 1px solid rgba(255, 255, 255, .14); font-weight: 600; }
+.tip .enchname > span:last-child { font-size: 12px; font-weight: 400; }
+.tip .enchnote { color: #8d8578; font-size: 12px; }
+.tip .ench + .tl:not(.ench) { margin-top: 5px; }
 .tip .req.no { color: #ff4040; }
 .itgrid .slot .lb.wait { color: #ff8a80; }
 /* what is in a gear slot, shown beside it while the mouse is over the slot */
 .hovtip { position: fixed; z-index: 30; display: flex; gap: 8px; align-items: center; width: min(340px, calc(100vw - 8px)); pointer-events: none;
   filter: drop-shadow(0 6px 14px rgba(0,0,0,.75)); }
-.hovtip > canvas { flex: none; width: 66px; height: 84px; }
+.hovtip > canvas { flex: none; width: 72px; height: 72px; }
 .hovtip .tipwrap { flex: 1; min-width: 0; }
 .tipwrap { position: relative; }
 /* a Unique's or a Mythic's aura, over the tooltip: it lightens what is under it, so the text still reads */
@@ -218,14 +226,6 @@ button.slot:hover, button.slot:focus-visible { background: var(--tile3); filter:
 .quest.done { color: var(--text2); } .quest.done b { color: #7dff8a; } .quest.done .qb i { background: #3fcf5a; }
 .side #qnote, .freelayer #qnote { margin: 8px 0 0; }
 /* the shop */
-.shopgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.shopitem { display: flex; flex-direction: column; align-items: center; min-width: 0; }
-.shopitem small { margin-top: 3px; color: #ffd95a; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.shopitem.gone small { color: var(--text3); font-weight: 400; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-.shopitem .slot.no .ic { opacity: .45; }
-.shopitem .slot.selling { opacity: .4; }
-.shopgold { margin: 8px 0 0; font-size: 12.5px; color: var(--text2); }
-.shopgold b { color: #ffd95a; }
 .sell { margin-top: 0; background: #6b5012; border-color: #ffd95a; color: #fff3c9; font-weight: 700; }
 .sell:hover:not(:disabled) { background: #86661b; }
 .sell.sure { background: #8a2f22; border-color: #ff9a7a; }
@@ -543,3 +543,386 @@ body.arranging .page { padding-top: var(--hinth, 40px); }
 .duelrow span { color: var(--text3); font-size: 11.5px; white-space: nowrap; }
 .duelrow button { padding: 2px 10px; font-size: 12px; }
 #duelart { background: linear-gradient(#1d1812 0%, #2a2117 87%, #3a2c1b 87%, #241a10 100%); }
+
+/* the tabs at the top: Hero and Realm switch the boxes on this page, Wiki and Hall of Fame are pages of their own */
+.navtabs { display: flex; justify-content: center; gap: 4px; flex-wrap: wrap; margin: 0 auto; padding: 10px 10px 0; border-bottom: 2px solid var(--edge2); }
+.navtabs > button, .navtabs > a { padding: 7px 16px; font: 700 14px var(--head); letter-spacing: .3px; color: var(--text2); text-decoration: none;
+  background: var(--btn3); border: 1px solid var(--edge2); border-bottom: none; border-radius: 8px 8px 0 0; cursor: pointer; }
+.navtabs > button:hover, .navtabs > a:hover { color: #fff; background: var(--btn); }
+.navtabs > [aria-current] { color: var(--on-gold); background: var(--gold); border-color: var(--gold); }
+.navtabs > :focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+@media (max-width: 720px) { .navtabs .long { display: none; } }
+@media (max-width: 480px) { .navtabs { gap: 2px; padding: 8px 4px 0; } .navtabs > button, .navtabs > a { padding: 6px 5px; font-size: 12px; letter-spacing: 0; } }
+.ext .navtabs .long { display: none; }
+.ext .navtabs > button, .ext .navtabs > a { padding: 6px 7px; font-size: 12px; letter-spacing: 0; }
+/* Hero: everything but the realm's boxes */
+body.tab-hero .box:is([data-box="top"], [data-box="trialrec"], [data-box="battlelog"], [data-box="stmade"], [data-box="stnow"]) { display: none !important; }
+/* Realm: only its boxes, in a grid of their own over the whole width (the columns and the free layer step aside) */
+body.tab-realm .box:not([data-box="top"]):not([data-box="trialrec"]):not([data-box="battlelog"]):not([data-box="stmade"]):not([data-box="stnow"]) { display: none !important; }
+body.tab-realm .page { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)) !important; gap: 10px; align-items: start;
+  max-width: 1300px; margin: 0 auto; padding: 10px; position: static !important; }
+body.tab-realm .page > .wrap, body.tab-realm .mainbox, body.tab-realm .freelayer, body.tab-realm #tops:not(.hidden), body.tab-realm #side:not(.hidden) { display: contents !important; }
+body.tab-realm .box { position: relative !important; inset: auto !important; width: auto !important; height: auto !important; margin: 0 !important; }
+body.tab-realm .box > section { margin: 0; }
+body.tab-realm [data-box="top"] { order: 1; } body.tab-realm [data-box="battlelog"] { order: 2; } body.tab-realm [data-box="trialrec"] { order: 3; }
+body.tab-realm [data-box="stnow"] { order: 4; } body.tab-realm [data-box="stmade"] { order: 5; }
+
+/* ───────── the Shop tab: Copperpot's shop ─────────
+   Its own colours, whatever the page's theme: dark wood, red velvet, brass and parchment. The scene at the top is a
+   canvas (shopScene in panel.js); the counter's front under it holds the wares, each in an alcove with a price tag. */
+#shoptab { display: none; max-width: 960px; margin: 0 auto; padding: 4px 10px 90px;
+  --wood1: #6b4423; --wood2: #3e2412; --brass1: #f3d27a; --brass2: #a8761a; --parch1: #f1e4c0; --parch2: #d6be88; --ink: #3a2410;
+  --grain: repeating-linear-gradient(90deg, rgba(0,0,0,.1) 0 2px, transparent 2px 64px), repeating-linear-gradient(0deg, rgba(255,220,170,.035) 0 1px, transparent 1px 6px); }
+body.tab-shop #shoptab { display: block; }
+body.tab-shop .page, body.tab-shop #arrangehint { display: none !important; }
+/* a gold coin, for prices: "35 (coin)" */
+.coin { display: inline-block; width: .95em; height: .95em; vertical-align: -.12em; border-radius: 50%; border: 1px solid #8a5a0a;
+  background: radial-gradient(circle at 50% 50%, transparent 0 34%, rgba(138,90,10,.55) 35% 41%, transparent 42%),
+    radial-gradient(circle at 35% 30%, #fff3b0, #ffd24a 40%, #e0a024 75%, #b87a12);
+  box-shadow: 0 1px 1px rgba(0,0,0,.45), inset 0 -1px 1px rgba(120,70,0,.5); }
+/* The Counter: a board hung from the counter top on two ropes, its name burnt into the wood */
+.shoptab .woodsign { position: relative; display: table; margin: 16px auto 16px; padding: 7px 40px 8px; border: 3px solid #3a1e0a; border-radius: 8px;
+  font: 700 23px var(--head); letter-spacing: 1.5px; color: #2e1406; text-align: center;
+  background: radial-gradient(circle at 16px 50%, #f3d27a 0 3px, #5a3a0a 3.5px, transparent 4.5px), radial-gradient(circle at calc(100% - 16px) 50%, #f3d27a 0 3px, #5a3a0a 3.5px, transparent 4.5px),
+    repeating-linear-gradient(2deg, rgba(60,30,10,.13) 0 1px, transparent 1px 5px), linear-gradient(#c08850, #94602e 55%, #6e4220);
+  box-shadow: 0 5px 12px rgba(0,0,0,.6), inset 0 2px 0 rgba(255,225,170,.4), inset 0 -4px 8px rgba(0,0,0,.3);
+  text-shadow: 0 1px 0 rgba(255,215,150,.55), 0 -1px 0 rgba(0,0,0,.4), 0 0 6px rgba(120,40,0,.35); }
+.shoptab .woodsign::before { content: ''; position: absolute; left: 26px; right: 26px; top: -19px; height: 17px;
+  background: linear-gradient(90deg, #c8a868 0 3px, transparent 3px calc(100% - 3px), #c8a868 calc(100% - 3px)); }
+/* The Back Room: a crooked old plank nailed to the wall, its name painted on by hand */
+.shoptab .paintsign { position: relative; display: table; margin: 4px auto 16px; padding: 5px 34px 9px; transform: rotate(-2deg);
+  font: 700 25px "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive; letter-spacing: .5px; color: #f0e6cf; text-align: center;
+  background: radial-gradient(circle at 14px 50%, #c9ccd4 0 2.5px, #3a3a40 3px, transparent 4px), radial-gradient(circle at calc(100% - 14px) 45%, #c9ccd4 0 2.5px, #3a3a40 3px, transparent 4px),
+    repeating-linear-gradient(-1deg, rgba(255,255,255,.04) 0 2px, transparent 2px 7px), linear-gradient(#4a3a2e, #2a201a);
+  clip-path: polygon(0 8%, 5% 0, 60% 4%, 100% 0, 98% 100%, 40% 96%, 2% 100%);
+  filter: drop-shadow(0 4px 6px rgba(0,0,0,.8)); text-shadow: 1px 1px 0 rgba(0,0,0,.6), 0 0 2px rgba(255,240,210,.35); }
+.shoptab .paintsign::after { content: ''; position: absolute; left: 30px; right: 30px; bottom: 5px; height: 2px; border-radius: 2px; background: rgba(240,230,207,.55); transform: rotate(.6deg); }   /* a brush stroke under it */
+
+/* the scene */
+.shopstage { position: relative; border: 4px solid #2a1608; border-bottom: 0; border-radius: 14px 14px 0 0; overflow: hidden; background: #24140a; box-shadow: 0 6px 30px rgba(0,0,0,.6); }
+#shopcv { display: block; width: 100%; aspect-ratio: 960 / 290; }
+.shopsay { position: absolute; left: 57%; top: 27%; max-width: 23%; margin: 0; padding: 8px 12px; border-radius: 14px; background: #fff8e6; color: var(--ink);
+  font: 600 13px/1.3 var(--head); box-shadow: 0 3px 10px rgba(0,0,0,.5); animation: shopsay 4s ease-in-out infinite; }
+.shopsay::before { content: ''; position: absolute; left: -9px; top: 18px; border: 6px solid transparent; border-right: 11px solid #fff8e6; border-left: 0; }
+.shopsay:empty { display: none; }
+@keyframes shopsay { 50% { transform: translateY(-3px); } }
+.shopboard { position: absolute; right: 2.2%; top: 34%; width: 16%; min-width: 116px; padding: 7px 8px; border: 5px solid #6b4423; border-radius: 4px; text-align: center;
+  background: radial-gradient(ellipse at 40% 30%, #2f3a32, #18201a); box-shadow: 0 3px 8px rgba(0,0,0,.6), inset 0 0 12px rgba(0,0,0,.6); transform: rotate(-2deg);
+  color: #f4f1e4; font-family: "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive; }
+.shopboard small { display: block; font-size: 11px; opacity: .8; }
+.shopboard b { display: block; font-size: 17px; line-height: 1.2; }
+.shoppurse { position: absolute; left: 2%; bottom: 13%; display: flex; flex-direction: column; align-items: flex-start; margin: 0; padding: 5px 12px 5px 40px; border-radius: 20px;
+  background: rgba(20,10,4,.82); border: 1px solid #a8761a; box-shadow: 0 2px 8px rgba(0,0,0,.6); }
+.shoppurse .ic { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); font-size: 21px; }
+.shoppurse small { font-size: 10.5px; color: #d9c49a; }
+.shoppurse b { font-size: 15px; color: #ffd95a; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* the counter's front: dark wood with panels, the wares in its alcoves */
+.shopcounter { margin: 0 0 26px; padding: 14px 14px 18px; border: 4px solid #2a1608; border-top: 0; border-radius: 0 0 14px 14px;
+  background: var(--grain), linear-gradient(#5a3418, #3a1e0a); box-shadow: 0 10px 30px rgba(0,0,0,.6), inset 0 6px 10px rgba(0,0,0,.45); }
+.shoprow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.shoprow.shut { opacity: .45; filter: grayscale(.5); pointer-events: none; }
+.niche { display: flex; flex-direction: column; min-width: 0; --rc: #8a7a6a; }
+.alcove { position: relative; height: 150px; border-radius: 60px 60px 6px 6px; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 35%, #7a2236, #3a0c18 70%, #22060e); border: 5px solid #2a1608;
+  box-shadow: inset 0 0 22px rgba(0,0,0,.75), 0 0 0 2px #8a5a2a, 0 4px 10px rgba(0,0,0,.55); }
+.alcove::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(90deg, rgba(0,0,0,.12) 0 3px, transparent 3px 14px); mix-blend-mode: multiply; }
+.alcove .glow { position: absolute; left: 50%; top: 52%; width: 150px; height: 150px; transform: translate(-50%, -50%); border-radius: 50%;
+  background: radial-gradient(circle, var(--rc), transparent 65%); opacity: .55; animation: wareglow 3.2s ease-in-out infinite; }
+@keyframes wareglow { 50% { opacity: .3; transform: translate(-50%, -50%) scale(.9); } }
+.alcove .stand { position: absolute; left: 50%; bottom: 12px; width: 92px; height: 20px; transform: translateX(-50%); border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 30%, var(--brass1), var(--brass2) 70%, #5a3a0a); box-shadow: 0 6px 8px rgba(0,0,0,.6); }
+.alcove .slot.ware { position: absolute; left: 50%; top: 26px; width: 76px; height: 76px; margin-left: -38px; z-index: 1; border-radius: 10px; animation: warefloat 3.2s ease-in-out infinite; }
+.alcove .slot.ware:hover { transform: scale(1.08); animation-play-state: paused; }
+.alcove .slot.ware .ic { font-size: 30px; line-height: 52px; }
+.alcove .slot.ware .pw { font-size: 12px; }
+.alcove .slot.ware.no .ic { opacity: .55; }
+.alcove .slot.ware.selling { opacity: .4; }
+@keyframes warefloat { 50% { translate: 0 -6px; } }
+.alcove .tag { position: absolute; right: 8px; top: 22px; z-index: 2; min-width: 58px; padding: 6px 9px 6px 15px; text-align: center; color: var(--ink);
+  background: linear-gradient(var(--parch1), var(--parch2)); clip-path: polygon(10px 0, 100% 0, 100% 100%, 10px 100%, 0 50%);
+  transform: rotate(8deg); transform-origin: 0 50%; font-family: "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive; filter: drop-shadow(0 2px 2px rgba(0,0,0,.6)); }
+.alcove .tag::before { content: ''; position: absolute; left: 5px; top: 50%; width: 4px; height: 4px; margin-top: -2px; border-radius: 50%; background: #3a2410; }
+.alcove .tag b { display: block; font-size: 20px; line-height: 1.05; white-space: nowrap; }
+.alcove .tag .coin { width: .8em; height: .8em; margin-left: 1px; vertical-align: -.06em; }
+.alcove .tag.short b { color: #9a2a1a; }
+.cabinet .alcove .tag { z-index: 4; }
+.alcove .nothing { position: absolute; inset: 0; display: grid; place-items: center; font-size: 30px; color: rgba(255,255,255,.2); }
+.alcove .stamp { position: absolute; left: 50%; top: 46%; z-index: 2; padding: 2px 12px; transform: translate(-50%, -50%) rotate(-14deg); border: 3px solid #e0402a; border-radius: 6px;
+  color: #e0402a; font: 900 24px var(--head); letter-spacing: 3px; background: rgba(40,8,8,.35); box-shadow: inset 0 0 0 2px rgba(224,64,42,.35); }
+.niche.gone .glow { display: none; }
+.plate { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 46px; width: 100%; min-width: 0; margin-top: 8px; padding: 6px 8px; border: 1px solid #1a0c04; border-radius: 5px;
+  background: linear-gradient(#2a1608, #1a0c04); box-shadow: inset 0 1px 0 rgba(255,220,160,.12), 0 2px 4px rgba(0,0,0,.5); color: #d9c49a; font: inherit; text-align: center; }
+button.plate:hover { background: linear-gradient(#3a2010, #22120a); }
+.plate b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 14px var(--head); }
+.plate span { font-size: 11.5px; color: #b8a07a; }
+.plate b:only-child { padding: 3px 0; font-size: 15px; }
+
+/* the back room: a stone wall, a curtain on each side, and barred cabinets */
+.backroom { position: relative; margin: 0 0 26px; padding: 16px 44px 20px; border: 4px solid #1a1612; border-radius: 14px; overflow: hidden;
+  background: repeating-linear-gradient(0deg, transparent 0 38px, rgba(0,0,0,.45) 38px 41px), repeating-linear-gradient(90deg, transparent 0 74px, rgba(0,0,0,.35) 74px 77px),
+    radial-gradient(ellipse at 50% 20%, #3e3a36, #1e1b18 80%); box-shadow: inset 0 0 50px rgba(0,0,0,.8), 0 8px 24px rgba(0,0,0,.6); }
+.backroom::before, .backroom::after { content: ''; position: absolute; top: 0; bottom: 0; width: 36px; z-index: 0;
+  background: repeating-linear-gradient(90deg, #5a0e1c 0 6px, #8a1a2e 6px 11px, #4a0a16 11px 14px); box-shadow: 0 0 14px rgba(0,0,0,.8); }
+.backroom::before { left: 0; border-radius: 0 0 30px 0; } .backroom::after { right: 0; border-radius: 0 0 0 30px; }
+.backroom > * { position: relative; z-index: 1; }
+.cabinet .alcove { border-radius: 6px; border-color: #1a0c04; background: radial-gradient(ellipse at 50% 35%, #1e3a4a, #0c1a24 70%, #060c12); }
+.cabinet .bars { position: absolute; inset: 0; z-index: 3; pointer-events: none;
+  background: repeating-linear-gradient(90deg, transparent 0 15px, #3a3a40 15px 17px, #8a8a96 17px 19px, #2a2a30 19px 21px),
+    linear-gradient(transparent 22px, #2a2a30 22px 26px, transparent 26px calc(100% - 26px), #2a2a30 calc(100% - 26px) calc(100% - 22px), transparent 0); }
+.cabinet .padlock { position: absolute; left: 50%; top: 84%; z-index: 4; transform: translate(-50%, -50%); font-size: 30px; filter: drop-shadow(0 2px 3px #000); pointer-events: none; }
+.niche.locked .slot.ware { filter: grayscale(.7) brightness(.7); }
+.niche.locked .glow { opacity: .2; animation: none; }
+.keynote { position: relative; margin: 0 6px 10px; padding: 6px 9px 7px; color: var(--ink); background: linear-gradient(var(--parch1), var(--parch2)); border-radius: 2px;
+  box-shadow: 0 3px 6px rgba(0,0,0,.55); transform: rotate(-1.2deg); }
+.niche:nth-child(2) .keynote { transform: rotate(1deg); }
+.keynote::before { content: ''; position: absolute; left: 50%; top: -4px; width: 9px; height: 9px; margin-left: -4px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ff8a7a, #9a1a12); box-shadow: 0 1px 2px #000; }
+.keynote b { display: block; font: 700 13px var(--head); }
+.keynote span { display: block; font-size: 11.5px; color: #5a3a1a; }
+.keynote.got { background: linear-gradient(#e6f0c8, #b8cc88); }
+.keynote.got span { color: #2a5a1a; font-weight: 700; }
+.keybar { display: block; height: 5px; margin-top: 4px; border-radius: 3px; background: rgba(60,30,10,.25); overflow: hidden; }
+.keybar i { display: block; height: 100%; background: linear-gradient(90deg, var(--brass2), #ffd95a); }
+
+/* the Mystery Box: on a pedestal under a spotlight, with its notice nailed beside it */
+.mbox { display: grid; grid-template-columns: 230px 1fr; align-items: center; gap: 18px; margin: 0 0 26px; padding: 16px; border: 4px solid #2a1608; border-radius: 14px;
+  background: radial-gradient(ellipse at 15% 100%, rgba(217,166,255,.18), transparent 50%), linear-gradient(#1a0e24, #0a060e); box-shadow: 0 8px 24px rgba(0,0,0,.6); }
+.mbox.locked { background: linear-gradient(#18181c, #0a0a0c); }
+.mboxart { position: relative; }
+.mboxart::before { content: ''; position: absolute; left: 50%; top: -16px; width: 190px; height: 100%; transform: translateX(-50%); pointer-events: none;
+  background: linear-gradient(rgba(255,240,200,.14), transparent 80%); clip-path: polygon(38% 0, 62% 0, 100% 100%, 0 100%); }
+.mbox.locked .mboxart::before { display: none; }
+.mboxart canvas { display: block; width: 100%; max-width: 230px; aspect-ratio: 1; margin: 0 auto; }
+.notice { position: relative; padding: 14px 16px 12px; color: var(--ink); background: linear-gradient(170deg, var(--parch1), var(--parch2)); border-radius: 3px;
+  box-shadow: 0 4px 12px rgba(0,0,0,.6), inset 0 0 30px rgba(120,80,20,.25); }
+.notice::before, .notice::after { content: ''; position: absolute; top: 7px; width: 8px; height: 8px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #c9ccd4, #4a4a52); box-shadow: 0 1px 2px #000; }
+.notice::before { left: 7px; } .notice::after { right: 7px; }
+.notice h2 { margin: 0 0 6px; font: 800 30px/1.1 var(--head); letter-spacing: 1px; text-transform: uppercase;
+  background: linear-gradient(100deg, #4a1a6a 0%, #8a2ad0 30%, #d9a521 45%, #fff0b0 50%, #d9a521 55%, #8a2ad0 70%, #4a1a6a 100%); background-size: 250% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 1px 0 rgba(255,250,230,.8)) drop-shadow(0 2px 3px rgba(74,26,106,.35)); animation: mboxshine 5s linear infinite; }
+.notice h2 small { display: block; font-size: 13px; letter-spacing: 6px; }
+@keyframes mboxshine { from { background-position: 125% 0; } to { background-position: -125% 0; } }
+.notice > p.dim { margin: 0 0 8px; font-size: 12.5px; color: #5a3a1a; }
+.mbox.locked .notice h2 { background: none; color: #4a4a4a; filter: none; animation: none; }
+.mboxstate p { margin: 0 0 4px; }
+.mboxstate .big { font-size: 15px; font-weight: 700; color: var(--ink); }
+.mboxstate .num { color: #6a2a9a; }
+.mboxstate .top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 6px 0 4px; font-size: 14px; }
+.mboxstate .top .gold { font: 800 24px var(--head); color: #7a4a00; text-shadow: 0 1px 0 rgba(255,240,190,.8); }
+.bidder { position: relative; overflow: hidden; padding: 3px 14px 4px; border: 1px solid #d9a521; border-radius: 5px; font: italic 700 17px var(--head); letter-spacing: .6px; color: #ffe9a8;
+  background: linear-gradient(#6a2a9a, #2a1048); box-shadow: 0 0 10px rgba(180,92,255,.55), inset 0 1px 0 rgba(255,255,255,.3), inset 0 -2px 4px rgba(0,0,0,.4);
+  text-shadow: 0 0 6px rgba(255,217,90,.9), 0 1px 0 #2a1048; }
+.bidder::after { content: ''; position: absolute; top: 0; bottom: 0; left: -40%; width: 30%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.45), transparent); transform: skewX(-20deg); animation: biddershine 3.2s ease-in-out infinite; }
+@keyframes biddershine { 0%, 55% { left: -40%; } 100% { left: 130%; } }
+.bidder.mine { border-color: #8aff7a; background: linear-gradient(#2a7a3a, #0e3a18); box-shadow: 0 0 10px rgba(100,255,120,.55), inset 0 1px 0 rgba(255,255,255,.3); }
+.mboxstate .small, .mboxstate .dim { font-size: 11.5px; color: #6a4a2a; }
+.notice .cmdlabel { margin-top: 8px; color: #4a2a0a; }
+.notice .pick { background: rgba(60,30,10,.12); border-color: rgba(60,30,10,.35); }
+#mboxgo { font-weight: 700; padding: 6px 16px; }
+#mboxgo:not(:disabled) { background: linear-gradient(#6a3aa0, #3a1a60); border-color: #d9a6ff; }
+#mboxgo:disabled { opacity: .45; cursor: default; }
+#shopmsg { margin-top: 6px; text-align: left; color: #4a2a0a; }
+#shopmsg.bad { color: #9a2a1a; }
+#shopmsg:empty { display: none; }
+.mboxlast { margin-top: 10px; padding-top: 8px; border-top: 1px dashed rgba(60,30,10,.4); }
+.mboxlast:empty { display: none; }
+.mboxlast p { margin: 4px 0 0; }
+.mboxlast .dim { color: #6a4a2a; }
+.lastwin { display: flex; align-items: center; gap: 10px; margin-top: 2px; font-size: 13px; }
+.lastwin .gold { font: 800 20px var(--head); color: #7a4a00; text-shadow: 0 1px 0 rgba(255,240,190,.8); }
+.lastwin .bidder { font-size: 15px; }
+.winshead { display: block; margin-bottom: 2px; font: 700 11px var(--body); letter-spacing: 2px; text-transform: uppercase; color: #6a4a2a; }
+.lastwin + .lastwin { padding-top: 4px; border-top: 1px dotted rgba(60,30,10,.25); }
+.lastwin .slot { width: 44px; height: 44px; flex: none; }
+.lastwin b.rname { padding: 0 6px; border-radius: 4px; background: #2a1608; }   /* a rarity colour reads on dark, not on parchment */
+
+/* Copperpot's ledger: the season's road */
+.ledger { padding: 14px 16px; color: var(--ink); background: linear-gradient(var(--parch1), var(--parch2)); border-radius: 4px; box-shadow: 0 4px 12px rgba(0,0,0,.6), inset 0 0 40px rgba(120,80,20,.3);
+  border-left: 14px solid #8a5a2a; border-right: 14px solid #8a5a2a; }
+.ledger h2 { margin: 0 0 8px; font: 700 17px var(--head); color: #4a2a0a; }
+.ledger h2 small { margin-left: 6px; font: 400 12px var(--body); color: #6a4a2a; }
+.shopseason { display: flex; flex-wrap: wrap; gap: 8px; }
+.shopseason > div { flex: 1 1 120px; padding: 5px 9px; border: 1px dashed rgba(60,30,10,.4); border-radius: 4px; opacity: .55; }
+.shopseason small { display: block; font-size: 11px; color: #6a4a2a; }
+.shopseason b { display: inline-block; margin-top: 2px; padding: 1px 7px; border-radius: 4px; background: #2a1608; font: 700 13px var(--head); }
+.shopseason .on { opacity: 1; border-style: solid; background: rgba(255,255,255,.25); }
+.shopseason .on small::before { content: '✔ '; color: #2a6a1a; }
+.shopseason .sday { flex: 0 0 auto; opacity: 1; background: #4a2a0a; border: 0; }
+.shopseason .sday small { color: #d9c49a; } .shopseason .sday small::before { content: none; }
+.shopseason .sday b { padding: 0; background: none; color: #ffd95a; font-size: 16px; }
+
+@media (max-width: 720px) {
+  .shoprow { grid-template-columns: minmax(0, 360px); justify-content: center; gap: 18px; }
+  .backroom { padding: 14px 30px 16px; } .backroom::before, .backroom::after { width: 22px; }
+  .shopsay { position: static; max-width: none; margin: 0; border-radius: 0; animation: none; } .shopsay::before { display: none; }
+  .shopboard { top: 6px; right: 6px; width: auto; min-width: 0; padding: 3px 7px; border-width: 3px; } .shopboard b { font-size: 13px; } .shopboard small { font-size: 9px; }
+  .shoppurse { left: 6px; top: 6px; bottom: auto; padding: 3px 10px 3px 32px; } .shoppurse .ic { font-size: 16px; } .shoppurse b { font-size: 13px; }
+}
+@media (max-width: 560px) { .mbox { grid-template-columns: 1fr; } .mboxart canvas { max-width: 170px; } }
+
+/* ───────── the Sacrifice and Enchant tabs: the Ember Shrine and Elowen's Arcanum ─────────
+   Rooms like Copperpot's shop, each in its own colours whatever the page's theme. The scenes at the top are canvases
+   (shrineScene and studyScene in panel.js) with the keeper's words over them; the rest of the room is under them. */
+#altar, #ench { display: none; max-width: 960px; margin: 0 auto; padding: 4px 10px 90px; }
+#altar { --stone1: #3a2c28; --stone2: #1a1210; --ember: #ff7a2a; --iron: #2a2428; }
+#ench { --vel1: #2a1a48; --vel2: #120a24; --silver: #c8d0ec; --star: #b48aff; }
+body.tab-altar #altar, body.tab-ench #ench { display: block; }
+body.tab-altar .page, body.tab-altar #arrangehint, body.tab-ench .page, body.tab-ench #arrangehint { display: none !important; }
+.altar .plaque, .ench .plaque { position: relative; display: table; margin: 0 auto 14px; text-align: center; }
+/* the shrine: an iron plate hung on two chains, its letters cut through to the fire behind */
+.altar .plaque { margin-top: 14px; padding: 8px 38px 9px; border: 2px solid #1a1214; border-radius: 4px; font: 800 21px var(--head); letter-spacing: 3px; text-transform: uppercase;
+  color: #ffb050; background: radial-gradient(circle at 14px 50%, #8a7a76 0 3px, #2a2224 3.5px, transparent 4.5px), radial-gradient(circle at calc(100% - 14px) 50%, #8a7a76 0 3px, #2a2224 3.5px, transparent 4.5px),
+    repeating-linear-gradient(90deg, rgba(255,255,255,.025) 0 1px, transparent 1px 4px), linear-gradient(#3e3436, #1e181a);
+  box-shadow: 0 4px 12px rgba(0,0,0,.7), 0 0 22px rgba(255,100,20,.25), inset 0 1px 0 rgba(255,255,255,.12), inset 0 -3px 6px rgba(0,0,0,.5);
+  text-shadow: 0 0 6px #ff6a1a, 0 0 14px rgba(255,90,20,.8), 0 1px 0 #3a0a00; animation: emberglow 3s ease-in-out infinite; }
+.altar .plaque::before { content: ''; position: absolute; left: 22px; right: 22px; top: -16px; height: 14px;
+  background: repeating-linear-gradient(#6a6a72 0 4px, transparent 4px 6px) 0 0 / 4px 100% no-repeat, repeating-linear-gradient(#6a6a72 0 4px, transparent 4px 6px) 100% 0 / 4px 100% no-repeat; }
+@keyframes emberglow { 50% { text-shadow: 0 0 4px #ff6a1a, 0 0 9px rgba(255,90,20,.55), 0 1px 0 #3a0a00; color: #ff9a3a; } }
+/* the study: a violet ribbon for the vials, a stitched leather patch on the satchel, and an illuminated title for the book */
+.ench .vialshelf .plaque { padding: 6px 46px 8px; font: italic 700 20px var(--head); letter-spacing: 1px; color: #fff;
+  background: linear-gradient(#7a5ad8, #4a2a9a); clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 50%, 100% 100%, 0 100%, 16px 50%);
+  text-shadow: 0 0 8px rgba(220,200,255,.9), 0 1px 0 #2a1060; filter: drop-shadow(0 3px 6px rgba(0,0,0,.6)); }
+.ench .vialshelf .plaque::before { content: ''; position: absolute; inset: 3px 18px; border-top: 1px solid rgba(255,255,255,.35); border-bottom: 1px solid rgba(255,255,255,.35); }
+.ench .satchel .plaque { padding: 7px 26px 8px; border-radius: 10px; font: 700 19px var(--head); letter-spacing: 1px; color: #3a1e0a;
+  background: radial-gradient(ellipse at 30% 20%, rgba(255,230,180,.25), transparent 60%), linear-gradient(#c08a52, #8a5a2c);
+  outline: 2px dashed rgba(60,30,10,.55); outline-offset: -6px; box-shadow: 0 3px 8px rgba(0,0,0,.6), inset 0 -3px 6px rgba(0,0,0,.25);
+  text-shadow: 0 1px 0 rgba(255,220,170,.6), 0 -1px 0 rgba(0,0,0,.3); }
+.ench .grimoire .plaque { padding: 0 34px 2px; font: 800 30px var(--head); letter-spacing: 2px; text-transform: uppercase;
+  background: linear-gradient(100deg, #a8761a, #f3d27a 30%, #fff6d0 45%, #f3d27a 60%, #a8761a); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 2px 0 #3a1e08) drop-shadow(0 0 10px rgba(243,210,122,.35)); }
+.ench .grimoire .plaque::before, .ench .grimoire .plaque::after { content: '✦'; position: absolute; top: 50%; transform: translateY(-50%); font-size: 18px; color: #d9a521; -webkit-text-fill-color: #d9a521; }
+.ench .grimoire .plaque::before { left: 4px; } .ench .grimoire .plaque::after { right: 4px; }
+
+/* the scene and the keeper's words */
+.altarstage { position: relative; display: flex; flex-direction: column; border: 4px solid var(--iron, #1c1430); border-radius: 14px; overflow: hidden; background: #050305; box-shadow: 0 6px 30px rgba(0,0,0,.6), 0 0 24px rgba(255, 80, 20, .16); }
+.enchstage { border-color: #2a2044; box-shadow: 0 6px 30px rgba(0,0,0,.6), 0 0 26px rgba(150, 100, 255, .2); }
+#altarcv { display: block; width: 100%; aspect-ratio: 960 / 420; }
+#enchcv { display: block; width: 100%; aspect-ratio: 960 / 400; }
+.keepsay { position: absolute; margin: 0; padding: 8px 12px; border-radius: 14px; font: 600 13px/1.3 var(--head); box-shadow: 0 3px 10px rgba(0,0,0,.6); animation: shopsay 4s ease-in-out infinite; }
+.keepsay:empty { display: none; }
+.keepsay::before { content: ''; position: absolute; border: 7px solid transparent; }
+#altarsay { left: 23%; top: 15%; max-width: 21%; background: #2a1410; color: #ffe2c0; border: 1px solid #ff8a3a; box-shadow: 0 3px 10px rgba(0,0,0,.6), 0 0 12px rgba(255,110,30,.35); }
+#altarsay::before { left: 14px; bottom: -14px; border-top-color: #ff8a3a; }
+#enchsay { right: 21%; top: 20%; max-width: 21%; background: #f4f0ff; color: #24143e; border: 1px solid #b48aff; box-shadow: 0 3px 10px rgba(0,0,0,.6), 0 0 12px rgba(180,140,255,.4); }
+#enchsay::before { right: -14px; top: 16px; border-left-color: #b48aff; }
+.altarcap { position: absolute; left: 0; right: 0; bottom: 8px; padding: 0 12px; text-align: center; pointer-events: none; text-shadow: 0 1px 3px #000, 0 0 10px #000; }
+.altarcap b { display: block; font-size: 19px; }
+.altarcap span { display: block; font-size: 13px; color: #e9e1cf; }
+
+/* the rite: three steps carved under the scene */
+.rite { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 14px; padding: 10px 12px; list-style: none; counter-reset: rite; border-radius: 0 0 12px 12px; }
+.rite li { position: relative; padding: 4px 4px 4px 38px; font-size: 12.5px; line-height: 1.35; counter-increment: rite; }
+.rite li::before { content: counter(rite); position: absolute; left: 0; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font: 700 15px var(--head); }
+.rite b { display: block; font: 700 14px var(--head); }
+.altar .rite { background: linear-gradient(#2a1e1c, #1a1210); border: 1px solid #4a3a34; border-top: 0; color: #d9c4b0; }
+.altar .rite b { color: #ffb070; }
+.altar .rite li::before { background: radial-gradient(#ff9a3a, #8a2a0a); color: #2a0a04; box-shadow: 0 0 10px rgba(255,110,30,.6); }
+.ench .rite { background: linear-gradient(#1c1432, #0e0a1c); border: 1px solid #3a2a5a; border-top: 0; color: #cfc6ea; }
+.ench .rite b { color: #d9c4ff; }
+.ench .rite li::before { background: radial-gradient(#f4f0ff, #8a6ad8); color: #1a1030; box-shadow: 0 0 10px rgba(180,140,255,.6); }
+
+/* the hero's choice and the button, floating at the bottom of the screen once it is ready */
+.altarheroes { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-bottom: 10px; }
+.altarheroes:empty { display: none; }
+.altchip { font-size: 13px; padding: 5px 12px; border-radius: 16px; }
+.altar .altchip { background: #2a1c18; border-color: #5a443a; } .ench .altchip { background: #1c1432; border-color: #4a3a6a; }
+.altchip[aria-pressed="true"] { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset, 0 0 10px rgba(255,210,120,.35); }
+.altarctl { position: sticky; bottom: 10px; z-index: 5; margin: 14px auto 0; max-width: 520px; border-radius: 12px; }   /* last in the room, so it floats over the lists */
+.altarctl.ready, .altarctl:has(.playmsg:not(:empty)) { padding: 8px; background: rgba(10,6,8,.92); box-shadow: 0 4px 20px rgba(0,0,0,.7); }
+.ench .altarctl.ready, .ench .altarctl:has(.playmsg:not(:empty)) { background: rgba(10,6,22,.94); }
+.altarctl .playmsg:empty { display: none; }
+#altargo, #enchgo { font-size: 16px; }
+#altargo:not(:disabled) { background: linear-gradient(#8a2a12, #4a1208); border-color: #ff7a2a; box-shadow: 0 0 14px rgba(255, 110, 30, .45); }
+#enchgo:not(:disabled) { background: linear-gradient(#4a2a8a, #24124a); border-color: #b48aff; box-shadow: 0 0 14px rgba(160, 110, 255, .5); }
+#altargo:disabled, #enchgo:disabled { opacity: .45; cursor: default; }
+
+/* the offerings: the bag on stone ledges */
+.offerings { padding: 16px 18px 12px; border-radius: 14px; border: 3px solid #2a1e1c;
+  background: radial-gradient(ellipse at 50% 0%, rgba(255,110,30,.12), transparent 60%), repeating-linear-gradient(0deg, rgba(0,0,0,.25) 0 2px, transparent 2px 40px), repeating-linear-gradient(90deg, rgba(0,0,0,.18) 0 2px, transparent 2px 92px), linear-gradient(#2e221e, #1a1210);
+  box-shadow: inset 0 0 40px rgba(0,0,0,.6), 0 6px 20px rgba(0,0,0,.5); }
+.altgrp { position: relative; margin: 0 0 14px; padding: 8px 10px 14px; border-radius: 8px; background: rgba(0,0,0,.28); }
+.altgrp::after { content: ''; position: absolute; left: -4px; right: -4px; bottom: -4px; height: 10px; border-radius: 3px; background: linear-gradient(#5a4840, #2a1e1a); box-shadow: 0 3px 6px rgba(0,0,0,.6); }
+.altgrp h3 { display: inline-block; margin: 0 0 8px; padding: 1px 10px; border-radius: 4px; background: #140c0a; font-size: 14px; }
+.altneed { display: inline-flex; gap: 4px; margin-left: 8px; vertical-align: 2px; }
+.altneed i { width: 9px; height: 9px; border-radius: 50%; background: #3a2a26; box-shadow: inset 0 1px 2px rgba(0,0,0,.7); }
+.altneed i.lit { background: radial-gradient(circle at 40% 35%, #fff0a0, #ff8a2a 50%, #a82a0a); box-shadow: 0 0 6px #ff6a1a; }
+.alttile.no { opacity: .35; filter: grayscale(.6); }
+.itgrid .alttile.on { outline: 2px solid #ff7a2a; outline-offset: 2px; box-shadow: 0 0 16px #ff7a2a !important; }
+.altarbag > p.dim, .altrule { color: #c9a890; font-size: 12px; text-align: center; }
+
+/* the vial shelf: the viewer's elementals on a wooden shelf */
+.vialshelf { margin: 0 0 12px; }
+.enchelems { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 6px; margin: 0; padding: 10px 8px 18px; border-radius: 10px 10px 4px 4px;
+  background: radial-gradient(ellipse at 50% 100%, rgba(180,140,255,.18), transparent 70%), linear-gradient(#140c22, #0a0614); border: 3px solid #3a2618; border-bottom: 0;
+  box-shadow: inset 0 0 30px rgba(0,0,0,.7); }
+.enchelems::after { content: ''; position: absolute; left: -10px; right: -10px; bottom: -6px; height: 14px; border-radius: 3px; background: linear-gradient(#8a5a32, #4a2c14); box-shadow: 0 4px 8px rgba(0,0,0,.6); }
+.edrop { display: flex; flex-direction: column; align-items: center; width: 64px; }
+.edrop canvas { width: 56px; height: 68px; }
+.edrop b { font: 700 18px var(--head); color: #fff; line-height: 1.1; text-shadow: 0 0 8px rgba(190, 160, 255, .6); }
+.edrop span { font-size: 11px; font-weight: 700; }
+.edrop.none canvas { opacity: .35; filter: saturate(.5); } .edrop.none b { color: #8a80a0; text-shadow: none; }
+.edrop.gap { margin-left: 14px; }
+
+/* the satchel: the hero's items on leather */
+.satchel { margin: 0 0 16px; padding: 14px 16px 16px; border-radius: 14px; border: 2px dashed rgba(230,200,150,.35); outline: 6px solid #4a2e1a;
+  background: radial-gradient(ellipse at 50% 0%, rgba(255,220,170,.08), transparent 70%), linear-gradient(#5a3a22, #3a2414); box-shadow: 0 6px 20px rgba(0,0,0,.5), inset 0 0 30px rgba(0,0,0,.45); }
+.satchel .itgrid > p.dim { color: #e0c8a8; }
+.enctile { position: relative; }
+.enctile.no { opacity: .35; filter: grayscale(.6); }
+.enctile .lb { position: absolute; left: 2px; top: 2px; font-size: 9px; padding: 0 3px; border-radius: 3px; background: rgba(0, 0, 0, .7); color: #c8c0d8; }
+.slot .ebadge { position: absolute; right: -7px; bottom: -7px; width: 17px; height: 17px; border-radius: 50%; background: #120c1c; border: 1.5px solid var(--ec);
+  color: var(--ec); font-size: 11px; line-height: 14px; text-align: center; text-shadow: 0 0 5px var(--ec); box-shadow: 0 0 7px var(--ec); pointer-events: none; z-index: 1; }
+.slot.enchd { box-shadow: 0 0 10px var(--ec), inset 0 0 12px var(--ec) !important; }
+.itgrid .enctile.on { outline: 2px solid #c9a8ff; outline-offset: 2px; }
+
+/* the grimoire: an open book of night-blue pages with silver ink */
+.grimoire { padding: 14px 14px 18px; border-radius: 14px; background: linear-gradient(#3a1e12, #24120a); border: 3px solid #5a3420; box-shadow: 0 6px 24px rgba(0,0,0,.6), inset 0 0 0 2px #c9a24a; }
+.gbook { position: relative; display: grid; grid-template-columns: 1fr 1fr; }
+.gbook::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 26px; transform: translateX(-50%); pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(0,0,0,.55) 45%, rgba(0,0,0,.55) 55%, transparent); }
+.gpage { padding: 12px 18px 14px; background: radial-gradient(ellipse at 50% 30%, #1e1838, #110c22); box-shadow: inset 0 0 30px rgba(0,0,0,.6); }
+.gbook .gpage:first-child { border-radius: 10px 2px 2px 10px; padding-right: 22px; } .gbook .gpage:last-child { border-radius: 2px 10px 10px 2px; padding-left: 22px; }
+.gpage.gilded { margin-top: 12px; border-radius: 10px; background: radial-gradient(ellipse at 50% 0%, rgba(255,128,0,.14), transparent 70%), linear-gradient(#24160e, #140c08); border: 1px solid #c9a24a; }
+.enchtier { margin: 0 0 8px; font: 700 14px var(--head); letter-spacing: 1.5px; text-transform: uppercase; text-align: center; }
+.enchtier::before, .enchtier::after { content: '✦'; margin: 0 8px; opacity: .7; }
+.enchtier.minor { color: #1eff00; } .enchtier.greater { color: #4aa3ff; } .enchtier.legendary { color: #ff8000; }
+.rlist { display: flex; flex-direction: column; gap: 6px; }
+.rlist.rrow { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+.rcard { display: block; width: 100%; text-align: left; padding: 7px 9px; border-radius: 6px; background: rgba(255,255,255,.035); border: 1px solid rgba(200,208,236,.16);
+  color: #e8e0ff; font: inherit; cursor: pointer; transition: border-color .15s, box-shadow .15s, transform .15s, background .15s; }
+.rcard:hover { border-color: #8a72c0; background: rgba(180,140,255,.08); transform: translateY(-1px); }
+.rcard.minor { border-left: 3px solid #1eff00; } .rcard.greater { border-left: 3px solid #4aa3ff; } .rcard.legendary { border-left: 3px solid #ff8000; background: rgba(255,128,0,.05); }
+.rcard.sel { border-color: #c9a8ff; background: rgba(180,140,255,.14); box-shadow: 0 0 0 1px #c9a8ff inset, 0 0 16px rgba(180, 130, 255, .45); }
+.rcard.nofit { opacity: .45; }
+.rcard.locked { cursor: default; opacity: .5; padding: 4px 9px; background: repeating-linear-gradient(135deg, rgba(255,255,255,.02) 0 8px, transparent 8px 16px); transform: none; }
+.rcard.locked .rtop { justify-content: flex-start; align-items: center; gap: 8px; }
+.rcard.locked .rtop b { color: #9a90b8; font-style: italic; font-size: 13px; }
+.rseal { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; font: 700 11px var(--head); color: #cfc6ea; background: radial-gradient(circle at 35% 30%, #5a4a8a, #2a1f4a); border: 1px solid #6a5aa0; }
+.rtop { display: flex; justify-content: space-between; gap: 6px; align-items: baseline; }
+.rtop b { font-size: 14px; }
+.rslot { font-size: 11px; color: #a8a0c0; white-space: nowrap; }
+.rfx { font-size: 12px; margin: 2px 0 3px; color: #e8e0ff; }
+.rcost { display: flex; flex-wrap: wrap; gap: 2px 8px; }
+.rc { display: inline-flex; align-items: center; gap: 1px; font-size: 12px; font-weight: 700; }
+.rc img { width: 15px; height: 19px; }
+.rc.no { color: #ff7a6a; }
+.rby { font-size: 11px; color: #a8a0c0; font-style: italic; margin-top: 2px; }
+
+@media (max-width: 760px) {
+  .gbook { grid-template-columns: 1fr; } .gbook::after { display: none; }
+  .gbook .gpage:first-child { border-radius: 10px 10px 2px 2px; padding-right: 18px; } .gbook .gpage:last-child { border-radius: 2px 2px 10px 10px; padding-left: 18px; border-top: 1px dashed rgba(200,208,236,.2); }
+  .rite { grid-template-columns: 1fr; gap: 4px; }
+  .enchelems { gap: 4px 2px; }
+  .edrop { width: 50px; } .edrop canvas { width: 44px; height: 54px; } .edrop b { font-size: 15px; } .edrop span { font-size: 10px; } .edrop.gap { margin-left: 0; }
+}
+@media (max-width: 640px) {
+  #altarcv { aspect-ratio: 640 / 420; } #enchcv { aspect-ratio: 480 / 400; }
+  .keepsay { position: static; order: -1; max-width: none !important; border-radius: 0; border-width: 0 0 1px; animation: none; } .keepsay::before { display: none; }
+  #altarsay::after { content: ' — Brother Cinder'; font-weight: 400; opacity: .7; } #enchsay::after { content: ' — Elowen'; font-weight: 400; opacity: .7; }
+  .offerings, .satchel, .grimoire { padding-left: 10px; padding-right: 10px; }
+}
+@media (max-width: 480px) { .altarcap b { font-size: 15px; } .altarcap span { font-size: 11px; } }
+@media (max-width: 480px) { .navtabs .ico { display: none; } }
+.ext .navtabs .ico { display: none; }
+
+.emptymsg a { color: var(--gold); }

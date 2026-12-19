@@ -68,7 +68,7 @@ const RARITY = {
   // req = the hero level needed to wear it. A hero below it can still win the item: it waits in the bag.
   // Level 10 is about 12 Medium boss kills (1,800 XP), level 15 about 23 (3,675 XP).
   legendary: { name: 'Legendary', color: '#ff9a2e', power: [32, 40], tier: 4, req: 10, gold: 12 },
-  // Mythic items only drop from the Mythic boss. They are drawn like legendaries (tier 4) and always teach a skill.
+  // Mythic items only drop from the Mythic boss. They are drawn like legendaries (tier 4).
   mythic:    { name: 'Mythic',    color: '#ff3b5c', power: [46, 54], tier: 4, beam: 5, req: 15, gold: 20 },
   // Unique items are one of a kind and made by hand (UNIQUES below): only a Mythic boss drops them, now and then.
   unique:    { name: 'Unique',    color: '#2ff5c4', power: [56, 62], tier: 4, beam: 5, req: 15, gold: 40 },
@@ -105,27 +105,101 @@ const UNIQUES = {
   rootsong: { name: 'Rootsong', slot: 'weapon', cls: 'druid', type: 'staff', style: 1, tint: 2, fx: 'venom', extra: ['haste', 'cdmg'], proc: 'grove', chance: 12, word: 'Treant!',
     text: v => `${v}% chance with every attack or heal to call a treant that fights and heals beside you for 8 seconds (one at a time).` },
 };
+// The Hungering Moon's own loot (Season 1): seven things nothing else drops. Its kill fight drops two of them, rolled for
+// like any boss's loot (moonLoot in game.js). One is a pet any class can use: the Morrowling (PET_DATA.moonling), the only
+// Unique pet. The other six (two for each main stat) are Mythic pieces with a fixed name and look, for the classes that wear them (stat), each
+// with an effect of the moon (proc, read in act() and hurtHero in game.js, like a Unique's). chance is in %, except for
+// the Full Moon: every chance-th attack or heal.
+const MOON_COLOR = '#cfe0ff';
+const MOON_GEAR = {
+  morrowling: { pet: 'moonling' },
+  moonplate: { name: 'Moonforged Breastplate', slot: 'chest', type: 'plate', stat: 'str', style: 2, tint: 6, fx: 'frost', extra: ['armor', 'cdmg'], proc: 'tide', chance: 10, word: 'Moon Tide!',
+    text: v => `${v}% chance that a hit on you is turned aside by the tide of the moon and heals you for as much instead.` },
+  eclipse: { name: 'Maul of the Eclipse', slot: 'weapon', type: 'mace', stat: 'str', style: 1, tint: 7, fx: 'shadow', extra: ['cdmg', 'armor'], proc: 'eclipse', chance: 12, word: 'Eclipse!',
+    text: v => `${v}% chance that an attack eclipses the boss: it takes 15% more damage from everyone for 4 seconds.` },
+  crescent: { name: 'Crescent Mantle', slot: 'shoulders', type: 'leather', stat: 'agi', style: 1, tint: 4, fx: 'shadow', extra: ['cdmg', 'speed'], proc: 'crescent', chance: 20, word: 'Crescent!',
+    text: v => `${v}% chance that an attack also hurls a crescent blade that hits the boss as hard again.` },
+  stalker: { name: "Moonstalker's Hide", slot: 'chest', type: 'leather', stat: 'agi', style: 2, tint: 1, fx: 'arcane', extra: ['cdmg', 'haste'], proc: 'stalk', chance: 10, word: 'Moonlit!',
+    text: v => `${v}% chance that an attack bathes you in moonlight: every attack is a critical hit for 3 seconds.` },
+  phases: { name: "Robe of the Moon's Phases", slot: 'chest', type: 'cloth', stat: 'int', style: 1, tint: 1, fx: 'frost', extra: ['haste', 'speed'], proc: 'phase', chance: 10, word: 'Full Moon!',
+    text: v => `The moon turns with every attack and heal: every ${v}th is a Full Moon and does three times as much.` },
+  starfall: { name: 'Starfall Staff', slot: 'weapon', type: 'staff', stat: 'int', style: 0, tint: 4, fx: 'arcane', extra: ['haste', 'cdmg'], proc: 'starfall', chance: 12, word: 'Starfall!',
+    text: v => `${v}% chance that an attack or a heal brings down three falling stars: each hits the boss for half your damage and heals the most hurt hero for as much.` },
+};
+const moonGear = it => (it && it.moon && MOON_GEAR[it.moon]) || null;
+// Item effects (Season 1): now and then a dropped item has an effect of its own on top of its stats (EFFECT_ODDS in
+// game.js). It pays for it with a share of its stats, as if it had one more extra stat, and its name tells it (of).
+// Each effect fits one kind of slot (on): weapons, armour (with cloaks) or jewels (rings and trinkets). It is
+// stronger on a rarer item: v is [uncommon, rare, epic, legendary, mythic] (low: a smaller number is better). Different
+// effects all work together; two of the same do not add up, the best one counts. They work in boss fights, dungeons,
+// raids and the trial (procs in game.js), like the effects of Unique items, but each is only about half as strong.
+const EFFECT_KIND = { weapon: 'weapon', ring: 'jewel', trinket: 'jewel', head: 'armor', shoulders: 'armor', chest: 'armor', legs: 'armor', gloves: 'armor', belt: 'armor', back: 'armor' };
+const EFFECTS = {
+  // weapons: on every automatic attack (and heal, for the classes that heal)
+  iceblast:  { name: 'Ice Blast', on: 'weapon', fx: 'frost', icon: '❄️', of: 'of Winter', v: [4, 5, 6, 7, 9],
+    text: v => `${v}% chance on an attack or heal to blast the boss with ice: it takes 120% of your damage and its swings do 25% less for 4 seconds.` },
+  searing:   { name: 'Searing Flame', on: 'weapon', fx: 'fire', icon: '🔥', of: 'of Cinders', v: [6, 8, 10, 12, 14],
+    text: v => `${v}% chance on an attack or heal to set the boss burning: 25% of your damage each second for 4 seconds.` },
+  static:    { name: 'Static Charge', on: 'weapon', fx: 'thunder', icon: '⚡', of: 'of the Storm', v: [16, 14, 12, 10, 8], low: true,
+    text: v => `Every attack or heal builds a charge, and every ${v}th lets loose a bolt that hits the boss for 100% of your damage.` },
+  envenom:   { name: 'Envenom', on: 'weapon', fx: 'venom', icon: '🐍', of: 'of the Viper', v: [6, 8, 10, 12, 14],
+    text: v => `${v}% chance on an attack or heal to poison the boss: 12% of your damage each second for 6 seconds, up to 3 poisons at once.` },
+  leech:     { name: 'Leech', on: 'weapon', fx: 'blood', icon: '🩸', of: 'of the Leech', v: [5, 6, 8, 10, 12],
+    text: v => `Your attacks heal you for ${v}% of the damage they do.` },
+  missiles:  { name: 'Arcane Missiles', on: 'weapon', fx: 'arcane', icon: '✨', of: 'of the Arcanist', v: [3, 4, 5, 6, 8],
+    text: v => `${v}% chance on an attack or heal to fire three arcane missiles, each hitting the boss for 50% of your damage.` },
+  radiance:  { name: 'Radiance', on: 'weapon', fx: 'holy', icon: '☀️', of: 'of Dawn', v: [6, 8, 10, 12, 14],
+    text: v => `${v}% chance on an attack or heal to flash with light: the boss takes 60% of your damage and the most hurt hero is healed for as much.` },
+  voidecho:  { name: 'Void Echo', on: 'weapon', fx: 'shadow', icon: '🌑', of: 'of the Void', v: [12, 15, 20, 25, 30],
+    text: v => `The critical hits of your attacks echo from the void a moment later for ${v}% of their damage.` },
+  // armour and cloaks: when the boss hits you, or on your attacks
+  thorns:    { name: 'Thorns', on: 'armor', fx: 'venom', icon: '🌵', of: 'of Thorns', v: [30, 40, 50, 60, 75],
+    text: v => `When the boss swings at you and hits, it takes ${v}% of your damage back.` },
+  frostward: { name: 'Frost Ward', on: 'armor', fx: 'frost', icon: '🧊', of: 'of the Glacier', v: [6, 8, 10, 12, 15],
+    text: v => `${v}% chance when you are hit to gain an ice shield of 10% of your health for 5 seconds.` },
+  secondwind: { name: 'Second Wind', on: 'armor', fx: 'holy', icon: '💨', of: 'of the Second Wind', v: [12, 15, 20, 25, 30],
+    text: v => `The first time in a fight that you fall under 35% health, you heal ${v}% of your health.` },
+  shadowstep: { name: 'Shadowstep', on: 'armor', fx: 'shadow', icon: '👤', of: 'of Shadows', v: [2, 3, 4, 5, 6],
+    text: v => `${v}% chance to step aside from a swing of the boss: it misses you.` },
+  vengeance: { name: 'Vengeance', on: 'armor', fx: 'fire', icon: '😠', of: 'of Vengeance', v: [10, 12, 15, 18, 22],
+    text: v => `${v}% chance when the boss hits you that your next attack does twice as much.` },
+  warsong:   { name: 'War Song', on: 'armor', fx: 'thunder', icon: '🥁', of: 'of the Warsong', v: [1, 1.5, 2, 2.5, 3],
+    text: v => `${v}% chance on an attack or heal to sound a war song: every hero in the fight does 6% more damage for 5 seconds.` },
+  // rings and trinkets
+  frenzy:    { name: 'Frenzy', on: 'jewel', fx: 'blood', icon: '💢', of: 'of Frenzy', v: [6, 8, 10, 12, 15],
+    text: v => `A critical hit with an attack makes you attack and cast ${v}% faster for 4 seconds.` },
+  berserk:   { name: 'Berserker', on: 'jewel', fx: 'fire', icon: '🪓', of: 'of the Berserker', v: [8, 10, 12, 15, 18],
+    text: v => `While you are under 50% health, you do ${v}% more damage.` },
+  echo:      { name: 'Echoing Spells', on: 'jewel', fx: 'arcane', icon: '🔁', of: 'of Echoes', v: [4, 5, 6, 8, 10],
+    text: v => `${v}% chance that a skill you use is ready again at once.` },
+  guardian:  { name: 'Guardian Light', on: 'jewel', fx: 'holy', icon: '🛡️', of: 'of the Guardian', v: [10, 12, 15, 18, 22],
+    text: v => `${v}% chance that a heal of yours also shields the hero for half as much, for 5 seconds.` },
+  momentum:  { name: 'Momentum', on: 'jewel', fx: 'thunder', icon: '🌀', of: 'of Momentum', v: [3, 4, 5, 6, 8],
+    text: v => `Every attack you make in a row adds 1% to your damage, up to ${v}%. A hit on you starts it over.` },
+};
+const EFFECT_RAR = { uncommon: 0, rare: 1, epic: 2, legendary: 3, mythic: 4 };
+const effectOf = it => { const E = it && it.eff && EFFECTS[it.eff], i = E && EFFECT_RAR[it.rarity]; return E && i != null ? { id: it.eff, E, v: E.v[i] } : null; };
 // Raid sets: three sets of six armour pieces, one for each armour type. Only the last boss of a raid drops them (Dravaxis
-// and Vael'Sorrow, setDrops in game.js). Each piece is a Mythic with Crit and Hit (SET_HIT: 15 for the whole set).
+// and Vael'Sorrow, setDrops in game.js). Each piece is a Mythic with Crit and Hit (SET_HIT: 3, all a hero needs, for the whole set).
 // Worn together they give bonuses: two (stats, in statsOf), four (an effect each time a skill is used, setProc in
 // game.js) and six pieces (a third skill slot, skillSlots). style and tint keep every piece of a set alike.
 // two: the 2-piece stats in %: hp (more health), armor (and armorCap, how far it raises ARMOR_CAP), crit, speed, haste.
 const SET_SLOTS = ['head', 'shoulders', 'chest', 'gloves', 'belt', 'legs'];
-const SET_HIT = { head: 3, chest: 3, legs: 3, shoulders: 2, gloves: 2, belt: 2 };
+const SET_HIT = { head: 0.6, chest: 0.6, legs: 0.6, shoulders: 0.4, gloves: 0.4, belt: 0.4 };
 const SET_COLOR = '#ffd76a';
 const RAID_SETS = {
   oathsworn: { name: 'Oathsworn Battleplate', word: 'Oathsworn', armor: 'plate', style: 2, tint: 6, fx: 'holy', proc: 'Oath Ward',
     pieces: { head: 'Greathelm', shoulders: 'Pauldrons', chest: 'Breastplate', gloves: 'Gauntlets', belt: 'Girdle', legs: 'Legplates' },
-    two: { hp: 10, armor: 5, armorCap: 5 },
-    bonus: ['+10% health and +5% Armour, and your Armour can reach 35%.', 'Every skill you use also shields you for 12% of your health for 6 seconds.', 'A third skill slot.'] },
+    two: { hp: 10, armor: 1, armorCap: 1 },
+    bonus: ['+10% health and +1% Armour, and your Armour can reach 7%.', 'Every skill you use also shields you for 12% of your health for 6 seconds.', 'A third skill slot.'] },
   nightglass: { name: 'Nightglass Harness', word: 'Nightglass', armor: 'leather', style: 0, tint: 4, fx: 'shadow', proc: 'Nightglass Frenzy',
     pieces: { head: 'Hood', shoulders: 'Mantle', chest: 'Jerkin', gloves: 'Grips', belt: 'Sash', legs: 'Leggings' },
-    two: { crit: 5, speed: 10 },
-    bonus: ['+5% Crit and +10% Attack Speed.', 'After every skill you use, your automatic attacks come 40% faster for 4 seconds.', 'A third skill slot.'] },
+    two: { crit: 1, speed: 2 },
+    bonus: ['+1% Crit and +2% Attack Speed.', 'After every skill you use, your automatic attacks come 40% faster for 4 seconds.', 'A third skill slot.'] },
   starbound: { name: 'Starbound Vestments', word: 'Starbound', armor: 'cloth', style: 1, tint: 1, fx: 'frost', proc: 'Starbound Echo',
     pieces: { head: 'Cowl', shoulders: 'Mantle', chest: 'Robe', gloves: 'Handwraps', belt: 'Cord', legs: 'Leggings' },
-    two: { haste: 10, crit: 5 },
-    bonus: ['+10% Haste and +5% Crit.', 'Every skill you use has a 25% chance to be ready again at once.', 'A third skill slot.'] },
+    two: { haste: 2, crit: 1 },
+    bonus: ['+2% Haste and +1% Crit.', 'Every skill you use has a 25% chance to be ready again at once.', 'A third skill slot.'] },
 };
 const SET_AT = [2, 4, 6];   // how many pieces each bonus needs
 const SET_PROC = { oathsworn: { shield: 0.12, secs: 6 }, nightglass: { speed: 0.4, secs: 4 }, starbound: { chance: 25 } };   // the 4-piece effects, used in game.js
@@ -141,11 +215,19 @@ const skillSlots = d => { const s = setOf(d); return s && s.n >= 6 ? 3 : 2; };  
 // Should item it take old's place when the game puts gear on by itself? Raid set pieces build up: one goes on over
 // anything but a stronger piece of the same set, and a worn set piece is never swapped for an ordinary item (a
 // viewer can still change it with !equip).
+// The altar (Season 1): three spare items of one rarity burn, and one random item of that rarity comes out (game.js
+// sacrificeCmd). These can go on it: gear from Uncommon to Mythic, but no Unique, raid set piece, moon item, pet or special item.
+const ALTAR_RARITIES = ['uncommon', 'rare', 'epic', 'legendary', 'mythic'];
+const altarOK = it => !!it && ALTAR_RARITIES.includes(it.rarity) && it.slot !== 'pet' && it.slot !== 'special' && !it.set && !it.moon && !it.unique;
 const beats = (old, it) => !old || (it.set ? old.set !== it.set || old.power < it.power : !old.set && old.power < it.power);
 const cap = s => s[0].toUpperCase() + s.slice(1);
 const typeLabel = it => it.slot === 'weapon' ? cap(it.type) : it.slot === 'trinket' ? 'Trinket' : it.slot === 'pet' ? 'Pet' : it.slot === 'special' ? (SPECIAL_DATA[it.type] ? SPECIAL_CLASS[SPECIAL_DATA[it.type].cls].word : 'Special') : it.slot === 'ring' ? 'Ring' : it.slot === 'back' ? 'Cloak' : `${cap(it.type)} ${cap(it.slot)}`;
 const MAX_LEVEL = 60;
-const xpNeed = lvl => 100 + 25 * (lvl - 1);
+// XP for the next level (Season 1), slower than the beta from the start: first XP, step more for each level, and all of it
+// grows by grow for each level, so the high levels slow down a lot. The last `last` levels before MAX_LEVEL take lastK
+// times as much: a wall at the end. Rounded to tens. Level 10 takes about 17 Medium boss kills, level 57 about 1,550, 60 about 3,150.
+const XP_CURVE = { first: 130, step: 30, grow: 1.04, last: 3, lastK: 5 };
+const xpNeed = lvl => { const C = XP_CURVE; return Math.round((C.first + C.step * (lvl - 1)) * C.grow ** (lvl - 1) * (lvl >= MAX_LEVEL - C.last ? C.lastK : 1) / 10) * 10; };
 const gearPower = d => SLOTS.reduce((p, s) => p + (d.gear[s] ? d.gear[s].power : 0), 0);
 // An item's level is its strength before the slot's share is taken: a ring carries half of what a chest piece does,
 // but both can be level 50. Items made before levels were stored get theirs worked back from their power.
@@ -163,22 +245,35 @@ const itemsFor = (d, slot) => { const kind = slot.replace(/\d$/, ''); return all
 // 1 Stamina = 10 health, 1 point of the main stat = 1 damage (and healing).
 // Some items also have extra stats, all in %: 'crit' (chance of a critical hit), 'cdmg' (Crit Damage: what a critical hit
 // adds on top of CRIT_MULT), 'haste' (skills recharge faster), 'speed' (automatic attacks come faster: Attack Speed on
-// Strength and Agility items, Cast Speed on Intellect items), 'hit' (less chance to miss a boss) and, on Strength items
+// Strength and Agility items, Cast Speed on Intellect items), 'hit' (less chance to miss a boss), 'power' (all the hero's
+// damage and healing: Spell Power on Intellect items, Attack Power on Strength and Agility items) and, on Strength items
 // only, 'armor' (less damage taken).
 const STATS = { sta: 'Stamina', str: 'Strength', agi: 'Agility', int: 'Intellect' };
 const STAT_SHORT = { sta: 'Sta', str: 'Str', agi: 'Agi', int: 'Int' };
-const BASE_CRIT = 10, CRIT_CAP = 60, CRIT_MULT = 2.5;   // every hero starts at 10% crit; gear can raise it to 60%
-const CDMG_CAP = 100;   // a critical hit does CRIT_MULT times the damage, and Crit Damage adds to that: 100% makes it 3.5 times
-const ARMOR_CAP = 30;   // Armour: each point is 1% less damage taken. Strength items carry it, so it belongs to the tanks and the Shaman
-const SPEED_CAP = 60;   // Attack Speed and Cast Speed: each point makes the automatic attacks (and a healer's automatic heals) come 1% faster
+// Season 1: every % stat is about a fifth of the beta's (items roll 0.5 to 2 or so), and the caps with them.
+const BASE_CRIT = 5, CRIT_CAP = 15, CRIT_MULT = 2.5;   // every hero starts at 5% crit; gear can raise it to 15%
+const CDMG_CAP = 20;   // a critical hit does CRIT_MULT times the damage, and Crit Damage adds to that: 20% makes it 2.7 times
+const ARMOR_CAP = 6;   // Armour: each point is 1% less damage taken. Strength items carry it, so it belongs to the tanks and the Shaman
+const SPEED_CAP = 12;   // Attack Speed and Cast Speed: each point makes the automatic attacks (and a healer's automatic heals) come 1% faster
 const speedName = stat => (stat === 'int' ? 'Cast Speed' : 'Attack Speed');
-const HASTE_CAP = 50;   // Haste: each point makes skills recharge 1% faster, and some skills grow with it
+// Spell Power (Intellect items) and Attack Power (Strength and Agility items) are one stat, 'power', with two names, like
+// speed. Season 1 only, and on few items. Spell Power: each point makes the hero's skills (spells, and the heals and
+// shields they cast) 1% stronger. Attack Power: each point makes the hero's automatic attacks (and a healer's
+// automatic heals) 1% stronger. Neither touches the other half, so both come in twice the numbers of the other
+// extras (SPELL_K) and go twice as high: 24%.
+const POWER_CAP = 12, SPELL_K = 2;
+const powerName = stat => (stat === 'int' ? 'Spell Power' : 'Attack Power');
+const HASTE_CAP = 10;   // Haste: each point makes skills recharge 1% faster, and some skills grow with it
 // Hit: every hit on a boss can miss. MISS = the chance in % for each kind of boss; each point of Hit takes 1% off it, so
-// 15 Hit never misses anything and more does nothing (HIT_CAP).
-const MISS = { easy: 4, medium: 6, hard: 8, mythic: 10, raid: 15 };
-const HIT_CAP = 15;
-// share = the part of an item's power spent on Stamina; one power buys 3 Stamina or 2.4 of a main stat
-const rollStats = (power, stat, share, extra) => Object.assign({ sta: Math.round(power * share * 3), [stat]: Math.round(power * (1 - share) * 2.4) }, extra);
+// 3 Hit never misses anything and more does nothing (HIT_CAP).
+const MISS = { easy: 0.8, medium: 1.2, hard: 1.6, mythic: 2, raid: 3 };
+const HIT_CAP = 3;
+// share = the part of an item's power spent on Stamina; one power buys 3 Stamina or 2.4 of a main stat, counted in
+// STAT_K's: Season 1 items show small numbers (a green 2 to 5, a mythic 20 to 26), and every point of Stamina or of
+// a main stat is worth STAT_K of the beta's, so heroes are exactly as strong (statsOf).
+const STAT_K = 5;
+const pct1 = x => Math.round(x * 10) / 10;   // % stats are kept to one decimal
+const rollStats = (power, stat, share, extra) => Object.assign({ sta: Math.max(1, Math.round(power * share * 3 / STAT_K)), [stat]: Math.max(1, Math.round(power * (1 - share) * 2.4 / STAT_K)) }, extra);
 // Items won before stats existed only have a power: they count as an even split in the wearer's main stat.
 const itemStats = (it, cls) => it.stats || rollStats(it.power || 0, CLASSES[cls].stat, it.slot === 'weapon' ? 0.25 : 0.5);
 const mainStat = (it, cls) => Object.keys(itemStats(it, cls)).find(k => k !== 'sta' && STATS[k]);
@@ -187,15 +282,49 @@ function statLine(it, cls, short) {
   const g = itemStats(it, cls), out = Object.keys(STATS).filter(k => g[k]).map(k => `+${g[k]} ${(short ? STAT_SHORT : STATS)[k]}`);
   if (g.crit) out.push(`+${g.crit}% Crit`);
   if (g.cdmg) out.push(`+${g.cdmg}% Crit ${short ? 'Dmg' : 'Damage'}`);
+  if (g.power) out.push(`+${g.power}% ${short ? (g.int ? 'Spell' : 'Atk') + ' Pwr' : powerName(g.int ? 'int' : '')}`);
   if (g.speed) out.push(`+${g.speed}% ${short ? (g.int ? 'Cast' : 'Atk') + ' Spd' : speedName(g.int ? 'int' : '')}`);
   if (g.haste) out.push(`+${g.haste}% Haste`);
   if (g.hit) out.push(`+${g.hit}% Hit`);
   if (g.armor) out.push(`+${g.armor}% Armour`);
+  const E = enchOf(it); if (E) out.push(short ? '✦ ' + E.name : `✦ ${E.name} (${enchParts(E, cls).join(', ')})`);
+  const EF = effectOf(it); if (EF) out.push(short ? EF.E.icon + ' ' + EF.E.name : `${EF.E.icon} ${EF.E.name}: ${EF.E.text(EF.v)}`);
   return out.join(short ? ' ' : ' · ');
 }
 const sellPrice = it => ((it && RARITY[it.rarity] && RARITY[it.rarity].gold) || 1) * (it && it.slot === 'pet' ? 2 : it && it.slot === 'special' ? 3 : 1);   // pets are rarer, so worth twice as much, and special items three times
 const SHOP_MARKUP = 5;   // an item in the shop costs this many times what selling it gives
 const buyPrice = it => sellPrice(it) * SHOP_MARKUP;
+// The shop grows with the season (Season 1). SHOP_SEASON: from day `day` of the season on, the chances in % of each
+// rarity. Day 1 is the day the season started (the game's seasonStart). The counter has SHOP_FREE places that every
+// viewer can buy from; the back room has one more place for each of SHOP_KEYS, open to a viewer who has that key: a
+// count of their achievements (ACH below, all their heroes together) at n or more. The back room never sells Uncommon.
+const SHOP_SEASON = [
+  { day: 1,  odds: { uncommon: 65, rare: 35 } },
+  { day: 3,  odds: { uncommon: 45, rare: 40, epic: 15 } },
+  { day: 7,  odds: { uncommon: 30, rare: 40, epic: 24, legendary: 6 } },
+  { day: 14, odds: { uncommon: 25, rare: 35, epic: 26, legendary: 11, mythic: 3 } },
+];
+const SHOP_FREE = 3;
+const SHOP_KEYS = [
+  { ach: 'quest', n: 10,  name: 'The Back Shelf',     icon: '🗝️', text: 'Finish 10 daily quests' },
+  { ach: 'boss',  n: 100, name: 'The Locked Cabinet', icon: '🔐', text: 'Beat 100 bosses' },
+  { ach: 'raid',  n: 1,   name: 'The Vault',          icon: '👑', text: 'Clear a raid' },
+];
+const DAY_MS = 86400000;
+const seasonDay = (at, now) => (at > 0 ? Math.max(1, Math.floor(((now || Date.now()) - at) / DAY_MS) + 1) : 1);
+const shopTier = day => SHOP_SEASON.filter(s => day >= s.day).pop() || SHOP_SEASON[0];
+const shopNextTier = day => SHOP_SEASON.find(s => s.day > day) || null;
+const tierTop = T => RARITY_KEYS.filter(k => T.odds[k]).pop();   // the best rarity it sells
+const backOdds = odds => {   // the back room: Uncommon's share goes to Rare
+  const o = Object.assign({}, odds); if (o.uncommon) { o.rare = (o.rare || 0) + o.uncommon; delete o.uncommon; } return o;
+};
+const shopKeyCount = (d, K) => { const X = ACH_BY[K.ach]; return X ? achValue(d, X) : +((d && d.ach) || {})[K.ach] || 0; };
+const shopKeyHas = (d, K) => !!d && shopKeyCount(d, K) >= K.n;
+// The Mystery Box (Season 1): one box at a time, from day `day` of the season on. Viewers offer gold for it (at least
+// `min`, and more than the highest offer); after `hours` of stream time the highest offer wins and only the winner
+// pays. A new highest offer in the last `extend` minutes puts the clock back to `extend` minutes, so nobody can snipe
+// it. What is inside is one random item made for the winner's hero, every rarity in `odds` as likely as the next.
+const MBOX = { day: 4, hours: 3, min: 10, extend: 2, odds: { uncommon: 20, rare: 20, epic: 20, legendary: 20, mythic: 20 } };
 const goldOf = c => Math.max(0, Math.floor(+(c && c.gold)) || 0);   // a viewer's gold: one purse for all their heroes
 const itemReq = it => (it && RARITY[it.rarity] && RARITY[it.rarity].req) || 0;
 // An item described line by line, as the loot card and the hero page's item menu show it: { k: kind of line, text,
@@ -211,11 +340,22 @@ function itemLines(it, cls, level, d) {
   for (const s of Object.keys(STATS)) if (g[s]) out.push({ k: 'stat', text: `+${g[s]} ${STATS[s]}` });
   if (g.crit) out.push({ k: 'equip', text: `Equip: Increases your chance to crit by ${g.crit}%.` });
   if (g.cdmg) out.push({ k: 'equip', text: `Equip: Increases your critical damage by ${g.cdmg}%.` });
+  if (g.power) out.push({ k: 'equip', text: g.int ? `Equip: Your skills are ${g.power}% stronger (Spell Power).` : `Equip: Your automatic attacks are ${g.power}% stronger (Attack Power).` });
   if (g.speed) out.push({ k: 'equip', text: g.int ? `Equip: You cast ${g.speed}% faster (Cast Speed).` : `Equip: You attack ${g.speed}% faster (Attack Speed).` });
   if (g.haste) out.push({ k: 'equip', text: `Equip: Skills recharge ${g.haste}% faster (Haste).` });
   if (g.hit) out.push({ k: 'equip', text: `Equip: ${g.hit}% less chance to miss a boss (Hit).` });
   if (g.armor) out.push({ k: 'equip', text: `Equip: You take ${g.armor}% less damage (Armour).` });
+  const EN = enchOf(it);
+  if (EN) {   // the enchant in a block of its own: its name and tier, then each bonus on a line
+    const T = ENCH_TIERS[EN.tier], col = enchColor(EN);
+    out.push({ k: 'ench enchname', text: '✦ ' + EN.name, color: col, right: T.name + ' enchant', rcolor: T.color });
+    for (const p of enchParts(EN, cls)) out.push({ k: 'ench', text: p, color: col });
+    if (EN.tier === 'legendary') out.push({ k: 'ench enchnote', text: 'Goes past the stat caps.' });
+  }
   const U = it.rarity === 'unique' && UNIQUES[it.unique]; if (U) out.push({ k: 'unique', text: 'Unique: ' + U.text(U.chance), color: R.color });
+  const EF = effectOf(it); if (EF) out.push({ k: 'unique', text: `${EF.E.icon} ${EF.E.name}: ${EF.E.text(EF.v)}`, color: FX[EF.E.fx] });
+  const MG = moonGear(it); if (MG && MG.proc) out.push({ k: 'unique', text: 'Moon: ' + MG.text(MG.chance), color: MOON_COLOR });
+  if (MG) out.push({ k: 'fx', text: 'Only the Hungering Moon drops it.', color: MOON_COLOR });
   const RS = it.set && RAID_SETS[it.set];
   if (RS) {   // the set: its name, the bonuses (green when on) and, for a hero, the six pieces two to a row (the worn ones lit)
     const n = d ? setCount(d, it.set) : 0, lit = s => (d && d.gear && d.gear[s] && d.gear[s].set === it.set ? '#ffe9a8' : '#7d7668');
@@ -223,7 +363,6 @@ function itemLines(it, cls, level, d) {
     if (d) for (let i = 0; i < 6; i += 2) { const p = SET_SLOTS[i], q = SET_SLOTS[i + 1]; out.push({ k: 'setp', text: RS.pieces[p], color: lit(p), right: RS.pieces[q], rcolor: lit(q) }); }
     RS.bonus.forEach((b, i) => out.push({ k: 'equip', text: `(${SET_AT[i]}) Set: ${b}`, color: n >= SET_AT[i] ? '#1eff00' : '#8d8578' }));
   }
-  if (it.skill) out.push({ k: 'equip', text: `Teaches whoever wins it a ${it.rarity === 'unique' ? 'Mythic ' : R ? R.name + ' ' : ''}skill.` });
   if (it.fx && FX[it.fx]) out.push({ k: 'fx', text: 'Element: ' + cap(it.fx), color: FX[it.fx] });
   const req = itemReq(it);
   if (req) out.push({ k: 'req' + (level && level < req ? ' no' : ''), text: 'Requires Level ' + req });
@@ -241,14 +380,20 @@ function fillTip(box, lines) {   // writes those lines into an element
 // noPet = what the hero would have without its pet and its special item: a boss is sized by that, so both are a real advantage.
 function statsOf(d, noPet) {
   const K = CLASSES[d.cls], L = 1 + 0.06 * (d.level - 1);
-  let sta = Math.round(K.hp / 10 * L), main = Math.round(K.dmg * L), crit = BASE_CRIT, haste = 0, cdmg = 0, armor = 0, speed = 0, hit = 0;
-  for (const s of SLOTS) if (d.gear[s]) { const g = itemStats(d.gear[s], d.cls); sta += g.sta || 0; main += g[K.stat] || 0; crit += g.crit > 0 ? g.crit : 0; haste += g.haste > 0 ? g.haste : 0; cdmg += g.cdmg > 0 ? g.cdmg : 0; armor += g.armor > 0 ? g.armor : 0; speed += g.speed > 0 ? g.speed : 0; hit += g.hit > 0 ? g.hit : 0; }
+  let sta = K.hp / 10 / STAT_K * L, main = K.dmg / STAT_K * L, staGear = 0, crit = BASE_CRIT, haste = 0, cdmg = 0, armor = 0, speed = 0, hit = 0, power = 0;
+  const en = {}, over = {};   // the enchants: Minor and Greater ones (under the caps), Legendary ones (past them)
+  for (const s of SLOTS) if (d.gear[s]) { const g = itemStats(d.gear[s], d.cls); sta += g.sta || 0; staGear += g.sta || 0; main += g[K.stat] || 0; power += g.power > 0 ? g.power : 0; crit += g.crit > 0 ? g.crit : 0; haste += g.haste > 0 ? g.haste : 0; cdmg += g.cdmg > 0 ? g.cdmg : 0; armor += g.armor > 0 ? g.armor : 0; speed += g.speed > 0 ? g.speed : 0; hit += g.hit > 0 ? g.hit : 0;
+    const E = enchOf(d.gear[s]); if (E) { const to = E.tier === 'legendary' ? over : en; for (const k in E.fx) to[k] = (to[k] || 0) + E.fx[k]; } }
   const pet = noPet ? null : petBuff(d.gear.pet), sb = noPet ? null : specialBuff(d.gear.special), spec = sb && sb.cls === d.cls ? sb : null, up = kind => (pet && pet.kind === kind ? pet.v : 0);
   const set = noPet ? null : setOf(d), T = (set && set.n >= 2 && RAID_SETS[set.id].two) || {};   // a raid set's 2-piece bonus: not in the boss's sizing either
   crit += T.crit || 0; haste += T.haste || 0; speed += T.speed || 0; armor += T.armor || 0;
-  crit = Math.min(CRIT_CAP, crit + up('crit')); haste = Math.min(HASTE_CAP, haste + up('haste') + (spec ? spec.haste : 0)); cdmg = Math.min(CDMG_CAP, cdmg); armor = Math.min(ARMOR_CAP + (T.armorCap || 0), armor); speed = Math.min(SPEED_CAP, speed); hit = Math.min(HIT_CAP, hit);
-  return { sta, main, stat: K.stat, pet, spec, set, hp: Math.round(sta * 10 * (1 + up('hp') / 100) * (1 + (T.hp || 0) / 100)), dmg: main, critPct: crit, crit: crit / 100, hastePct: haste, haste: haste / 100, speedPct: speed, speed: speed / 100, speedName: speedName(K.stat),
-    critMult: CRIT_MULT + cdmg / 100, critDmgPct: Math.round(CRIT_MULT * 100) + cdmg, armorPct: armor, armor: armor / 100, hitPct: hit };   // critMult: what a critical hit multiplies damage by
+  crit += en.crit || 0; haste += en.haste || 0; cdmg += en.cdmg || 0; armor += en.armor || 0; speed += en.speed || 0; hit += en.hit || 0; power += en.power || 0;
+  crit = pct1(Math.min(CRIT_CAP, crit + up('crit'))); haste = pct1(Math.min(HASTE_CAP, haste + up('haste') + (spec ? spec.haste : 0))); cdmg = pct1(Math.min(CDMG_CAP, cdmg)); armor = pct1(Math.min(ARMOR_CAP + (T.armorCap || 0), armor)); speed = pct1(Math.min(SPEED_CAP, speed)); hit = pct1(Math.min(HIT_CAP, hit));
+  const spellPow = K.stat === 'int'; power = pct1(Math.min(POWER_CAP * SPELL_K, power));
+  crit = pct1(crit + (over.crit || 0)); haste = pct1(haste + (over.haste || 0)); cdmg = pct1(cdmg + (over.cdmg || 0)); armor = pct1(armor + (over.armor || 0)); speed = pct1(speed + (over.speed || 0)); power = pct1(power + (over.power || 0));
+  main *= 1 + ((en.main || 0) + (over.main || 0)) / 100; const hpUp = 1 + ((en.hp || 0) + (over.hp || 0)) / 100;
+  return { sta: Math.round(sta), main: Math.round(main), gearShare: sta > 0 ? staGear / sta : 0, stat: K.stat, pet, spec, set, hp: Math.round(sta * STAT_K * 10 * (1 + up('hp') / 100) * (1 + (T.hp || 0) / 100) * hpUp), dmg: Math.round(main * STAT_K), spell: spellPow ? 1 + power / 100 : 1, attack: spellPow ? 1 : 1 + power / 100, powerPct: power, powerName: powerName(K.stat), critPct: crit, crit: crit / 100, hastePct: haste, haste: haste / 100, speedPct: speed, speed: speed / 100, speedName: speedName(K.stat),
+    critMult: CRIT_MULT + cdmg / 100, critDmgPct: pct1(CRIT_MULT * 100 + cdmg), armorPct: armor, armor: armor / 100, hitPct: hit };   // critMult: what a critical hit multiplies damage by
 }
 const heroHeight = d => { const L = lookOf(d); return 46 * RACES[d.race].h * HEIGHTS[L.height][1] + RACES[d.race].head * 2 * HEAD_SIZES[L.head][1]; };
 // ───────────────────────── pets ─────────────────────────
@@ -257,13 +402,13 @@ const heroHeight = d => { const L = lookOf(d); return 46 * RACES[d.race].h * HEI
 // common. every = seconds between its turns (active pets). names and cols ([fur, second colour, glow]) go with v.
 // What an active pet does in a fight is in PET_ACT in game.js; passive ones are read in statsOf, hurtHero and victory.
 const PET_DATA = {
-  cat: { name: 'Cat', icon: '🐱', kind: 'crit', v: [3, 5, 7, 10, 13], text: v => `Your chance to crit is ${v}% higher.`, short: v => `+${v}% Crit`,
+  cat: { name: 'Cat', icon: '🐱', kind: 'crit', v: [0.6, 1, 1.4, 2, 2.6], text: v => `Your chance to crit is ${v}% higher.`, short: v => `+${v}% Crit`,
     names: ['Alley Cat', 'Silver Lynx Kitten', 'Nightshade Kitten', 'Sunmane Cub', 'Astral Sabercub'],
     cols: [['#8f7c66', '#d8c5a6', '#ffe14a'], ['#a9bacb', '#eef4fa', '#7fd0ff'], ['#43346a', '#8b62d6', '#c98bff'], ['#eaa640', '#b8561c', '#ffd35a'], ['#33204e', '#ff5f8a', '#ff6ad5']] },
-  rabbit: { name: 'Rabbit', icon: '🐰', kind: 'haste', v: [4, 6, 9, 12, 16], text: v => `Your skills recharge ${v}% faster (Haste).`, short: v => `+${v}% Haste`,
+  rabbit: { name: 'Rabbit', icon: '🐰', kind: 'haste', v: [0.8, 1.2, 1.8, 2.4, 3.2], text: v => `Your skills recharge ${v}% faster (Haste).`, short: v => `+${v}% Haste`,
     names: ['Meadow Rabbit', 'Snow Hare', 'Moonleap Hare', 'Golden Hare', 'Timeskip Hare'],
     cols: [['#b39a78', '#e9d7bb', '#ffffff'], ['#eef1f6', '#f0b8c0', '#9fd8ff'], ['#6d5fb0', '#d0b8ff', '#b58cff'], ['#f0c04a', '#fff2c4', '#ffd95a'], ['#2f6f86', '#8ff6ff', '#5ff0ff']] },
-  dog: { name: 'Dog', icon: '🐶', kind: 'guard', v: [3, 5, 7, 10, 13], text: v => `You take ${v}% less damage.`, short: v => `${v}% less damage taken`,
+  dog: { name: 'Dog', icon: '🐶', kind: 'guard', v: [0.6, 1, 1.4, 2, 2.6], text: v => `You take ${v}% less damage.`, short: v => `${v}% less damage taken`,
     names: ['Stray Pup', 'Shepherd Pup', 'Ironhide Hound', 'Lionheart Hound', 'Hellgate Hound'],
     cols: [['#a8703a', '#e9d9bd', '#c8322a'], ['#4f4a48', '#d8a05a', '#3f7fd6'], ['#6b6f86', '#b9c0d8', '#b55cff'], ['#d8912e', '#fff0cc', '#ffd35a'], ['#3a1a1c', '#8a2a22', '#ff5a2a']] },
   turtle: { name: 'Turtle', icon: '🐢', kind: 'hp', v: [4, 6, 9, 13, 17], text: v => `Your health is ${v}% higher.`, short: v => `+${v}% Health`,
@@ -296,8 +441,12 @@ const PET_DATA = {
   phoenix: { name: 'Phoenix', icon: '🔥', kind: 'rebirth', v: [null, null, null, 40, 60], pvp: 15, text: v => `Once per boss fight, when you fall, it brings you back with ${v}% health. In duels and brawls: 15%.`, short: v => `back to life once with ${v}% health`,
     names: ['', '', '', 'Phoenix Hatchling', 'Eternal Phoenix'],
     cols: [null, null, null, ['#ff8a2a', '#ffe58a', '#ffb02e'], ['#ff3b5c', '#ffd0f0', '#ff5fd0']] },
+  // the Hungering Moon's child: only its kill fight drops it (MOON_GEAR), and only as a Unique
+  moonling: { name: 'Moonling', icon: '🌕', kind: 'moonbeam', every: 6, v: [null, null, null, null, null, 130], text: v => `Every 6 seconds it calls down a moonbeam: it hits the enemy for ${v}% of your damage and heals the most hurt hero for as much.`, short: v => `moonbeam for ${v}% damage and healing every 6 s`,
+    names: ['', '', '', '', '', 'Morrowling'],
+    cols: [null, null, null, null, null, ['#eef0ff', '#8d93cf', '#9fe8ff']] },
 };
-const PET_KINDS = Object.keys(PET_DATA), PET_ILVL = { uncommon: 10, rare: 20, epic: 30, legendary: 45, mythic: 60 };
+const PET_KINDS = Object.keys(PET_DATA), PET_ILVL = { uncommon: 10, rare: 20, epic: 30, legendary: 45, mythic: 60, unique: 75 };
 const petsOf = rarity => PET_KINDS.filter(k => PET_DATA[k].v[RARITY_KEYS.indexOf(rarity)] != null);   // the kinds a rarity has
 // What a pet item does: { type, kind, v, every, pvp, text, short, col }, or null for anything that is not a pet.
 function petBuff(it) {
@@ -313,8 +462,8 @@ function makePet(type, rarity) {
 // ───────────────────────── special items ─────────────────────────
 // Every hero has one special slot, and every class its own kind of thing for it: war horns, orbs, totems, demons, beasts,
 // poisons, angels, elementals and animal forms. A special item drops on top of a boss's loot (CFG.specialChance), only
-// heroes of its class can roll for it, and like a pet it has no stats, only what it does. Each class has four kinds and
-// each kind comes as Epic, Legendary and Mythic: v and names follow that order. every = seconds between its turns (none
+// heroes of its class can roll for it, and like a pet it has no stats, only what it does. Each class has six kinds and
+// each kind comes as Epic, Legendary and Mythic: v and names follow that order (Uncommon and Rare: SPECIAL_LOW). every = seconds between its turns (none
 // = it works all the time). run = it leaves its owner's side in a fight and goes for the enemy.
 // col = [main colour, second colour, glow]. What each kind does in a fight is in SPEC_ACT and below it in game.js.
 const SPECIAL_CLASS = {
@@ -322,7 +471,19 @@ const SPECIAL_CLASS = {
   warlock: { word: 'Demon', many: 'demons' }, hunter: { word: 'Beast', many: 'fighting beasts' }, rogue: { word: 'Poison', many: 'poisons' },
   priest: { word: 'Angel', many: 'guardian angels' }, mage: { word: 'Elemental', many: 'elementals' }, druid: { word: 'Animal Form', many: 'animal forms' },
 };
-const SPECIAL_RAR = ['epic', 'legendary', 'mythic'], SPECIAL_ILVL = { epic: 30, legendary: 45, mythic: 60 };
+const SPECIAL_RAR = ['uncommon', 'rare', 'epic', 'legendary', 'mythic'], SPECIAL_ILVL = { uncommon: 10, rare: 20, epic: 30, legendary: 45, mythic: 60 };
+// Season 1: Uncommon and Rare ones are weaker copies of the Epic one, SPECIAL_LOW of its strength (for the two kinds
+// where a smaller number is better, Sanctuary and the Arcane Elemental, the wait is that much longer). Their names are
+// the Epic name with a word in front (SPECIAL_WORD).
+const SPECIAL_LOW = [0.55, 0.75];
+const SPECIAL_WORD = { warrior: ['Worn', 'Sturdy'], paladin: ['Dim', 'Bright'], shaman: ['Small', 'Carved'], warlock: ['Lesser', 'Bound'], hunter: ['Young', 'Wild'],
+  rogue: ['Diluted', 'Potent'], priest: ['Fledgling', 'Blessed'], mage: ['Minor', 'Bound'], druid: ['Lesser', 'Wild'] };
+function specVal(arr, i) {   // the number for rarity index i (0 Uncommon … 4 Mythic) from [Epic, Legendary, Mythic]
+  if (i >= 2) return arr[i - 2];
+  const e = arr[0], x = arr[0] > arr[2] ? e / SPECIAL_LOW[i] : e * SPECIAL_LOW[i];
+  return Number.isInteger(e) && e >= 3 ? Math.round(x) : Math.round(x * 10) / 10;
+}
+const specName = (S, i) => (i >= 2 ? S.names[i - 2] : SPECIAL_WORD[S.cls][i] + ' ' + S.names[0]);
 const SPECIAL_DATA = {
   // warrior: shouts for everybody around
   battle: { cls: 'warrior', name: 'Battle Shout', icon: '📯', every: 16, v: [5, 7, 10], col: ['#8a5a2e', '#d9b48a', '#ff5a3a'], names: ['Horn of the Battle Cry', 'Warlord\'s Battle Horn', 'Horn of the Endless War'],
@@ -333,6 +494,10 @@ const SPECIAL_DATA = {
     short: v => `enemy deals ${v}% less, half of the time`, text: v => `Every 14 seconds you roar a Demoralizing Shout: the enemy deals ${v}% less damage for 8 seconds.` },
   fury: { cls: 'warrior', name: 'Berserker Shout', icon: '😡', every: 14, v: [25, 35, 48], col: ['#5a1f1a', '#e8b89a', '#ff2f2f'], names: ['Berserker\'s Horn', 'Bloodfury Horn', 'Horn of Boundless Rage'],
     short: v => `+${v}% damage, half of the time`, text: v => `Every 14 seconds you roar a Berserker Shout and deal ${v}% more damage for 7 seconds.` },
+  rally: { cls: 'warrior', name: 'Rallying Cry', icon: '🎺', every: 18, v: [4, 6, 8], col: ['#6a4a2a', '#f2d68a', '#7dff8a'], names: ['Horn of Rallying', 'Bannerman\'s Horn', 'Horn of the Last Stand'],
+    short: v => `heals the raid for ${v}% health every 18 s`, text: v => `Every 18 seconds you sound a Rallying Cry: every hero is healed for ${v}% of their own health.` },
+  sunder: { cls: 'warrior', name: 'Sundering Shout', icon: '🔨', every: 15, v: [6, 8, 11], col: ['#3a3f4a', '#c8ccd6', '#ffb02e'], names: ['Horn of Sundering', 'Shieldbreaker Horn', 'Horn of the Broken Wall'],
+    short: v => `enemy takes +${v}% damage, 6 s of 15`, text: v => `Every 15 seconds you roar a Sundering Shout: the enemy takes ${v}% more damage from everyone for 6 seconds. In duels and brawls it weakens the enemy instead.` },
   // paladin: orbs that circle the hero
   wardorb: { cls: 'paladin', name: 'Protection', icon: '🛡️', every: 9, v: [8, 11, 15], col: ['#5fa8ff', '#e6f2ff', '#7fc0ff'], names: ['Orbs of Protection', 'Orbs of the Guardian', 'Orbs of the Unbroken Oath'],
     short: v => `${v}% shield every 9 s`, text: v => `Every 9 seconds an orb shields the most hurt hero for ${v}% of your health.` },
@@ -342,6 +507,10 @@ const SPECIAL_DATA = {
     short: v => `heals for ${v}% damage every 5 s`, text: v => `Every 5 seconds an orb heals the most hurt hero for ${v}% of your damage.` },
   aegis: { cls: 'paladin', name: 'Sanctuary', icon: '💠', v: [11, 9, 7], col: ['#e9edf5', '#c9a13f', '#ffffff'], names: ['Orbs of Sanctuary', 'Orbs of the Bulwark', 'Orbs of Divine Refusal'],
     short: v => `blocks a hit every ${v} s`, text: v => `Each orb bursts to block one hit on you completely. A new orb appears every ${v} seconds, up to three. In duels and brawls an orb blocks half of a hit.` },
+  valororb: { cls: 'paladin', name: 'Valor', icon: '⚔️', every: 10, v: [20, 28, 38], col: ['#d84a3a', '#ffe0b0', '#ff7a4a'], names: ['Orbs of Valor', 'Orbs of the Champion', 'Orbs of the Unconquered'],
+    short: v => `top hero deals +${v}% for 6 s every 10 s`, text: v => `Every 10 seconds an orb flies to the hero who has dealt the most damage: they deal ${v}% more damage for 6 seconds.` },
+  purgeorb: { cls: 'paladin', name: 'Purity', icon: '✨', every: 6, v: [90, 125, 165], col: ['#5fd8b8', '#ffffff', '#9fffe8'], names: ['Orbs of Purity', 'Orbs of the Cleansing Light', 'Orbs of the Untouched'],
+    short: v => `cleanses and heals for ${v}% damage every 6 s`, text: v => `Every 6 seconds an orb cleanses a hero of poison and curses (or finds the most hurt one) and heals them for ${v}% of your damage.` },
   // shaman: totems planted beside the hero
   stream: { cls: 'shaman', name: 'Healing Stream', icon: '💧', every: 4, v: [45, 62, 85], col: ['#7a5a3c', '#3fa8d8', '#58d8ff'], names: ['Healing Stream Totem', 'Spring of Life Totem', 'Totem of the First Rain'],
     short: v => `heals three for ${v}% damage every 4 s`, text: v => `Every 4 seconds its water heals the three most hurt heroes for ${v}% of your damage.` },
@@ -351,15 +520,23 @@ const SPECIAL_DATA = {
     short: v => `raid takes ${v}% less damage`, text: v => `The whole raid takes ${v}% less damage.` },
   windfury: { cls: 'shaman', name: 'Windfury', icon: '🌪️', every: 1, v: [8, 11, 15], col: ['#6a7f78', '#d8f2ea', '#8fffe0'], names: ['Windfury Totem', 'Hurricane Totem', 'Totem of the Storm Mother'],
     short: v => `raid: ${v}% chance to strike twice`, text: v => `Every hero in the raid has a ${v}% chance to strike twice with each attack.` },
+  tide: { cls: 'shaman', name: 'Tide', icon: '🌊', every: 1, v: [8, 11, 15], col: ['#2f5a7a', '#7fe0ff', '#58c8ff'], names: ['Tide Totem', 'Moontide Totem', 'Totem of the Deep Ocean'],
+    short: v => `raid skills recharge ${v}% faster`, text: v => `Every hero in the raid has their skills recharge ${v}% faster.` },
+  ancestral: { cls: 'shaman', name: 'Ancestral', icon: '👻', v: [20, 30, 40], col: ['#5a4a6a', '#e8e0ff', '#b8a8ff'], names: ['Ancestral Totem', 'Totem of the Old Ones', 'Totem of the First Ancestors'],
+    short: v => `once a fight saves a falling hero (${v}% health)`, text: v => `Once in each boss fight, when a hero would fall, the ancestors bring them back with ${v}% of their health.` },
   // warlock: demons that stand by their master
   imp: { cls: 'warlock', name: 'Imp', icon: '👿', every: 2, v: [26, 36, 48], col: ['#c0451f', '#ffb84a', '#ff7a1a'], names: ['Cackling Imp', 'Emberhide Imp', 'Imp Overlord'],
     short: v => `firebolt for ${v}% damage every 2 s`, text: v => `It throws a firebolt every 2 seconds for ${v}% of your damage.` },
   voidwalker: { cls: 'warlock', name: 'Voidwalker', icon: '👤', every: 5, v: [12, 16, 21], col: ['#2f2f7a', '#7f8fff', '#6f7fff'], names: ['Voidwalker', 'Abyssal Voidwalker', 'Lord of the Void'],
     short: v => `takes ${v}% of your damage for you`, text: v => `It throws itself in the way: you take ${v}% less damage. Every 5 seconds it also strikes the enemy for 30% of your damage.` },
   felhound: { cls: 'warlock', name: 'Felhound', icon: '🐕', every: 4, run: true, v: [38, 52, 68], col: ['#7a2430', '#3fd04a', '#7dff5a'], names: ['Felhound', 'Spellbane Felhound', 'Felhound Alpha'],
-    short: v => `bites for ${v}% damage every 4 s, skills sooner`, text: v => `It runs at the enemy and bites every 4 seconds for ${v}% of your damage. Each bite makes your skills ready half a second sooner.` },
+    short: v => `bites for ${v}% damage every 4 s, skills sooner`, text: v => `It runs at the enemy and bites every 4 seconds for ${v}% of your damage. Each bite makes your skills ready ${Math.min(0.5, v * 0.013).toFixed(1)} seconds sooner.` },
   doomguard: { cls: 'warlock', name: 'Doomguard', icon: '👹', every: 8, v: [108, 150, 200], col: ['#6a2a22', '#2a1512', '#ff4a1a'], names: ['Doomguard', 'Doomguard Champion', 'Lord of the Burning Pit'],
     short: v => `hits for ${v}% damage every 8 s`, text: v => `Every 8 seconds it hurls a ball of doom for ${v}% of your damage.` },
+  bats: { cls: 'warlock', name: 'Bats', icon: '🦇', every: 3, v: [16, 22, 30], col: ['#3a2a3a', '#c06a8a', '#ff4a7a'], names: ['Brood of Bats', 'Bloodwing Brood', 'Brood of the Night Mother'],
+    short: v => `up to 3 bats bite for ${v}% each every 3 s`, text: v => `A bat bites the enemy every 3 seconds for ${v}% of your damage. Every 6 seconds of a fight another bat joins, up to three.` },
+  eye: { cls: 'warlock', name: 'Abyssal Eye', icon: '👁️', every: 6, v: [50, 70, 92], col: ['#4a1f5a', '#ffd84a', '#c84aff'], names: ['Abyssal Eye', 'Eye of the Deep Dark', 'Eye That Never Closes'],
+    short: v => `beam for ${v}% every 6 s, more on a weak enemy`, text: v => `Every 6 seconds it fires a beam for ${v}% of your damage. The less health the enemy has left, the harder it hits: up to twice as hard.` },
   // hunter: beasts that run in and fight
   saber: { cls: 'hunter', name: 'Sabretooth', icon: '🐅', every: 2, run: true, v: [27, 37, 49], col: ['#c98a3a', '#f3e2c0', '#ffd35a'], names: ['Sabretooth', 'Frostfang Sabretooth', 'Ghost of the High Peaks'],
     short: v => `bites for ${v}% damage every 2 s`, text: v => `It runs at the enemy and bites every 2 seconds for ${v}% of your damage, with 15% more chance to crit.` },
@@ -369,6 +546,10 @@ const SPECIAL_DATA = {
     short: v => `venom for ${v}% damage a second`, text: v => `It stings the enemy every 6 seconds. The venom does ${v}% of your damage every second.` },
   eagle: { cls: 'hunter', name: 'Great Eagle', icon: '🦅', every: 6, run: true, v: [60, 83, 110], col: ['#5f4026', '#f4f1e8', '#ffe58a'], names: ['Great Eagle', 'Stormwing Eagle', 'King of the Skies'],
     short: v => `swoops for ${v}% damage every 6 s, marks`, text: v => `Every 6 seconds it swoops at the enemy for ${v}% of your damage, and the enemy takes 4% more damage from everyone for 3 seconds.` },
+  panther: { cls: 'hunter', name: 'Shadow Panther', icon: '🐆', every: 4, run: true, v: [50, 68, 90], col: ['#2a2630', '#8a7fa8', '#b48aff'], names: ['Shadow Panther', 'Nightstalker Panther', 'Queen of the Moonless Night'],
+    short: v => `pounces for ${v}% every 4 s, sure crits early`, text: v => `It runs at the enemy and pounces every 4 seconds for ${v}% of your damage. While the enemy has more than 70% of its health, every pounce is a critical hit.` },
+  spider: { cls: 'hunter', name: 'Giant Spider', icon: '🕷️', every: 8, run: true, v: [66, 92, 122], col: ['#3a2a20', '#d8c8a8', '#9fe04a'], names: ['Giant Spider', 'Webweaver Spider', 'Matriarch of the Deep Web'],
+    short: v => `bites for ${v}% every 8 s, webs the enemy`, text: v => `Every 8 seconds it bites the enemy for ${v}% of your damage and webs it: its attacks deal 25% less damage for 3 seconds.` },
   // rogue: what the blades are dipped in
   deadly: { cls: 'rogue', name: 'Deadly Poison', icon: '🧪', every: 2, v: [25, 35, 46], col: ['#4fae2a', '#c8ff8a', '#7fe03a'], names: ['Deadly Poison', 'Widowmaker Poison', 'Kiss of the Basilisk'],
     short: v => `${v}% damage every 2 s`, text: v => `The enemy is poisoned for the whole fight: ${v}% of your damage every 2 seconds.` },
@@ -378,6 +559,10 @@ const SPECIAL_DATA = {
     short: v => `heals you for ${v}% of your damage`, text: v => `You are healed for ${v}% of the damage you do.` },
   volatile: { cls: 'rogue', name: 'Volatile Poison', icon: '💥', v: [18, 25, 34], col: ['#e08a1a', '#fff2a8', '#ffb02e'], names: ['Volatile Poison', 'Dragonbile Poison', 'Bottled Cataclysm'],
     short: v => `crits explode for ${v}% more`, text: v => `Your critical hits explode for another ${v}% of their damage.` },
+  quicksilver: { cls: 'rogue', name: 'Quicksilver Poison', icon: '⚗️', v: [16, 22, 30], col: ['#8a96a8', '#f2f6ff', '#c8e0ff'], names: ['Quicksilver Poison', 'Mercurial Poison', 'Essence of the Fleeting Hour'],
+    short: v => `each hit: skills ${v / 100} s sooner`, text: v => `Every hit you land makes your skills ready ${v / 100} seconds sooner.` },
+  corrosive: { cls: 'rogue', name: 'Corrosive Poison', icon: '☣️', v: [2, 2.8, 3.6], col: ['#6a8a2a', '#e8ff7a', '#c8ff3a'], names: ['Corrosive Poison', 'Bonemelt Poison', 'Tears of the Rot King'],
+    short: v => `your hits +${v}% per hit, up to 5`, text: v => `Each hit eats into the enemy: your hits on it deal ${v}% more for every hit before, up to five (${Math.round(v * 5)}% more). It wears off 5 seconds after your last hit.` },
   // priest: angels behind the hero
   mercy: { cls: 'priest', name: 'Mercy', icon: '👼', every: 5, v: [110, 150, 200], col: ['#fff6dc', '#ffe27a', '#7dffa8'], names: ['Angel of Mercy', 'Seraph of Mercy', 'Archangel of Mercy'],
     short: v => `heals for ${v}% damage every 5 s`, text: v => `Every 5 seconds it heals the most hurt hero for ${v}% of your damage.` },
@@ -387,15 +572,23 @@ const SPECIAL_DATA = {
     short: v => `smites for ${v}% damage every 5 s`, text: v => `Every 5 seconds it smites the enemy for ${v}% of your damage.` },
   fallen: { cls: 'priest', name: 'Fallen', icon: '🌑', every: 6, v: [58, 80, 106], col: ['#3a2f4f', '#8a5ac9', '#c06aff'], names: ['Fallen Angel', 'Fallen Seraph', 'Fallen Archangel'],
     short: v => `drains ${v}% damage every 6 s`, text: v => `Every 6 seconds it drains the enemy for ${v}% of your damage and heals the most hurt hero for the same amount.` },
+  hope: { cls: 'priest', name: 'Hope', icon: '🌟', every: 10, v: [28, 38, 50], col: ['#fff8e8', '#ffc8e8', '#ffb8e8'], names: ['Angel of Hope', 'Seraph of Hope', 'Archangel of Hope'],
+    short: v => `heals the raid for ${v}% damage every 10 s`, text: v => `Every 10 seconds it sings: every hero is healed for ${v}% of your damage.` },
+  grace: { cls: 'priest', name: 'Grace', icon: '💫', every: 10, v: [14, 19, 25], col: ['#f0f4ff', '#a8d8ff', '#c8f0ff'], names: ['Angel of Grace', 'Seraph of Grace', 'Archangel of Grace'],
+    short: v => `shields a hero near death (${v}% health)`, text: v => `When a hero falls below 30% health it dives in and shields them for ${v}% of their health. It can do it again 10 seconds later.` },
   // mage: elementals that cast along
   fireel: { cls: 'mage', name: 'Fire', icon: '🔥', every: 5, v: [45, 62, 82], col: ['#ff6a1a', '#ffd86a', '#ff7a1a'], names: ['Fire Elemental', 'Inferno Elemental', 'Heart of the Sun'],
     short: v => `fireball for ${v}% damage every 5 s, burns`, text: v => `Every 5 seconds it throws a fireball for ${v}% of your damage, which burns for a third of that again over 3 seconds.` },
   frostel: { cls: 'mage', name: 'Frost', icon: '❄️', every: 6, v: [58, 80, 106], col: ['#7fd0f0', '#ffffff', '#8ff0ff'], names: ['Frost Elemental', 'Blizzard Elemental', 'Soul of Winter'],
     short: v => `ice lance for ${v}% damage every 6 s, shields you`, text: v => `Every 6 seconds it throws an ice lance for ${v}% of your damage, and its cold shields you for as much.` },
-  stormel: { cls: 'mage', name: 'Storm', icon: '⚡', every: 5, haste: [8, 11, 15], v: [36, 50, 66], col: ['#5a6a9a', '#dfe8ff', '#7fa8ff'], names: ['Storm Elemental', 'Tempest Elemental', 'Eye of the Storm'],
+  stormel: { cls: 'mage', name: 'Storm', icon: '⚡', every: 5, haste: [1.6, 2.2, 3], v: [36, 50, 66], col: ['#5a6a9a', '#dfe8ff', '#7fa8ff'], names: ['Storm Elemental', 'Tempest Elemental', 'Eye of the Storm'],
     short: (v, h) => `lightning for ${v}% damage every 5 s, +${h}% Haste`, text: (v, h) => `Every 5 seconds it strikes with lightning for ${v}% of your damage. Your skills also recharge ${h}% faster (Haste).` },
   arcaneel: { cls: 'mage', name: 'Arcane', icon: '🔮', v: [22, 17, 13], col: ['#a04ad8', '#ffc8ff', '#ff6ae0'], names: ['Arcane Elemental', 'Astral Elemental', 'Mind of the Cosmos'],
     short: v => `a skill ready at once every ${v} s`, text: v => `Every ${v} seconds it makes the skill you have to wait longest for ready at once.` },
+  earthel: { cls: 'mage', name: 'Earth', icon: '⛰️', every: 6, v: [20, 28, 38], col: ['#6a5a40', '#c8b48a', '#e0b85a'], names: ['Earth Elemental', 'Mountain Elemental', 'Heart of the Mountain'],
+    short: v => `stone wall: a hurt hero takes ${v}% less for 4 s`, text: v => `Every 6 seconds it raises a wall of stone before the most hurt hero: they take ${v}% less damage for 4 seconds.` },
+  voidel: { cls: 'mage', name: 'Void', icon: '🌀', every: 9, v: [32, 44, 58], col: ['#2a1f4a', '#9f7fff', '#7f5aff'], names: ['Void Elemental', 'Rift Elemental', 'Maw of the Endless Void'],
+    short: v => `rift: hits repeat for ${v}%, 3 s of 9`, text: v => `Every 9 seconds it tears open a rift for 3 seconds: everything you hit is hit again for ${v}% of the damage.` },
   // druid: the animal it turns into instead of a cat
   bear: { cls: 'druid', name: 'Bear', icon: '🐻', v: [16, 22, 29], col: ['#6a4a30', '#b08a60', '#ffb45a'], names: ['Form of the Bear', 'Form of the Cave Bear', 'Form of the Great Bear'],
     short: v => `bear: ${v}% less damage taken, heals`, text: v => `You turn into a bear instead of a cat. As a bear you take ${v}% less damage, and every attack heals you for 2% of your health.` },
@@ -405,17 +598,21 @@ const SPECIAL_DATA = {
     short: v => `stag: attacks heal for ${v}% damage`, text: v => `You turn into a stag instead of a cat. Every attack as a stag heals the most hurt hero for ${v}% of your damage.` },
   raptor: { cls: 'druid', name: 'Raptor', icon: '🦖', v: [20, 28, 37], col: ['#3f7a4a', '#d8c45a', '#c8ff4a'], names: ['Form of the Raptor', 'Form of the Swiftclaw', 'Form of the Primal Terror'],
     short: v => `raptor: attacks ${v}% faster`, text: v => `You turn into a raptor instead of a cat. As a raptor you attack ${v}% faster.` },
+  wolfform: { cls: 'druid', name: 'Wolf', icon: '🐺', v: [25, 33, 44], col: ['#6a6a72', '#d8d8e0', '#8fd8ff'], names: ['Form of the Wolf', 'Form of the Winter Wolf', 'Form of the Pack Mother'],
+    short: v => `wolf: ${v}% chance to call the pack`, text: v => `You turn into a wolf instead of a cat. Every attack as a wolf has a ${v}% chance to call two spirit wolves that bite for 50% of your damage each.` },
+  boarform: { cls: 'druid', name: 'Boar', icon: '🐗', v: [12, 17, 23], col: ['#5a3a2a', '#c8a080', '#ff8a4a'], names: ['Form of the Boar', 'Form of the Bristleback', 'Form of the Thunder Tusk'],
+    short: v => `boar: +${v}% damage, 10% less taken`, text: v => `You turn into a boar instead of a cat. As a boar you deal ${v}% more damage and take 10% less.` },
 };
 const SPECIAL_KINDS = Object.keys(SPECIAL_DATA), specialsOf = cls => SPECIAL_KINDS.filter(k => SPECIAL_DATA[k].cls === cls);
 // What a special item does: { type, cls, v, every, run, haste, text, short, col, icon, word, n }, or null for anything else.
 function specialBuff(it) {
   const S = it && it.slot === 'special' && SPECIAL_DATA[it.type], i = S ? SPECIAL_RAR.indexOf(it.rarity) : -1; if (i < 0) return null;
-  const v = S.v[i], haste = S.haste ? S.haste[i] : 0;
-  return { type: it.type, cls: S.cls, v, every: S.every || 0, run: !!S.run, haste, text: S.text(v, haste), short: S.short(v, haste), col: S.col[2], icon: S.icon, word: SPECIAL_CLASS[S.cls].word, name: S.name, n: i + 1 };
+  const v = specVal(S.v, i), haste = S.haste ? specVal(S.haste, i) : 0;
+  return { type: it.type, cls: S.cls, v, every: S.every || 0, run: !!S.run, haste, text: S.text(v, haste), short: S.short(v, haste), col: S.col[2], icon: S.icon, word: SPECIAL_CLASS[S.cls].word, name: S.name, n: Math.max(1, i - 1) };
 }
 function makeSpecial(type, rarity) {   // as with a pet, only a rarer one replaces a worn one by itself
   const S = SPECIAL_DATA[type], r = SPECIAL_RAR.includes(rarity) ? rarity : 'epic', n = SPECIAL_ILVL[r];
-  return { name: S.names[SPECIAL_RAR.indexOf(r)], slot: 'special', type, rarity: r, power: n, ilvl: n, stats: {}, classes: [S.cls], icon: S.icon, style: 0 };
+  return { name: specName(S, SPECIAL_RAR.indexOf(r)), slot: 'special', type, rarity: r, power: n, ilvl: n, stats: {}, classes: [S.cls], icon: S.icon, style: 0 };
 }
 
 // What a hero has in a slot before winning anything ('' = nothing at all).
@@ -429,23 +626,26 @@ function starterName(d, slot) {
 }
 
 // Item names. Every list is [uncommon and rare, epic, legendary]; an item's place in its list is also its look (item.style).
-// For armour the three places are three lines of design: plain, then two that change the silhouette (see heroart.js).
+// For armour the three places are three lines of design: plain, then two that change the silhouette (see heroart.js);
+// a fourth name (place 3) wears the plain line again (style % 3). Every weapon type has as many names per list as the
+// others (reshapeWeapon in game.js swaps names by place), and a new name only ever goes at the end of a list, so the
+// places, and the looks, of the items players own stay the same.
 const WEAPON_NAMES = {
-  sword:  [['Shortsword', 'Scimitar', 'Broadsword', 'Rapier'], ['Runeblade', 'Flamberge'], ['Kingsblade', 'Soulreaver']],
-  axe:    [['Hatchet', 'Battleaxe', 'Twinaxe', 'Cleaver'], ['Moonaxe', 'Reaver'], ['Worldsplitter', 'Doomaxe']],
-  mace:   [['Cudgel', 'Warhammer', 'Flanged Mace', 'Morningstar'], ['Great Maul', 'Scepter'], ['Earthshaker', 'Sunmace']],
-  dagger: [['Dirk', 'Kris', 'Sickle', 'Stiletto'], ['Serpent Fang', 'Splitblade'], ['Glass Shard', 'Moonblade']],
-  staff:  [['Staff', 'Crook', 'Forked Staff', 'Totem'], ['Moonstaff', 'Lantern Staff'], ['Starcaller', 'Sunspire']],
-  bow:    [['Shortbow', 'Longbow', 'Recurve Bow', 'Horn Bow'], ['Wingbow', 'Thornbow'], ['Starbow', 'Wyrmbow']],
+  sword:  [['Shortsword', 'Scimitar', 'Broadsword', 'Rapier', 'Leafblade'], ['Runeblade', 'Flamberge', 'Rendblade'], ['Kingsblade', 'Soulreaver', 'Heavenfall']],
+  axe:    [['Hatchet', 'Battleaxe', 'Twinaxe', 'Cleaver', 'Bearded Axe'], ['Moonaxe', 'Reaver', 'Gloomhewer'], ['Worldsplitter', 'Doomaxe', 'Skyrender']],
+  mace:   [['Cudgel', 'Warhammer', 'Flanged Mace', 'Morningstar', 'War Pick'], ['Great Maul', 'Scepter', 'Censer'], ['Earthshaker', 'Sunmace', 'Skybreaker']],
+  dagger: [['Dirk', 'Kris', 'Sickle', 'Stiletto', 'Sai'], ['Serpent Fang', 'Splitblade', 'Veilpiercer'], ['Glass Shard', 'Moonblade', 'Duskfang']],
+  staff:  [['Staff', 'Crook', 'Forked Staff', 'Totem', 'Ringstaff'], ['Moonstaff', 'Lantern Staff', 'Serpent Staff'], ['Starcaller', 'Sunspire', 'Worldroot']],
+  bow:    [['Shortbow', 'Longbow', 'Recurve Bow', 'Horn Bow', 'Antler Bow'], ['Wingbow', 'Thornbow', 'Hawkbow'], ['Starbow', 'Wyrmbow', 'Eclipse Bow']],
 };
 const ARMOR_NAMES = {
   plate: {
-    head:  [['Greathelm', 'Horned Helm', 'Crested Helm'], ['Warhelm', 'Dreadhorn Helm', 'Winged Helm'], ['Warcrown', 'Demonhorn Helm', 'Valkyrie Helm']],
-    shoulders: [['Pauldrons', 'Spiked Pauldrons', 'Fur Pauldrons'], ['War Pauldrons', 'Dreadspike Pauldrons', 'Warlord Mantle'], ['Titan Pauldrons', 'Demonspike Pauldrons', 'Mantle of Kings']],
-    gloves: [['Gauntlets', 'Studded Gauntlets', 'Banded Gauntlets'], ['War Gauntlets', 'Crusher Gauntlets', 'Oath Gauntlets'], ['Titan Grips', 'Worldbreaker Fists', 'Hands of Kings']],
-    belt:  [['Girdle', 'Studded Girdle', 'Pouched Girdle'], ['War Girdle', 'Champion Girdle', 'Siege Belt'], ['Titan Girdle', 'Girdle of Might', 'Kingsguard Belt']],
-    chest: [['Breastplate', 'Battle Tabard', 'Mantled Cuirass'], ['Warplate', 'Crusader Tabard', 'Warlord Mantle'], ['Dragonplate', 'Oathkeeper Tabard', 'Winged Warplate']],
-    legs:  [['Legplates', 'Tassets', 'Greaves'], ['Warlegs', 'War Tassets', 'Spiked Greaves'], ['Titan Legplates', 'Kingsguard Tassets', 'Titanstride Greaves']] },
+    head:  [['Greathelm', 'Horned Helm', 'Crested Helm', 'Ironhelm'], ['Warhelm', 'Dreadhorn Helm', 'Winged Helm', 'Rampart Helm'], ['Warcrown', 'Demonhorn Helm', 'Valkyrie Helm', 'Bulwark Crown']],
+    shoulders: [['Pauldrons', 'Spiked Pauldrons', 'Fur Pauldrons', 'Iron Pauldrons'], ['War Pauldrons', 'Dreadspike Pauldrons', 'Warlord Mantle', 'Rampart Pauldrons'], ['Titan Pauldrons', 'Demonspike Pauldrons', 'Mantle of Kings', 'Bulwark Pauldrons']],
+    gloves: [['Gauntlets', 'Studded Gauntlets', 'Banded Gauntlets', 'Iron Gauntlets'], ['War Gauntlets', 'Crusher Gauntlets', 'Oath Gauntlets', 'Rampart Gauntlets'], ['Titan Grips', 'Worldbreaker Fists', 'Hands of Kings', 'Bulwark Grips']],
+    belt:  [['Girdle', 'Studded Girdle', 'Pouched Girdle', 'Iron Belt'], ['War Girdle', 'Champion Girdle', 'Siege Belt', 'Rampart Girdle'], ['Titan Girdle', 'Girdle of Might', 'Kingsguard Belt', 'Bulwark Girdle']],
+    chest: [['Breastplate', 'Battle Tabard', 'Mantled Cuirass', 'Cuirass'], ['Warplate', 'Crusader Tabard', 'Warlord Mantle', 'Rampart Plate'], ['Dragonplate', 'Oathkeeper Tabard', 'Winged Warplate', 'Bulwark Plate']],
+    legs:  [['Legplates', 'Tassets', 'Greaves', 'Iron Legguards'], ['Warlegs', 'War Tassets', 'Spiked Greaves', 'Rampart Legplates'], ['Titan Legplates', 'Kingsguard Tassets', 'Titanstride Greaves', 'Bulwark Legplates']] },
   mail: {   // no class wears mail since Dec 2026: the names are kept to turn old pieces into plate or leather (reshapeArmor in game.js)
     head:  [['Coif', 'Pointed Helm', 'Wolf Pelt'], ['War Coif', 'Plumed Helm', 'Dire Wolf Headdress'], ['Skycaller Coif', 'Spire Helm', 'Alpha Headdress']],
     shoulders: [['Spaulders', 'Fanged Spaulders', 'Pelt Spaulders'], ['Scale Spaulders', 'Tusked Spaulders', 'Beastlord Mantle'], ['Dragonscale Spaulders', 'Wyrmfang Spaulders', 'Mantle of the Pack']],
@@ -454,32 +654,32 @@ const ARMOR_NAMES = {
     chest: [['Hauberk', 'Mail Tabard', 'Fur-Trimmed Mail'], ['Scale Hauberk', 'Champion Tabard', 'Beastlord Mantle'], ['Dragonscale Hauberk', 'Farstrider Tabard', 'Winged Hauberk']],
     legs:  [['Chain Leggings', 'Chain Kilt', 'Chain Greaves'], ['Scale Leggings', 'War Kilt', 'Scale Greaves'], ['Dragonscale Leggings', 'Kilt of the Wilds', 'Windrunner Greaves']] },
   leather: {
-    head:  [['Headguard', 'Tricorn', 'Bandana'], ['Stalker Headguard', 'Plumed Tricorn', 'Assassin Bandana'], ['Mask of the Wilds', 'Corsair Tricorn', 'Windtail Bandana']],
-    shoulders: [['Shoulderpads', 'Barbed Pads', 'Fur Shoulders'], ['Stalker Pads', 'Bladed Pads', 'Beastmantle'], ['Shadowskin Pads', 'Pads of Blades', 'Mantle of the Wilds']],
-    gloves: [['Leather Gloves', 'Studded Gloves', 'Wrapped Gloves'], ['Stalker Gloves', 'Cutthroat Gloves', 'Clawed Gloves'], ['Shadowskin Gloves', 'Gloves of Blades', 'Wildclaw Gloves']],
-    belt:  [['Leather Belt', 'Studded Belt', 'Pouched Belt'], ['Stalker Belt', 'Duelist Belt', 'Smuggler Belt'], ['Shadowstep Belt', 'Belt of Blades', 'Belt of the Hunt']],
-    chest: [['Jerkin', 'Leather Tabard', 'Fur Vest'], ['Nightjerkin', 'Duelist Tabard', 'Beastmantle'], ['Shadowskin Jerkin', 'Tabard of Blades', 'Winged Jerkin']],
-    legs:  [['Breeches', 'Leather Kilt', 'Riding Boots'], ['Stalker Breeches', 'Duelist Kilt', 'Strider Boots'], ['Shadowstep Breeches', 'Kilt of Blades', 'Swiftwind Boots']] },
+    head:  [['Headguard', 'Tricorn', 'Bandana', 'Scout Headguard'], ['Stalker Headguard', 'Plumed Tricorn', 'Assassin Bandana', 'Prowler Headguard'], ['Mask of the Wilds', 'Corsair Tricorn', 'Windtail Bandana', 'Duskwalker Mask']],
+    shoulders: [['Shoulderpads', 'Barbed Pads', 'Fur Shoulders', 'Scout Pads'], ['Stalker Pads', 'Bladed Pads', 'Beastmantle', 'Prowler Pads'], ['Shadowskin Pads', 'Pads of Blades', 'Mantle of the Wilds', 'Duskwalker Pads']],
+    gloves: [['Leather Gloves', 'Studded Gloves', 'Wrapped Gloves', 'Scout Gloves'], ['Stalker Gloves', 'Cutthroat Gloves', 'Clawed Gloves', 'Prowler Gloves'], ['Shadowskin Gloves', 'Gloves of Blades', 'Wildclaw Gloves', 'Duskwalker Gloves']],
+    belt:  [['Leather Belt', 'Studded Belt', 'Pouched Belt', 'Scout Belt'], ['Stalker Belt', 'Duelist Belt', 'Smuggler Belt', 'Prowler Belt'], ['Shadowstep Belt', 'Belt of Blades', 'Belt of the Hunt', 'Duskwalker Belt']],
+    chest: [['Jerkin', 'Leather Tabard', 'Fur Vest', 'Scout Jerkin'], ['Nightjerkin', 'Duelist Tabard', 'Beastmantle', 'Prowler Jerkin'], ['Shadowskin Jerkin', 'Tabard of Blades', 'Winged Jerkin', 'Duskwalker Jerkin']],
+    legs:  [['Breeches', 'Leather Kilt', 'Riding Boots', 'Scout Breeches'], ['Stalker Breeches', 'Duelist Kilt', 'Strider Boots', 'Prowler Breeches'], ['Shadowstep Breeches', 'Kilt of Blades', 'Swiftwind Boots', 'Duskwalker Breeches']] },
   cloth: {
-    head:  [['Cowl', 'Circlet', 'Deep Hood'], ['Mystic Cowl', 'Tiara', 'Runed Hood'], ['Cowl of Ages', 'Floating Crown', 'Hood of Whispers']],
-    shoulders: [['Shoulder Wraps', 'Pointed Mantle', 'Feathered Mantle'], ['Mystic Mantle', 'Runed Spires', 'Archmantle'], ['Mantle of Ages', 'Spires of Stars', 'Mantle of Whispers']],
-    gloves: [['Cloth Gloves', 'Runed Gloves', 'Wrapped Gloves'], ['Mystic Gloves', 'Spellgrips', 'Seer Wraps'], ['Gloves of Ages', 'Grips of Stars', 'Hands of Whispers']],
-    belt:  [['Sash', 'Corded Sash', 'Pouched Sash'], ['Mystic Sash', 'Runed Cord', 'Reagent Belt'], ['Sash of Ages', 'Cord of Stars', 'Belt of Whispers']],
-    chest: [['Robe', 'Stole Robe', 'Mantled Robe'], ['Mystic Robe', 'Runed Stole', 'Archmantle'], ['Robe of Ages', 'Stole of Stars', 'Winged Vestment']],
-    legs:  [['Trousers', 'Split Skirt', 'Layered Skirt'], ['Mystic Trousers', 'Runed Skirt', 'Tiered Robes'], ['Trousers of Ages', 'Skirt of Stars', 'Cascade Robes']] },
+    head:  [['Cowl', 'Circlet', 'Deep Hood', 'Acolyte Cowl'], ['Mystic Cowl', 'Tiara', 'Runed Hood', 'Arcanist Cowl'], ['Cowl of Ages', 'Floating Crown', 'Hood of Whispers', 'Eventide Cowl']],
+    shoulders: [['Shoulder Wraps', 'Pointed Mantle', 'Feathered Mantle', 'Acolyte Mantle'], ['Mystic Mantle', 'Runed Spires', 'Archmantle', 'Arcanist Mantle'], ['Mantle of Ages', 'Spires of Stars', 'Mantle of Whispers', 'Eventide Mantle']],
+    gloves: [['Cloth Gloves', 'Runed Gloves', 'Wrapped Gloves', 'Acolyte Gloves'], ['Mystic Gloves', 'Spellgrips', 'Seer Wraps', 'Arcanist Gloves'], ['Gloves of Ages', 'Grips of Stars', 'Hands of Whispers', 'Eventide Gloves']],
+    belt:  [['Sash', 'Corded Sash', 'Pouched Sash', 'Acolyte Sash'], ['Mystic Sash', 'Runed Cord', 'Reagent Belt', 'Arcanist Sash'], ['Sash of Ages', 'Cord of Stars', 'Belt of Whispers', 'Eventide Sash']],
+    chest: [['Robe', 'Stole Robe', 'Mantled Robe', 'Acolyte Robe'], ['Mystic Robe', 'Runed Stole', 'Archmantle', 'Arcanist Robe'], ['Robe of Ages', 'Stole of Stars', 'Winged Vestment', 'Eventide Robe']],
+    legs:  [['Trousers', 'Split Skirt', 'Layered Skirt', 'Acolyte Trousers'], ['Mystic Trousers', 'Runed Skirt', 'Tiered Robes', 'Arcanist Trousers'], ['Trousers of Ages', 'Skirt of Stars', 'Cascade Robes', 'Eventide Trousers']] },
 };
-const TRINKETS = [['Idol', 'Amulet', 'Fang', 'Coin'], ['Star Charm', 'Watching Eye', 'Crescent'], ['Ringed Orb', 'Sunstone', 'Soulstones']];
-const RINGS = [['Band', 'Signet', 'Loop'], ['Seal', 'Gemmed Ring', 'Coil'], ['Kingsring', 'Eye Ring', 'Eternal Band']];
-const CLOAKS = [['Cloak', 'Tattered Cape', 'Short Cape'], ['Drape', 'Battle Cape', 'Shroud'], ['Great Cloak', 'Cape of Tails', 'Mantle Cloak']];
+const TRINKETS = [['Idol', 'Amulet', 'Fang', 'Coin', 'Feather'], ['Star Charm', 'Watching Eye', 'Crescent', 'Hourglass'], ['Ringed Orb', 'Sunstone', 'Soulstones', 'Prism']];
+const RINGS = [['Band', 'Signet', 'Loop', 'Twinband'], ['Seal', 'Gemmed Ring', 'Coil', 'Triad Ring'], ['Kingsring', 'Eye Ring', 'Eternal Band', 'Oathring']];
+// a cloak's fourth name (place 3) wears the plain line (3 % 3 = 0), like the first
+const CLOAKS = [['Cloak', 'Tattered Cape', 'Short Cape', 'Riding Cloak'], ['Drape', 'Battle Cape', 'Shroud', 'Gilded Cloak'], ['Great Cloak', 'Cape of Tails', 'Mantle Cloak', 'Sovereign Cloak']];
 
 // ───────────────────────── skills ─────────────────────────
 // Every class has seven skills and uses two at a time (a hero's d.skills holds their ids). The first two are known
-// from the start. The next three unlock at a level. The sixth is taught by winning a Legendary or Mythic item marked
-// as a skill item (item.skill), and the seventh by winning a Mythic item; both are then known for good (d.learned).
+// from the start; each of the others unlocks at a level (SKILL_UNLOCKS). In Season 1 no item teaches a skill.
 // cd = seconds between uses. stat = what the skill grows with: 'main' is the class's damage stat, then 'sta'
 // (Stamina), 'crit' and 'haste'. kind is what it mostly does, which is also how it behaves in a duel.
 // What each one does in a fight is in game.js (CAST), under the same id.
-const SKILL_UNLOCKS = [1, 1, 5, 12, 20, 'legendary', 'mythic'];
+const SKILL_UNLOCKS = [1, 1, 5, 12, 20, 30, 40];
 const SK = (id, name, cd, stat, kind, text) => ({ id, name, cd, stat, kind, text });
 const SKILLS = {
   warrior: [
@@ -494,17 +694,17 @@ const SKILLS = {
   paladin: [
     SK('hands', 'Lay on Hands', 16, 'sta', 'heal', 'Heals the most hurt hero for 45% of your health and makes them immune for 4 seconds.'),
     SK('crusader', 'Crusader Strike', 8, 'main', 'dmg', 'Hits for 2.8 times your damage and heals you a little.'),
-    SK('consecrate', 'Consecration', 12, 'main', 'dmg', 'Holy ground burns the boss for 8 seconds.'),
+    SK('consecrate', 'Consecration', 12, 'main', 'dmg', 'Holy ground burns the boss for 8 seconds and heals you.'),
     SK('aura', 'Devotion Aura', 22, 'haste', 'def', 'The whole raid takes 35% less damage for 6 seconds. Haste makes it last longer.'),
     SK('hammer', 'Hammer of Justice', 24, 'main', 'dmg', 'Stuns the boss for 4 seconds: it takes 50% more damage from everyone.'),
-    SK('wrath', 'Avenging Wrath', 26, 'crit', 'buff', 'For 10 seconds you deal 70% more damage and crit 30% more often.'),
-    SK('kings', 'Guardian of Kings', 40, 'sta', 'heal', 'Every hero is immune for 3 seconds and healed for 20% of your health.'),
+    SK('wrath', 'Avenging Wrath', 18, 'crit', 'buff', 'For 10 seconds you deal 70% more damage and crit 30% more often.'),
+    SK('kings', 'Guardian of Kings', 30, 'sta', 'heal', 'Every hero is immune for 4 seconds and healed for 25% of your health.'),
   ],
   hunter: [
     SK('rapid', 'Rapid Fire', 11, 'haste', 'dmg', 'Looses six arrows in one second. Haste adds more.'),
     SK('aimed', 'Aimed Shot', 9, 'crit', 'dmg', 'A careful shot for 2.6 times your damage with 30% more crit chance.'),
     SK('sting', 'Serpent Sting', 10, 'main', 'dmg', 'Poisons the boss for 10 seconds.'),
-    SK('mark', "Hunter's Mark", 20, 'haste', 'buff', 'The boss takes 12% more damage from everyone for 8 seconds. Haste makes it last longer.'),
+    SK('mark', "Hunter's Mark", 20, 'haste', 'buff', 'The boss takes 12% more damage from everyone for 8 seconds, on top of any other mark. Haste makes it last longer.'),
     SK('killshot', 'Kill Shot', 10, 'main', 'dmg', '2.4 times your damage, doubled once the boss is below 30% health.'),
     SK('volley', 'Arrow Storm', 18, 'haste', 'dmg', 'Twelve arrows rain on the boss. Haste adds more.'),
     SK('wyrm', 'Wyrm Arrow', 28, 'main', 'dmg', 'One arrow for 9 times your damage that stuns the boss for 3 seconds.'),
@@ -523,33 +723,33 @@ const SKILLS = {
     SK('smite', 'Smite', 8, 'main', 'dmg', 'Holy fire for 2.8 times your damage.'),
     SK('pws', 'Power Word: Shield', 10, 'main', 'def', 'Shields the most hurt hero against damage for 8 seconds.'),
     SK('purify', 'Purify', 14, 'main', 'heal', 'Frees every hero from webs, roots, poison and charms, and heals them a little.'),
-    SK('spirit', 'Guardian Spirit', 26, 'main', 'heal', 'The most hurt hero cannot die for 6 seconds and gets a big heal.'),
+    SK('spirit', 'Guardian Spirit', 18, 'main', 'heal', 'The two most hurt heroes cannot die for 6 seconds and get a big heal.'),
     SK('hymn', 'Divine Hymn', 24, 'haste', 'heal', 'Heals the whole raid every second for 5 seconds. Haste adds more.'),
     SK('shadowform', 'Shadow Form', 20, 'main', 'dmg', 'The damage spec: while you use it you stop healing and your attacks hit 50% harder. Casts Mind Blast: 3.5 times your damage, then it burns.'),
   ],
   shaman: [
-    SK('lust', 'Bloodlust', 30, 'haste', 'buff', 'The whole raid attacks 50% faster for 7 seconds. Haste makes it last longer.'),
+    SK('lust', 'Bloodlust', 30, 'haste', 'buff', 'The whole raid attacks 50% faster for 9 seconds. Haste makes it last longer. While the raid is still worn out from the last one, it is a Stormstrike instead.'),
     SK('bolt', 'Stormstrike', 8, 'main', 'dmg', 'A lightning-charged strike for 3 times your damage.'),
     SK('chainheal', 'Chain Heal', 11, 'main', 'heal', 'Heals the three most hurt heroes.'),
     SK('totem', 'Searing Totem', 16, 'haste', 'dmg', 'A totem burns the boss for 10 seconds. Haste makes it shoot faster.'),
     SK('chainbolt', 'Chain Lightning', 12, 'crit', 'dmg', 'Three arcs in a row, each with 20% more crit chance.'),
-    SK('stormcaller', 'Stormcaller', 24, 'main', 'buff', 'For 8 seconds you deal double damage.'),
+    SK('stormcaller', 'Stormcaller', 18, 'main', 'buff', 'For 10 seconds you deal two and a half times your damage.'),
     SK('link', 'Spirit Link', 32, 'sta', 'heal', 'Shares health across the raid: everyone is set to the raid\'s average, then healed for 15% of your health.'),
   ],
   mage: [
     SK('pyro', 'Pyroblast', 12, 'main', 'dmg', 'One enormous fireball for 4.5 times your damage.'),
     SK('frost', 'Frostbolt', 8, 'main', 'dmg', 'Hits for 2.4 times your damage and chills the boss: its swings do 25% less for 5 seconds.'),
     SK('missiles', 'Arcane Missiles', 10, 'haste', 'dmg', 'Five missiles in a row. Haste adds more.'),
-    SK('barrier', 'Ice Barrier', 14, 'main', 'def', 'Shields you against damage for 10 seconds.'),
-    SK('combust', 'Combustion', 20, 'crit', 'buff', '50% more crit chance for 10 seconds.'),
+    SK('barrier', 'Ice Barrier', 14, 'main', 'def', 'Shields you and the most hurt hero against damage for 10 seconds.'),
+    SK('combust', 'Combustion', 20, 'crit', 'buff', 'For 10 seconds every hit is a critical hit.'),
     SK('meteor', 'Meteor', 22, 'main', 'dmg', 'Two seconds later a meteor lands for 9 times your damage.'),
-    SK('warp', 'Time Warp', 40, 'haste', 'buff', 'Every other hero\'s skills are ready at once, and the raid attacks 50% faster for 5 seconds.'),
+    SK('warp', 'Time Warp', 40, 'haste', 'buff', 'Every other hero\'s skills are ready at once (but not another Time Warp), and the raid attacks 50% faster for 5 seconds.'),
   ],
   warlock: [
     SK('doom', 'Curse of Doom', 12, 'main', 'dmg', 'Burns the boss for 8 seconds and feeds you health.'),
     SK('sbolt', 'Shadow Bolt', 8, 'main', 'dmg', 'A bolt for 3 times your damage.'),
     SK('drain', 'Drain Life', 10, 'main', 'heal', 'Hits for 2.6 times your damage and heals you for as much.'),
-    SK('tap', 'Life Tap', 15, 'sta', 'dmg', 'Spends 12% of your health to hit for 60% of your maximum health.'),
+    SK('tap', 'Life Tap', 12, 'sta', 'dmg', 'Spends 8% of your health to hit for 60% of your maximum health.'),
     SK('imp', 'Summon Imp', 18, 'haste', 'dmg', 'An imp throws firebolts for 12 seconds. Haste makes it throw faster.'),
     SK('chaos', 'Chaos Bolt', 16, 'crit', 'dmg', 'A bolt that always crits. Your Crit adds to its damage.'),
     SK('cataclysm', 'Cataclysm', 30, 'main', 'dmg', 'The boss burns for 10 seconds and takes 15% more damage from everyone.'),
@@ -568,14 +768,12 @@ for (const k in SKILLS) { CLASSES[k].skill = SKILLS[k][0].name; CLASSES[k].skill
 const skillStat = (S, cls) => (S.stat === 'main' ? STATS[CLASSES[cls].stat] : S.stat === 'sta' ? 'Stamina' : S.stat === 'crit' ? 'Crit' : 'Haste');
 // A hero's seven skills with n (1–7), open (can it be used now) and need (what unlocks it).
 function skillList(d) {
-  const worn = SLOTS.map(s => d.gear && d.gear[s]).filter(it => it && it.skill);
-  const L = d.learned || {}, leg = !!L.legendary || worn.length > 0, myth = !!L.mythic || worn.some(it => it.rarity === 'mythic' || it.rarity === 'unique');   // learned for good when the item was won
   return SKILLS[d.cls].map((S, i) => {
-    const u = SKILL_UNLOCKS[i], open = typeof u === 'number' ? (d.level || 1) >= u : u === 'mythic' ? myth : leg;
-    return Object.assign({ n: i + 1, open, need: typeof u === 'number' ? (u > 1 ? 'Level ' + u : '') : u === 'mythic' ? 'Win a Mythic item' : 'Win a Legendary skill item' }, S);
+    const u = SKILL_UNLOCKS[i];
+    return Object.assign({ n: i + 1, open: (d.level || 1) >= u, need: u > 1 ? 'Level ' + u : '' }, S);
   });
 }
-// The skills in use: two, or three with a full raid set (skillSlots). A pick that is not unlocked any more (the item was replaced) falls back to the automatic ones.
+// The skills in use: two, or three with a full raid set (skillSlots). A pick that is not unlocked falls back to the automatic ones.
 // A hero whose viewer never chose uses the first two of AUTO_SKILLS that are unlocked, so new skills come into use by themselves.
 const AUTO_SKILLS = {   // what helps a whole raid most, measured with chatRaid's simulations; healers keep something that heals or protects while that costs little
   warrior: ['bladestorm', 'mortal', 'wall'], paladin: ['hammer', 'hands', 'crusader'], hunter: ['wyrm', 'rapid', 'volley', 'aimed'],
@@ -717,6 +915,60 @@ const METAL = ['#8d8a84', '#7d838a', '#b4bdc7', '#d3dae2', '#eef3f8'];   // by t
 const WEAPON_SIZE = [0.84, 0.92, 1, 1.07, 1.15];
 // Legendary items carry an element (item.fx): it colours their glow and decides what drifts around them.
 const FX = { fire: '#ff6a1a', thunder: '#4d8dff', venom: '#6fe04a', shadow: '#b45cff', holy: '#ffe58a', frost: '#8ff0ff', arcane: '#ff4fc8', blood: '#ff2f45' };
+
+// ───────────────────────── enchants (Season 1) ─────────────────────────
+// The last boss of a dungeon or a raid gives every hero in the fight elementals of its element (game.js elemDrops); the
+// raids' last bosses give the rare Starheart and Voidheart too. Elementals belong to the viewer, like gold (d.elem).
+// An enchant costs elementals and binds to one item: one enchant per item (it.ench); a new one takes the old one's place.
+// The recipes are taught by last bosses, and one taught is known to everybody (store.ench in game.js); ENCH_START are
+// known from the start. fx, in %: crit, cdmg, haste, speed, hit, armor, power as the extras on gear, main and hp as
+// more of the main stat and of health. Minor and Greater enchants count towards the stat caps; Legendary ones go past them.
+const ELEMENTALS = {
+  fire: { name: 'Fire', color: FX.fire }, frost: { name: 'Frost', color: FX.frost }, holy: { name: 'Holy', color: FX.holy }, shadow: { name: 'Shadow', color: FX.shadow },
+  arcane: { name: 'Arcane', color: FX.arcane }, venom: { name: 'Venom', color: FX.venom }, thunder: { name: 'Thunder', color: FX.thunder }, blood: { name: 'Blood', color: FX.blood },
+  starheart: { name: 'Starheart', color: '#ffd84a', rare: true }, voidheart: { name: 'Voidheart', color: '#8f5cff', rare: true },
+};
+const ENCH_TIERS = { minor: { name: 'Minor', color: '#1eff00' }, greater: { name: 'Greater', color: '#4aa3ff' }, legendary: { name: 'Legendary', color: '#ff8000' } };
+const ENCH_ON = { weapon: { name: 'Weapon', slots: ['weapon'] }, armor: { name: 'Armour', slots: ['head', 'shoulders', 'chest', 'legs', 'back', 'gloves', 'belt'] }, jewel: { name: 'Ring or trinket', slots: ['ring', 'trinket'] } };
+const ENCHANTS = {
+  emberglow: { name: 'Emberglow', tier: 'minor', el: 'fire', on: 'weapon', fx: { cdmg: 2 }, cost: { fire: 4 } },
+  frostweave: { name: 'Frostweave', tier: 'minor', el: 'frost', on: 'armor', fx: { armor: 0.6 }, cost: { frost: 4 } },
+  vigor: { name: 'Blessing of Vigor', tier: 'minor', el: 'holy', on: 'armor', fx: { hp: 2 }, cost: { holy: 4 } },
+  nightstep: { name: 'Nightstep', tier: 'minor', el: 'shadow', on: 'armor', fx: { speed: 1 }, cost: { shadow: 4 } },
+  focus: { name: 'Arcane Focus', tier: 'minor', el: 'arcane', on: 'jewel', fx: { haste: 1 }, cost: { arcane: 4 } },
+  viper: { name: "Viper's Bite", tier: 'minor', el: 'venom', on: 'weapon', fx: { crit: 0.7 }, cost: { venom: 4 } },
+  stormcharge: { name: 'Stormcharged', tier: 'minor', el: 'thunder', on: 'weapon', fx: { power: 1.2 }, cost: { thunder: 4 } },
+  bloodbound: { name: 'Bloodbound', tier: 'minor', el: 'blood', on: 'jewel', fx: { main: 1.5 }, cost: { blood: 4 } },
+  inferno: { name: 'Inferno Brand', tier: 'greater', el: 'fire', on: 'weapon', fx: { cdmg: 4, crit: 1 }, cost: { fire: 10, thunder: 5 } },
+  glacial: { name: 'Glacial Bulwark', tier: 'greater', el: 'frost', on: 'armor', fx: { armor: 1.2, hp: 3 }, cost: { frost: 10, holy: 5 } },
+  seraph: { name: "Seraph's Grace", tier: 'greater', el: 'holy', on: 'jewel', fx: { haste: 1.5, power: 1.5 }, cost: { holy: 10, arcane: 5 } },
+  assassin: { name: "Assassin's Mark", tier: 'greater', el: 'shadow', on: 'weapon', fx: { crit: 1.2, hit: 0.5 }, cost: { shadow: 10, venom: 5 } },
+  runic: { name: 'Runic Clarity', tier: 'greater', el: 'arcane', on: 'armor', fx: { power: 2, haste: 1 }, cost: { arcane: 10, frost: 5 } },
+  plague: { name: 'Plaguebloom', tier: 'greater', el: 'venom', on: 'armor', fx: { main: 3 }, cost: { venom: 10, blood: 5 } },
+  tempest: { name: 'Tempest Step', tier: 'greater', el: 'thunder', on: 'armor', fx: { speed: 2, crit: 0.5 }, cost: { thunder: 10, shadow: 5 } },
+  crimson: { name: 'Crimson Fury', tier: 'greater', el: 'blood', on: 'weapon', fx: { main: 3, cdmg: 2 }, cost: { blood: 10, fire: 5 } },
+  dragonstorm: { name: 'Heart of the Dragonstorm', tier: 'legendary', el: 'fire', on: 'weapon', fx: { main: 6, cdmg: 5, crit: 1.5 }, cost: { fire: 20, thunder: 12, starheart: 3 } },
+  firstdawn: { name: 'Aegis of the First Dawn', tier: 'legendary', el: 'holy', on: 'armor', fx: { hp: 8, armor: 2 }, cost: { holy: 20, frost: 12, starheart: 3 } },
+  voidwoven: { name: 'Voidwoven Mind', tier: 'legendary', el: 'shadow', on: 'jewel', fx: { haste: 3, power: 3, main: 3 }, cost: { shadow: 20, arcane: 12, voidheart: 2 } },
+  eclipse: { name: 'Sanguine Eclipse', tier: 'legendary', el: 'blood', on: 'weapon', fx: { main: 5, hp: 5, crit: 1.5 }, cost: { blood: 20, shadow: 12, voidheart: 2, starheart: 2 } },
+};
+const ENCH_START = ['emberglow', 'frostweave', 'vigor'];
+const enchFits = (E, it) => !!(E && it && ENCH_ON[E.on].slots.includes(it.slot));
+const enchOf = it => { const E = it && it.ench && ENCHANTS[it.ench]; return enchFits(E, it) ? E : null; };
+const enchColor = E => ELEMENTALS[E.el].color;
+function enchParts(E, cls) {   // what it does, in words: ['+2% Crit Damage', ...]
+  const st = cls && CLASSES[cls] ? CLASSES[cls].stat : '', f = E.fx, out = [];
+  if (f.main) out.push(`+${f.main}% ${st ? STATS[st] : 'main stat'}`);
+  if (f.hp) out.push(`+${f.hp}% Health`);
+  if (f.crit) out.push(`+${f.crit}% Crit`);
+  if (f.cdmg) out.push(`+${f.cdmg}% Crit Damage`);
+  if (f.power) out.push(`+${f.power}% ${st ? powerName(st) : 'Attack or Spell Power'}`);
+  if (f.speed) out.push(`+${f.speed}% ${st ? speedName(st) : 'Attack or Cast Speed'}`);
+  if (f.haste) out.push(`+${f.haste}% Haste`);
+  if (f.hit) out.push(`+${f.hit}% Hit`);
+  if (f.armor) out.push(`+${f.armor}% Armour`);
+  return out;
+}
 // item.tint picks an accent: trims, plumes, sashes and grips (TINTS), and the gems of rare and epic items (GEMS)
 const TINTS = ['#b8322a', '#2f5fc4', '#2f7d3a', '#d9a521', '#7a3fb0', '#1f9a8a', '#e9e6de', '#34323a'];
 const GEMS = ['#ff4a6a', '#3fd0ff', '#4ae08a', '#ffb02e', '#b55cff', '#3fe0c8', '#ffffff', '#ff6ad5'];
@@ -832,11 +1084,20 @@ const w2band = (x, y, w, h, c) => w2paint(() => rr(x, y, w, h, Math.min(0.8, h /
 const w2rivet = (x, y, c) => { ctx.fillStyle = w2shd(c, -0.55); circle(x, y, 0.8); ctx.fillStyle = w2shd(c, 0.5); circle(x - 0.25, y - 0.25, 0.32); };
 
 // Draws a weapon held at (0,0) pointing up. tier 0 is the starter version.  o: { style, col, acc, fx, t, seed } (see itemLook)
-// Every weapon type has eight shapes: four for uncommon and rare items, two that only epics have and two that only legendaries have.
+// Every weapon type has eleven shapes: five for uncommon and rare items, three that only epics have and three that only
+// legendaries have. Shapes 0-7 are the first eight (four, two and two); the third epic and legendary and the fifth
+// uncommon/rare shape came later and are 8 (uncommon/rare), 9 (epic) and 10 (legendary), so every older style keeps its shape.
 // Held by a hero: o.draw (bow: how far the string is pulled back, an arrow nocked past 4), o.twang (bow: the string shivers),
 // o.reach (staff: how far down its foot reaches, to stand on the ground).
+const WEAPON_SHAPES = [[0, 1, 2, 3, 8], [4, 5, 9], [6, 7, 10]];   // [uncommon and rare, epic, legendary]: style → shape
+const weaponShape = (tier, style) => { const L = WEAPON_SHAPES[tier <= 2 ? 0 : tier === 3 ? 1 : 2]; return L[style % L.length]; };
+const SKY_FEATHERS = [[-33, -9, -48], [-29, -15, -42], [-25, -18, -33]];   // the skyrender's steel feathers: [base y, tip x, tip y]
+const skyFeather = ([by, fx, fy]) => {   // a leaf-shaped outline from the haft (-1, by) to its tip, widest a little below the middle
+  const dx = fx + 1, dy = fy - by, L = Math.hypot(dx, dy), nx = -dy / L * 2.6, ny = dx / L * 2.6, mx = -1 + dx * 0.42, my = by + dy * 0.42;
+  return [-1, by - 1.6, mx + nx, my + ny, fx, fy, mx - nx, my - ny, -1, by + 1.6];
+};
 function drawWeapon(type, tier, K, o) {
-  const col = o.col, t = o.t || 0, seed = o.seed || 0, leg = tier === 4, sh = tier <= 2 ? o.style % 4 : (tier === 3 ? 4 : 6) + o.style % 2;
+  const col = o.col, t = o.t || 0, seed = o.seed || 0, leg = tier === 4, sh = weaponShape(tier, o.style);
   const metal = leg ? mix(METAL[3], col, 0.5) : METAL[tier], dark = w2shd(metal, -0.25);
   const guard = tier >= 3 ? GOLD : tier === 2 ? '#a8894a' : '#4d4238', grip = o.acc ? w2shd(o.acc, -0.2) : WOOD, s = WEAPON_SIZE[tier];
   const aura = () => { if (leg) glowOn(col, 9 + Math.sin(t * 3 + seed) * 4); else if (tier === 3) glowOn(col, 5); };
@@ -863,7 +1124,14 @@ function drawWeapon(type, tier, K, o) {
       else if (sh === 4) { mk = () => w2path([-2.5, 0, -2.5, -14, -5, -30, 0, -44, 5, -30, 2.5, -14, 2.5, 0]); len = 38; gw = 9; edge = [-1.9, -1, -1.9, -14, -4.3, -30, -0.2, -42.6]; }   // runeblade
       else if (sh === 5) { mk = () => w2path([-3, 0, -5, -7, -2.6, -13, -4.6, -20, -2.4, -26, -4, -33, 0, -44, 4, -33, 2.4, -26, 4.6, -20, 2.6, -13, 5, -7, 3, 0]); len = 38; gw = 9; edge = [-2.4, -1, -4.3, -7, -2, -13, -4, -20, -1.8, -26, -3.4, -33, -0.2, -42.6]; }   // flamberge
       else if (sh === 6) { mk = () => w2path([-4, 0, -4.5, -30, -7.5, -36, -3, -38, 0, -51, 3, -38, 7.5, -36, 4.5, -30, 4, 0]); len = 45; gw = 10.5; edge = [-3.4, -1, -3.9, -30, -6.6, -35.8, -2.5, -37.6, -0.2, -49.6]; }   // kingsblade
-      else { mk = () => w2path([-3.6, 0, -4.2, -34, -6.5, -48, -1.6, -39, 0, -30, 1.6, -39, 6.5, -48, 4.2, -34, 3.6, 0]); len = 29; gw = 10.5; edge = [-3, -1, -3.6, -34, -5.6, -45.6]; }   // soulreaver
+      else if (sh === 7) { mk = () => w2path([-3.6, 0, -4.2, -34, -6.5, -48, -1.6, -39, 0, -30, 1.6, -39, 6.5, -48, 4.2, -34, 3.6, 0]); len = 29; gw = 10.5; edge = [-3, -1, -3.6, -34, -5.6, -45.6]; }   // soulreaver
+      else if (sh === 8) { mk = () => w2path([-1.8, 0, -1.8, -10, -4, -24, -3.4, -31, 0, -39, 3.4, -31, 4, -24, 1.8, -10, 1.8, 0]); len = 30; gw = 6.5; edge = [-1.2, -1, -1.2, -10, -3.4, -24, -2.8, -31, -0.2, -37.6]; }   // leafblade
+      else if (sh === 9) {                                                                                                                                  // rendblade: teeth down its back
+        mk = () => w2path([-3, 0, -3, -35, 0, -44, 2.2, -40, 4.4, -38.5, 2.6, -35.5, 4.6, -32, 2.8, -29.5, 4.6, -26, 2.8, -23.5, 4.6, -20, 2.8, -17.5, 4.4, -14, 3, -12, 3, 0]);
+        len = 38; gw = 9; edge = [-2.4, -1, -2.4, -35, -0.2, -42.6];
+      } else { mk = () => w2path([-3.4, 0, -3.8, -36, -2, -44, 0, -52, 2, -44, 3.8, -36, 3.4, 0]); len = 46; gw = 10.5; edge = [-2.8, -1, -3.2, -36, -1.5, -44, -0.2, -50.6]; }   // heavenfall
+      const halo = (q0, q1) => { if (sh === 10) lit(() => { ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(0, -27 + Math.sin(t * 2 + seed) * 1.5, 8, 2.6, 0, q0, q1); ctx.stroke(); }); };
+      halo(Math.PI, TAU);   // the back of the ring round the blade
       aura(); steel(mk, [-4, 0, 4, 0], sh === 1 ? undefined : 0);
       glowOff();
       if (sh === 1) { ctx.beginPath(); ctx.moveTo(-1.8, -1); ctx.quadraticCurveTo(-2.8, -21.5, 4.6, -37.4); ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 0.6; ctx.stroke(); ctx.beginPath(); ctx.moveTo(1.2, -1); ctx.quadraticCurveTo(4.2, -18, 5.2, -36); ctx.strokeStyle = w2rgba('#0e121e', 0.25); ctx.lineWidth = 0.8; ctx.stroke(); }
@@ -879,6 +1147,11 @@ function drawWeapon(type, tier, K, o) {
       if (tier >= 2) w2ball(0, 10, 2.2, guard, 0.55); else w2ball(0, 9.6, 1.5, guard, 0.4);
       if (tier >= 3) gem(0, -0.5, 2.1); else gem(0, 10, 1.5);
       if (sh === 6) lit(() => { ctx.fillStyle = col; for (const sx of [-1, 1]) { const y = -31 + Math.sin(t * 2.2 + seed + sx) * 2.5; poly([sx * 11, y - 5, sx * 13, y, sx * 11, y + 5, sx * 9, y]); } });
+      if (sh === 10) {   // wings swept up from the guard, and the front of the ring
+        for (const sx of [-1, 1]) gold(() => w2path([sx * 4, -5, sx * 9, -11, sx * 14, -20, sx * 13.5, -11, sx * 10.5, -4.5, sx * 6.5, -2]), -20, -2);
+        lit(() => { ctx.fillStyle = col; for (const sx of [-1, 1]) poly([sx * 9.5, -9, sx * 12.8, -17, sx * 12.4, -10.5]); });
+        halo(0, Math.PI);
+      }
       if (leg) sparkle(o.fx, 0, -4, 14, 46, 7, t, seed);
     }
   } else if (type === 'axe') {
@@ -903,9 +1176,20 @@ function drawWeapon(type, tier, K, o) {
       else if (sh === 6) {                                                                               // worldsplitter
         for (const sx of [-1, 1]) steel(() => w2path([sx * 1.5, -38, sx * 12, -45, sx * 21, -34, sx * 19, -18, sx * 11, -9, sx * 13, -22, sx * 1.5, -20]), g);
         steel(() => w2path([-2.6, -36, 0, -51, 2.6, -36]), [-2.6, 0, 2.6, 0], 0);
-      } else { steel(() => w2path([1, -40, 14, -45, 22.5, -30, 20, -14, 10, -7, 1, -16]), g); steel(() => w2path([-1, -37, -10, -41, -7, -30, -1, -28]), g); }   // doomaxe
+      } else if (sh === 7) { steel(() => w2path([1, -40, 14, -45, 22.5, -30, 20, -14, 10, -7, 1, -16]), g); steel(() => w2path([-1, -37, -10, -41, -7, -30, -1, -28]), g); }   // doomaxe
+      else if (sh === 8) steel(() => { ctx.beginPath(); ctx.moveTo(1, -33); ctx.quadraticCurveTo(9, -36, 12.5, -30); ctx.quadraticCurveTo(14.5, -19, 10.5, -7); ctx.lineTo(7.6, -11.5); ctx.quadraticCurveTo(7, -17, 1, -19); ctx.closePath(); }, g);   // bearded axe
+      else if (sh === 9) {                                                                               // gloomhewer: a tall blade with a hole through it
+        steel(() => w2path([-2.2, -34, 0, -45, 2.2, -34]), [-2.2, 0, 2.2, 0], 0);
+        steel(() => w2path([-1, -31, -7.5, -34, -5, -28.5, -1, -25]), g);
+        steel(() => { ctx.beginPath(); ctx.moveTo(1, -38); ctx.quadraticCurveTo(10, -46, 16.5, -44); ctx.quadraticCurveTo(21, -27, 13, -9); ctx.quadraticCurveTo(9.5, -14, 1, -17); ctx.closePath(); ctx.moveTo(11.6, -27); ctx.arc(9, -27, 2.6, 0, TAU, true); }, g);
+      } else {                                                                                           // skyrender: a broad bit and three feathers of steel
+        for (const F of SKY_FEATHERS) steel(() => w2path(skyFeather(F)), g);
+        steel(() => { ctx.beginPath(); ctx.moveTo(1, -37); ctx.lineTo(8, -40); ctx.quadraticCurveTo(14, -47, 21, -47); ctx.quadraticCurveTo(27, -29, 20.5, -10); ctx.quadraticCurveTo(14, -14.5, 8, -15); ctx.lineTo(1, -19); ctx.closePath(); }, g);
+      }
       glowOff();
-      if (sh <= 1 || sh === 3) { w2rivet(3.5, -30.5, metal); w2rivet(3.5, -21.5, metal); }
+      if (sh === 9) lit(() => { ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(9, -27, 3.7, 0, TAU); ctx.stroke(); ctx.fillStyle = col; ctx.fillRect(14.2, -36, 1.2, 4); ctx.fillRect(15.2, -22, 1.2, 4); });
+      if (sh === 10) lit(() => { ctx.strokeStyle = col; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(19.5, -46); ctx.quadraticCurveTo(25.6, -29, 20, -11.5); ctx.stroke(); ctx.lineWidth = 0.6; for (const [by, fx, fy] of SKY_FEATHERS) line([fx * 0.3, by + (fy - by) * 0.3, fx * 0.8, by + (fy - by) * 0.8]); });
+      if (sh <= 1 || sh === 3 || sh === 8) { w2rivet(3.5, -30.5, metal); w2rivet(3.5, -21.5, metal); }
       if (sh === 3) { ctx.fillStyle = w2shd(metal, -0.55); circle(10, -31, 1.6); ctx.strokeStyle = w2shd(metal, 0.45); ctx.lineWidth = 0.5; ctx.beginPath(); ctx.arc(10, -31, 1.6, 0.2, 1.9); ctx.stroke(); }
       if (sh === 7) lit(() => { ctx.fillStyle = col; circle(11, -28, 3); circle(15, -18, 1.8); });
       if (sh === 6) lit(() => { ctx.strokeStyle = col; ctx.lineWidth = 1.4; for (const sx of [-1, 1]) line([sx * 12, -45, sx * 21, -34, sx * 19, -18, sx * 11, -9]); });
@@ -940,9 +1224,34 @@ function drawWeapon(type, tier, K, o) {
         for (const sx of [-1, 1]) w2stroke(() => curve([sx * 1.5, -27, sx * 10, -31, sx * 4.5, -43]), guard, 2, 0.35);
         steel(() => w2path([-1.6, -42, 0, -50, 1.6, -42]), [-1.6, 0, 1.6, 0], 0); gy = -36;
       } else if (sh === 6) { steel(() => rr(-13, -46, 11.5, 18, 2), g); steel(() => rr(1.5, -46, 11.5, 18, 2), g); gy = 0; }   // earthshaker
-      else { w2ball(0, -36, 6.5, metal, 0.55); gy = 0; }                                                  // sunmace
+      else if (sh === 7) { w2ball(0, -36, 6.5, metal, 0.55); gy = 0; }                                    // sunmace
+      else if (sh === 8) {                                                                               // war pick: a hammer face and a long beak
+        steel(() => w2path([2, -35.5, 9, -34, 16.5, -28, 8.5, -30.5, 2, -29.5]), g);
+        steel(() => w2path([-1.6, -36.5, 0, -40, 1.6, -36.5]), [-1.6, 0, 1.6, 0], 0);
+        steel(() => rr(-6.5, -37, 9, 9, 1.4), g); gy = -32.5;
+      } else if (sh === 9) {                                                                             // censer: a lantern of a head, lit from inside
+        w2ball(0, -38.5, 8.5, w2shd(metal, -0.3), 0.5); gy = 0;
+      } else {                                                                                           // skybreaker: a great crystal in gold claws
+        const cc = mix('#ffffff', col, 0.45), cr = () => w2path([0, -56, 5.6, -47, 5.6, -36, 0, -29, -5.6, -36, -5.6, -47]);
+        for (const sx of [-1, 1]) gold(() => w2path([sx * 2.5, -29, sx * 8, -34, sx * 7.6, -42, sx * 5.2, -37, sx * 3, -31]), -42, -29);
+        glowOn(col, 14); w2paint(cr, cc, [-5.6, -56, 5.6, -29], { hi: 0.4, lo: -0.25, rim: w2shd(col, -0.2) }); glowOff(); gy = 0;
+      }
       glowOff();
+      if (sh === 9) {
+        const slits = () => { ctx.fillRect(-1, -45.5, 2, 13.5); for (const sx of [-1, 1]) ctx.fillRect(sx * 4.6 - 0.8, -44, 1.6, 10.5); };
+        ctx.fillStyle = 'rgba(20,16,30,.55)'; slits();
+        lit(() => { ctx.fillStyle = col; ctx.save(); ctx.translate(0, -38.8); ctx.scale(0.7, 0.9); ctx.translate(0, 38.8); slits(); ctx.restore(); });
+        gold(() => rr(-8.8, -40, 17.6, 2.6, 1), -40, -37.4);
+        gold(() => w2path([-3.4, -46.6, 0, -50.8, 3.4, -46.6]), -50.8, -46.6);
+        w2stroke(() => { ctx.beginPath(); ctx.arc(0, -53, 2.1, 0, TAU); }, guard, 1.1, 0.3);
+        lit(() => { ctx.fillStyle = col; for (let i = 0; i < 3; i++) { const ph = (t * 0.5 + i / 3 + seed * 0.13) % 1; ctx.globalAlpha = (1 - ph) * 0.55; circle(Math.sin(ph * 7 + i) * 2.5, -56 - ph * 11, 1 + ph * 2.2); } });   // a thread of smoke
+      }
+      if (sh === 10) {
+        ctx.fillStyle = 'rgba(255,255,255,.4)'; poly([0, -56, -5.6, -47, -5.6, -36, -1.6, -41]);
+        lit(() => { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 0.9; line([0, -52, -1.8, -46, 1.6, -41.5, -1, -35.5, 0.6, -31]); ctx.fillStyle = col; for (const sx of [-1, 1]) { const y = -52 + Math.sin(t * 2.4 + seed + sx * 1.3) * 2, x = sx * 9.5; poly([x - sx * 1.2, y - 3.6, x + sx * 1.8, y + 1.5, x - sx * 1.6, y + 2.4]); } });
+      }
       if (sh === 0) w2hi([-4.6, -36.5, -3, -38.6], 0.6, 0.8);
+      if (sh === 8) { w2rivet(-4, -34.5, metal); w2rivet(-4, -30.5, metal); }
       if (sh === 1) { w2rivet(-5.5, -36.5, metal); w2rivet(5.5, -36.5, metal); w2rivet(-5.5, -30.5, metal); w2rivet(5.5, -30.5, metal); }
       if (sh === 4) { gold(() => { ctx.beginPath(); ctx.rect(-8, -44, 2.5, 16); }, -44, -28); gold(() => { ctx.beginPath(); ctx.rect(5.5, -44, 2.5, 16); }, -44, -28); }
       if (sh === 6) lit(() => { ctx.fillStyle = '#ffffff'; ctx.fillRect(-1.5, -46, 3, 18); ctx.fillStyle = col; for (let i = 0; i < 3; i++) { const a = t * 1.3 + seed + i * TAU / 3; ctx.fillRect(Math.cos(a) * 17 - 1.5, -37 + Math.sin(a) * 9 - 1.5, 3, 3); } });
@@ -964,19 +1273,26 @@ function drawWeapon(type, tier, K, o) {
       else if (sh === 4) { mk = () => { curve([-2.6, 0, -4, -14, 4.5, -26]); ctx.lineTo(3, -19.5); ctx.lineTo(4.8, -17.5); ctx.lineTo(2.8, -13); ctx.lineTo(4.2, -11); ctx.lineTo(2.6, 0); ctx.closePath(); }; }   // fang
       else if (sh === 5) { mk = () => w2path([-3.2, 0, -3.2, -18, -1.2, -25, -0.7, -9, 0.7, -9, 1.2, -25, 3.2, -18, 3.2, 0]); edge = [-2.6, -1, -2.6, -18, -1.3, -23]; }   // splitblade
       else if (sh === 6) { mk = () => w2path([-2.6, 0, -4.5, -12, -1, -28, 4, -17, 2.6, 0]); }                                                             // glass shard
-      else { mk = () => { curve([-2.2, 0, -11, -16, 3.5, -29, -2.5, -15, 2.2, 0]); ctx.closePath(); }; }                                                   // moonblade
+      else if (sh === 7) { mk = () => { curve([-2.2, 0, -11, -16, 3.5, -29, -2.5, -15, 2.2, 0]); ctx.closePath(); }; }                                    // moonblade
+      else if (sh === 8) { mk = () => w2path([-1.5, 0, -1.5, -17, 0, -22, 1.5, -17, 1.5, 0]); edge = [-0.9, -1, -0.9, -17, -0.1, -20.6]; }                    // sai: a spike and two prongs
+      else if (sh === 9) { mk = () => w2path([-4, 0, -4.2, -6, -3, -7.5, -3.4, -10, 0, -27, 3.4, -10, 3, -7.5, 4.2, -6, 4, 0]); edge = [-3.4, -1, -3.6, -6, -2.4, -7.6, -2.8, -10, -0.2, -25.4]; }   // veilpiercer
+      else { mk = () => { ctx.beginPath(); ctx.moveTo(-2, 0); ctx.lineTo(-2.2, -16); ctx.quadraticCurveTo(-2, -25, 2.6, -31); ctx.quadraticCurveTo(2.7, -22, 2, -14); ctx.lineTo(2, 0); ctx.closePath(); }; edge = [-1.5, -1, -1.6, -16, -1.2, -23.5]; }   // duskfang
       aura();
+      if (sh === 8) for (const sx of [-1, 1]) steel(() => w2path([sx * 1.5, -1.5, sx * 6, -4, sx * 6.8, -12.5, sx * 5.3, -12.8, sx * 4.6, -6, sx * 1.5, -4.4]), [-7, -12, 7, 0]);
       if (sh === 6) { ctx.save(); ctx.globalAlpha *= 0.85; w2paint(mk, metal, [-4.5, -28, 4, 0], { bevel: 0.4, hi: 0.45 }); ctx.restore(); }
       else steel(mk, [-3.5, 0, 3.5, 0], sh === 2 || sh === 4 || sh === 7 ? undefined : 0);
       glowOff();
+      if (sh === 10) lit(() => { ctx.strokeStyle = col; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(0, -3); ctx.lineTo(0, -15); ctx.quadraticCurveTo(0.2, -22, 1.8, -27); ctx.stroke(); });
       if (sh === 6) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 0.8; line([-1, -28, -0.4, -11, 2.6, 0]); line([-0.4, -11, -4.5, -12]); }
       else if (edge) w2hi(edge, 0.5, 0.55);
       else if (sh === 2) { ctx.beginPath(); ctx.moveTo(-1.4, -1); ctx.quadraticCurveTo(-2.2, -11.5, 4.6, -18.8); ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 0.55; ctx.stroke(); }
       else if (sh === 4) { ctx.beginPath(); ctx.moveTo(-2, -1); ctx.quadraticCurveTo(-3.3, -13.5, 3.8, -24.6); ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 0.55; ctx.stroke(); }
       else { ctx.beginPath(); ctx.moveTo(-1.6, -1); ctx.quadraticCurveTo(-9.6, -15.5, 2.8, -27.6); ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 0.6; ctx.stroke(); }
-      if (tier === 3) lit(() => { ctx.fillStyle = col; ctx.fillRect(-0.6, -15, 1.2, 11); });
+      if (tier === 3) lit(() => { ctx.fillStyle = col; ctx.fillRect(-0.6, -15, 1.2, 11); if (sh === 9) for (const sx of [-1, 1]) poly([sx * 1.4, -6, sx * 2.6, -8.5, sx * 1.4, -11]); });
+      if (sh === 10) for (const sx of [-1, 1]) gold(() => { ctx.beginPath(); ctx.moveTo(sx * 3.5, -0.6); ctx.quadraticCurveTo(sx * 9, -2.5, sx * 8.6, -10); ctx.quadraticCurveTo(sx * 7, -4.6, sx * 3, -2.4); ctx.closePath(); }, -10, 0);   // horns curling up from the guard
       gold(() => rr(sh === 3 ? -3.5 : -5, -1, sh === 3 ? 7 : 10, 3, 1), -1, 2); w2grip(-1.3, 2, 2.6, 5, grip);
       gem(0, 0.5, 1.6);
+      if (sh === 10) lit(() => { ctx.strokeStyle = col; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.arc(0, 0.5, 3, 0, TAU); ctx.stroke(); });
       if (leg) sparkle(o.fx, 0, -2, 10, 28, 4, t, seed + 3);
     }
   } else if (type === 'staff') {
@@ -1014,17 +1330,43 @@ function drawWeapon(type, tier, K, o) {
         glowOn(col, 16); w2paint(() => w2path([0, -73 + by, 5.5, -61 + by, 0, -52 + by, -5.5, -61 + by]), cc, [-5.5, -73 + by, 5.5, -52 + by], { hi: 0.4, lo: -0.25, rim: w2shd(col, -0.2) }); glowOff();
         ctx.fillStyle = '#ffffff'; poly([0, -73 + by, 1.6, -61 + by, 0, -52 + by, -1.2, -61 + by]);
         lit(() => { ctx.fillStyle = col; for (let i = 0; i < 3; i++) { const a = t * 1.6 + seed + i * TAU / 3, x = Math.cos(a) * 12, y = -61 + by + Math.sin(a) * 4.5; poly([x, y - 3, x + 1.5, y, x, y + 3, x - 1.5, y]); } });
-      } else {                                                                                                                          // sunspire
+      } else if (sh === 7) {                                                                                                            // sunspire
         for (const sx of [-1, 1]) arm([sx * 1.5, -45, sx * 14, -48, sx * 10, -66], 2.2);
         lit(() => { ctx.fillStyle = col; rays(0, -56, 7.5, 14, 8, t * 0.7 + seed, 1.6); }); orb(0, -56, 6.5);
+      } else if (sh === 8) {                                                                                                            // ringstaff: a big ring hung with little ones
+        w2stroke(() => { ctx.beginPath(); ctx.arc(0, -54, 7.5, 0, TAU); }, metal, 1.8, 0.3);
+        for (const sx of [-1, 1]) w2stroke(() => { ctx.beginPath(); ctx.arc(sx * 7.4, -50.2, 2.3, 0, TAU); }, metal, 0.9, 0.3);
+        steel(() => w2path([-1.5, -61, 0, -66, 1.5, -61]), [-1.5, 0, 1.5, 0], 0);
+        orb(0, -54, tier === 1 ? 2.2 : 3);
+      } else if (sh === 9) {                                                                                                            // serpent staff: a snake coils up it, an orb in its hook
+        w2stroke(() => { ctx.beginPath(); ctx.moveTo(-3, -26); ctx.quadraticCurveTo(4.5, -30, 0, -35); ctx.quadraticCurveTo(-4.5, -39, 0, -43); ctx.quadraticCurveTo(7.5, -48, 6, -56); ctx.quadraticCurveTo(4.5, -63, -1, -62.5); }, sc, 2.2, 0.3);
+        w2line([-7.6, -61.3, -9.6, -60.2, -10.4, -60.9], '#c8323a', 0.5); w2line([-9.6, -60.2, -10.1, -59.2], '#c8323a', 0.5);   // its tongue
+        gold(() => w2path([0.6, -65.6, -4.2, -65.4, -7.8, -61.4, -4.4, -59.4, 0.4, -60.2]), -65.6, -59.4);
+        lit(() => { ctx.fillStyle = col; circle(-3.4, -63, 0.85); });
+        orb(0.4, -53, 4.4);
+      } else {                                                                                                                          // worldroot: golden boughs round an orb, leaves of light
+        for (const sx of [-1, 1]) { arm([sx * 1.5, -45, sx * 10.5, -50, sx * 7.5, -59], 2); arm([sx * 7.5, -59, sx * 4.5, -65, sx * 0.8, -68.5], 1.6); arm([sx * 9, -54, sx * 12.5, -56, sx * 13.5, -62], 1.2); }
+        orb(0, -56.5, 5.5);
+        lit(() => { ctx.fillStyle = col; for (const [x, y, a] of [[-13.5, -63.5, -0.5], [13.5, -63.5, 0.5], [-3.5, -68, -1.1], [3.5, -68, 1.1], [-11.5, -47.5, -2.2], [11.5, -47.5, 2.2]]) { const w = Math.sin(t * 2.2 + seed + x) * 0.25; ctx.save(); ctx.translate(x, y); ctx.rotate(a + w); oval(0, 0, 1.3, 2.7); ctx.restore(); } });
       }
       if (leg) sparkle(o.fx, 0, -44, 26, 34, 7, t, seed);
     }
   } else if (type === 'bow') {
     // the grip is at (10, -4); the string runs between the two tips
-    const big = sh === 1 || sh >= 4, r = sh === 0 ? 20 : sh === 2 ? 24 : 26, a = sh === 2 ? 0.85 : 1.05, cx = 10 - r, cy = -4;
+    const big = sh === 1 || (sh >= 4 && sh !== 8), r = sh === 0 ? 20 : sh === 2 ? 24 : sh === 8 ? 22 : sh === 9 ? 25 : 26, a = sh === 2 ? 0.85 : sh === 8 ? 1 : 1.05, cx = 10 - r, cy = -4;
     let tx = cx + r * Math.cos(a), ty = r * Math.sin(a);
-    const wood = tier === 0 ? PALE_WOOD : sh === 3 ? '#d8cbb2' : sh === 5 ? '#3b2e25' : WOOD;
+    const wood = tier === 0 ? PALE_WOOD : sh === 3 ? '#d8cbb2' : sh === 5 ? '#3b2e25' : sh === 9 ? '#8a5a32' : sh === 10 ? metal : WOOD;
+    const along = (q, k) => [cx + Math.cos(q) * (r + k), cy + Math.sin(q) * (r + k)];   // a point on the limb's curve, k out from it
+    if (sh === 9) for (const q of [-0.95, -0.72, -0.48, 0.48, 0.72, 0.95]) {   // hawkbow: feathers along the back of the limbs, under them
+      const [x, y] = along(q, 0), fc = mix(o.acc || '#e9e6de', '#f4f1ea', 0.3);
+      ctx.save(); ctx.translate(x, y); ctx.rotate(q + (q < 0 ? -0.6 : 0.6));
+      w2paint(() => w2path([0, -2.2, 6.5, -2.1, 12, 0, 6.5, 2.1, 0, 2.2]), fc, [0, -2.2, 0, 2.2], { hi: 0.3, lo: -0.3, lw: 0.5 }); w2line([0.5, 0, 11, 0], GOLD, 0.5);
+      ctx.restore();
+    }
+    if (sh === 10) lit(() => {   // eclipse bow: a ring of light outside the limbs, held off them by struts
+      ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(cx, cy, r + 5.5, -a + 0.1, a - 0.1); ctx.stroke();
+      ctx.lineWidth = 0.9; for (const q of [-0.8, -0.4, 0.4, 0.8]) line([...along(q, 1.5), ...along(q, 5.5)]);
+    });
     const lw = [2, 3, 3.5, 3.8, 4][tier] + (sh === 3 ? 1.2 : 0), arc = (q0, q1) => () => { ctx.beginPath(); ctx.arc(cx, cy, r, q0, q1); };
     aura();
     if (sh === 4 || sh === 7) {   // wingbow and wyrmbow: the limbs are blades
@@ -1043,6 +1385,13 @@ function drawWeapon(type, tier, K, o) {
     if (sh === 3) { for (const q of [-0.7, -0.35, 0.35, 0.7]) w2stroke(arc(q - 0.05, q + 0.05), o.acc || LEATHER, 5.4, 0.25); }
     if (sh === 5) { for (const q of [-0.85, -0.5, 0.5, 0.85]) { const c = Math.cos(q), s2 = Math.sin(q); w2paint(() => w2path([cx + c * r - s2 * 2, cy + s2 * r + c * 2, cx + c * (r + 7), cy + s2 * (r + 7), cx + c * r + s2 * 2, cy + s2 * r - c * 2]), GOLD, [cx + c * r - 2, cy + s2 * r - 2, cx + c * (r + 7), cy + s2 * (r + 7)], { lw: 0.5 }); } }
     if (sh === 7) lit(() => { ctx.strokeStyle = col; ctx.lineWidth = 1.2; for (const sy of [-1, 1]) line([8.5, cy, 9, cy + sy * 14, 3, cy + sy * 21, tx, cy + sy * ty]); });
+    if (sh === 8) for (const sy of [-1, 1]) {   // antler bow: tines of bone off the limbs and forked tips
+      const [x, y] = along(sy * 0.55, 0), bone = '#e6dcc4';
+      w2stroke(() => curve([x, y, x + 4, y + sy * 0.5, x + 4.5, y + sy * 5]), bone, 1.4, 0.3);
+      w2stroke(() => curve([tx, cy + sy * ty, tx + 0.5, cy + sy * (ty + 3), tx + 3, cy + sy * (ty + 5.5)]), bone, 1.5, 0.3);
+      w2stroke(() => curve([tx + 0.3, cy + sy * (ty - 1), tx - 3, cy + sy * (ty + 1), tx - 4, cy + sy * (ty + 4.5)]), bone, 1.3, 0.3);
+    }
+    if (sh === 10) lit(() => { ctx.strokeStyle = col; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.arc(10.5, cy, 4.6, 0, TAU); ctx.stroke(); });
     if (sh !== 4 && sh !== 7) {   // the grip: leather, or the guard colour from rare up
       const gc = tier >= 2 ? (o.acc && tier === 2 ? o.acc : guard) : LEATHER;
       w2stroke(arc(-0.14, 0.14), gc, tier >= 2 ? 4.6 : lw + 1, 0.3);
@@ -1070,10 +1419,12 @@ function drawWeapon(type, tier, K, o) {
   glowOff(); ctx.restore();
 }
 
-// A trinket circles its hero. Ten shapes: four for uncommon and rare, three for epics, three for legendaries.
+// A trinket circles its hero. Thirteen shapes: five for uncommon and rare, four for epics, four for legendaries. The
+// last of each list came later and got the next free numbers (10, 11, 12), so every older style keeps its shape.
+const TRINKET_SHAPES = [[0, 1, 2, 3, 10], [4, 5, 6, 11], [7, 8, 9, 12]];   // [uncommon and rare, epic, legendary]: style → shape
 function drawTrinket(x, y, o, t, seed) {
   const tier = o.tier, col = o.col, leg = tier === 4, r = [0, 2.3, 2.8, 3.6, 4.2][tier];
-  const sh = tier <= 2 ? o.style % 4 : (tier === 3 ? 4 : 7) + o.style % 3;
+  const SL = TRINKET_SHAPES[tier <= 2 ? 0 : tier === 3 ? 1 : 2], sh = SL[o.style % SL.length];
   const G = (c, k) => w2glass(c, 0, 0, r * (k || 1.25), 0.55), rim = w2shd(col, -0.55);
   const edge = (c, w) => { const sb = ctx.shadowBlur; ctx.shadowBlur = 0; ctx.strokeStyle = c || rim; ctx.lineWidth = w || 0.5; ctx.stroke(); ctx.shadowBlur = sb; };
   ctx.save(); ctx.translate(x, y); ctx.lineJoin = 'round';
@@ -1109,13 +1460,43 @@ function drawTrinket(x, y, o, t, seed) {
   } else if (sh === 8) {                                                                                            // sunstone
     ctx.fillStyle = G(col, 1.6); rays(0, 0, r * 0.7, r * 1.5, 8, t + seed, r * 0.25);
     ctx.fillStyle = w2glass('#ffffff', 0, 0, r * 0.9, 0); ctx.beginPath(); ctx.arc(0, 0, r * 0.6, 0, TAU); ctx.fill(); edge(w2shd(col, 0.2), 0.45);
-  } else for (let i = 0; i < 3; i++) w2ball(Math.cos(t * 3 + i * TAU / 3) * r, Math.sin(t * 3 + i * TAU / 3) * r, r * 0.42, col, 0.6);   // soulstones
+  } else if (sh === 9) for (let i = 0; i < 3; i++) w2ball(Math.cos(t * 3 + i * TAU / 3) * r, Math.sin(t * 3 + i * TAU / 3) * r, r * 0.42, col, 0.6);   // soulstones
+  else if (sh === 10) {                                                                                             // feather
+    ctx.rotate(0.45);
+    w2path([0, -r * 1.55, r * 0.62, -r * 0.7, r * 0.52, r * 0.55, 0, r * 0.95, -r * 0.5, r * 0.6, -r * 0.62, -r * 0.65]); ctx.fillStyle = w2lit(col, -r * 0.6, 0, r * 0.6, 0, 0.35, -0.3); ctx.fill(); edge();
+    ctx.shadowBlur = 0; w2line([0, r * 1.6, 0, -r * 1.3], w2shd(col, 0.55), 0.45);
+    ctx.strokeStyle = w2shd(col, -0.45); ctx.lineWidth = 0.35; line([r * 0.55, r * 0.05, r * 0.2, -r * 0.15]); line([-r * 0.58, -r * 0.3, -r * 0.2, -r * 0.5]);
+  } else if (sh === 11) {                                                                                           // hourglass: the sand runs down and starts again
+    const ph = (t * 0.2 + seed * 0.37) % 1, hw = y => r * 0.12 + r * 0.7 * Math.abs(y) / (r * 1.15), ys = -r * 1.05 * (1 - ph) - r * 0.06;
+    ctx.shadowBlur = 0;
+    w2path([-r * 0.82, -r * 1.15, r * 0.82, -r * 1.15, r * 0.12, 0, r * 0.82, r * 1.15, -r * 0.82, r * 1.15, -r * 0.12, 0]); ctx.fillStyle = 'rgba(255,255,255,.22)'; ctx.fill(); edge(w2shd(col, 0.3), 0.4);
+    glowOn(col, 5); ctx.fillStyle = col;
+    if (ph < 0.97) poly([-hw(ys), ys, hw(ys), ys, r * 0.12, -r * 0.04, -r * 0.12, -r * 0.04]);
+    poly([-r * 0.8, r * 1.13, r * 0.8, r * 1.13, 0, r * 1.13 - r * 0.95 * ph - r * 0.08]); ctx.fillRect(-0.2, 0, 0.4, r * 1.1);
+    ctx.shadowBlur = 0;
+    for (const sy of [-1, 1]) w2paint(() => rr(-r * 1.05, sy < 0 ? -r * 1.5 : r * 1.15, r * 2.1, r * 0.35, 0.4), GOLD, [0, sy * r * 1.15, 0, sy * r * 1.5], { hi: 0.35, lo: -0.38, lw: 0.4 });
+    for (const sx of [-1, 1]) w2line([sx * r * 0.98, -r * 1.15, sx * r * 0.98, r * 1.15], GOLD, 0.6);
+  } else {                                                                                                          // prism: a crystal turning on its point
+    const e = [0, 1, 2, 3].map(i => { const a = t * 1.4 + seed + i * TAU / 4; return [Math.cos(a) * r * 0.95, Math.sin(a) * r * 0.28, Math.sin(a)]; });
+    for (let i = 0; i < 4; i++) {
+      const p = e[i], q = e[(i + 1) % 4]; if (p[2] + q[2] < -0.05) continue;   // only the faces turned towards us
+      const k = -(p[0] + q[0]) / (2 * r);   // lit from the left
+      ctx.fillStyle = w2shd(col, k > 0 ? k * 0.55 : k * 0.4); poly([0, -r * 1.55, p[0], p[1], q[0], q[1]]);
+      ctx.fillStyle = w2shd(col, k > 0 ? k * 0.3 - 0.2 : k * 0.4 - 0.25); poly([0, r * 1.25, p[0], p[1], q[0], q[1]]);
+    }
+    ctx.shadowBlur = 0; ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 0.35;
+    for (const p of e) if (p[2] > -0.2) line([0, -r * 1.55, p[0], p[1], 0, r * 1.25]);
+    ctx.fillStyle = '#ffffff'; circle(-r * 0.2, -r * 0.7, r * 0.12);
+    ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = col;
+    for (let i = 0; i < 3; i++) { const a = -t * 2 + seed + i * TAU / 3; circle(Math.cos(a) * r * 1.5, Math.sin(a) * r * 0.5 + r * 0.1, r * 0.13); }
+  }
   glowOff(); ctx.restore();
 }
 
-// Rings are never drawn on a hero, only on their own: a band, with a stone from rare upward.
+// Rings are never drawn on a hero, only on their own: a band, with a stone from rare upward. Four shapes, the same for
+// every rarity: a plain band, a set stone, a coiled band and (added last, so older styles keep theirs) a double band.
 function drawRing(o, t, seed) {
-  const tier = o.tier, col = o.col, sh = o.style % 3, band = tier >= 3 ? GOLD : METAL[Math.max(1, tier)], lw = sh === 0 ? 2.6 : 2;
+  const tier = o.tier, col = o.col, sh = o.style % 4, band = tier >= 3 ? GOLD : METAL[Math.max(1, tier)], lw = sh === 0 ? 2.6 : sh === 3 ? 1.6 : 2;
   const loop = (q0, q1) => { ctx.beginPath(); ctx.ellipse(0, 2, 7, 8, 0, q0, q1); };
   ctx.save(); ctx.lineJoin = 'round';
   if (tier === 4) glowOn(col, 8 + Math.sin(t * 4 + seed) * 3);
@@ -1129,7 +1510,17 @@ function drawRing(o, t, seed) {
     ctx.strokeStyle = w2shd(band, -0.45); ctx.lineWidth = 0.45;
     for (let q = 0.6; q < 2.6; q += 0.42) { const c = Math.cos(q), s2 = Math.sin(q); line([c * 6, 2 + s2 * 7, c * 8, 2 + s2 * 9]); }
   }
-  if (sh === 1 || tier >= 2) {
+  if (sh === 3) {   // a second, thinner band inside the first; from rare up three stones in a row on top
+    const inner = (q0, q1) => { ctx.beginPath(); ctx.ellipse(0, 2.4, 4.7, 5.7, 0, q0, q1); };
+    inner(0, TAU); ctx.strokeStyle = w2shd(band, -0.55); ctx.lineWidth = 2.3; ctx.stroke();
+    inner(0, TAU); ctx.strokeStyle = w2lit(band, -5, -4, 5, 8, 0.3, -0.35); ctx.lineWidth = 1.3; ctx.stroke();
+    inner(2.5, 4.3); ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 0.45; ctx.stroke();
+    if (tier >= 2) {
+      if (tier === 4) glowOn(col, 9);
+      for (const [px, py, pr] of [[-3.3, -5.4, 1.5], [3.3, -5.4, 1.5], [0, -6.6, 2.1]]) { ctx.fillStyle = w2shd(band, -0.45); circle(px, py + 0.4, pr + 0.55); w2ball(px, py, pr, col, 0.6); }
+      glowOff(); ctx.fillStyle = '#ffffff'; circle(-0.7, -7.3, 0.6);
+    } else for (const px of [-2.4, 0, 2.4]) w2rivet(px, -5.9, band);
+  } else if (sh === 1 || tier >= 2) {
     w2paint(() => rr(-3.6, -9.2, 7.2, 5, 1.5), band, [-3.6, -9.2, 3.6, -4.2], { hi: 0.35, lo: -0.38, bevel: 0.25, bw: 1.1, lw: 0.55 });
     ctx.fillStyle = w2shd(band, 0.35); for (const px of [-2.6, 2.6]) circle(px, -8.6, 0.55);   // prongs
     if (tier === 4) glowOn(col, 10);
@@ -1146,7 +1537,7 @@ function drawRing(o, t, seed) {
 // A pet beside its hero. it is the pet item, x where it stands (its near edge), shY the hero's shoulder height: the
 // flying ones hover there. It grows with its rarity (n = 1 uncommon … 5 mythic): rare pets wear a collar, epic ones
 // stand in a pool of light, legendary and mythic ones glow and shed sparks. p.petAct (1 → 0) is a leap as it acts.
-const PET_SIZE = [0, 1.15, 1.25, 1.38, 1.55, 1.72], PET_FLY = { owl: 4, bat: 6, dragon: 8, wisp: 8, phoenix: 4 };
+const PET_SIZE = [0, 1.15, 1.25, 1.38, 1.55, 1.72, 1.8], PET_FLY = { owl: 4, bat: 6, dragon: 8, wisp: 8, phoenix: 4, moonling: 9 };
 function drawPet(it, x, t, seed, p, shY) {
   const P = it && PET_DATA[it.type], n = P ? RARITY_KEYS.indexOf(it.rarity) + 1 : 0, C = n ? P.cols[n - 1] : null; if (!C) return;
   const [main, alt, glow] = C, kind = it.type, sc = PET_SIZE[n], fly = PET_FLY[kind], act = p.petAct || 0, ga = ctx.globalAlpha;
@@ -1327,6 +1718,24 @@ function drawPet(it, x, t, seed, p, shY) {
     const riv = (d, r) => () => { for (const sx of [-5.8, 4.2]) for (const ry of [-5.6, -2]) p2E(sx + 0.8 - d, ry - d, r, r); };
     p2part(() => { ctx.rect(-5.8, -6.8, 1.6, 6); ctx.rect(4.2, -6.8, 1.6, 6); }, p2lin(alt, 0, -6.8, 0, -0.8, 0.3, -0.24), p2sh(alt, -0.5), 0.35); p2fill(riv(0, 0.5), p2sh(alt, -0.55)); p2fill(riv(0.15, 0.22), p2sh(alt, 0.5));
     p2part(() => p2R(-1.6, -6, 3.2, 3, 0.8), p2lin(glow, -1.6, -6, 1.6, -3, 0.35, -0.24), p2sh(glow, -0.5), 0.4); ctx.fillStyle = '#2a0d12'; circle(0, -4.8, 0.45); ctx.fillRect(-0.18, -4.8, 0.36, 1);
+  } else if (kind === 'moonling') {   // a little moon with a toothy grin, a shadow that turns across it, tendrils and stars
+    const r = 6 + act * 1.4, ph = Math.sin(t * 0.5 + seed), sway = Math.sin(t * 2.2 + seed);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= 0.22 + 0.08 * Math.sin(t * 2 + seed) + act * 0.3; ctx.fillStyle = glow; circle(0, -2, r * 2); ctx.globalAlpha *= 0.6; circle(0, -2, r * 1.45); ctx.restore();
+    ctx.strokeStyle = alt; ctx.lineWidth = 1.1;   // two tendrils hang under it
+    for (const sx of [-2.4, 2.2]) { ctx.beginPath(); ctx.moveTo(sx, -2 + r * 0.8); ctx.quadraticCurveTo(sx + sway * 1.6, r + 2, sx - sway * 1.2 + (sx < 0 ? -1 : 1), r + 5.5); ctx.stroke(); }
+    p2rim(() => p2E(0, -2, r, r), rim); glowOff();
+    p2fill(() => p2E(0, -2, r, r), p2rad(main, -1.6, -3.8, r * 1.35, 0.35, -0.2));
+    p2fill(() => { p2E(-3, -5.2, 1.2, 0.95); p2E(3.1, 0.4, 1.5, 1.15); p2E(-3.6, 0.2, 0.7, 0.6); p2E(1.8, -5.8, 0.6, 0.5); }, shade(main, -0.16));   // craters
+    ctx.save(); ctx.beginPath(); ctx.arc(0, -2, r, 0, TAU); ctx.clip();   // the shadow of its phase, sliding across
+    ctx.fillStyle = 'rgba(28,24,70,.5)'; ctx.beginPath(); ctx.arc(-r * 1.15 + ph * r * 0.35, -2, r * 0.95, 0, TAU); ctx.fill(); ctx.restore();
+    p2eye(-1.6, -3.2, 1.15, glow, blink); p2eye(2.4, -3.2, 1.15, glow, blink);
+    const m = 0.9 + act * 1.6;   // the grin opens as it calls the moonbeam
+    ctx.fillStyle = '#241a3a'; ctx.beginPath(); ctx.moveTo(-2.6, 0.4); ctx.quadraticCurveTo(0.4, 2 + m, 3.4, 0.4); ctx.quadraticCurveTo(0.4, 1.2, -2.6, 0.4); ctx.fill();
+    ctx.fillStyle = '#ffffff'; for (const fx of [-1.5, 0.2, 1.9]) poly([fx - 0.45, 0.6 + (fx === 0.2 ? 0.25 : 0), fx, 1.5 + m * 0.4, fx + 0.45, 0.6 + (fx === 0.2 ? 0.25 : 0)]);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = glow;   // three small stars go round it
+    for (let i = 0; i < 3; i++) { const a = t * 1.3 + seed + i * TAU / 3, sx = Math.cos(a) * (r + 4), sy = -2 + Math.sin(a) * 3, k = 0.9 + 0.5 * Math.sin(t * 5 + i);
+      ctx.globalAlpha = ga * (Math.sin(a) > 0 ? 0.95 : 0.5); poly([sx, sy - 2 * k, sx + 0.5 * k, sy - 0.5 * k, sx + 2 * k, sy, sx + 0.5 * k, sy + 0.5 * k, sx, sy + 2 * k, sx - 0.5 * k, sy + 0.5 * k, sx - 2 * k, sy, sx - 0.5 * k, sy - 0.5 * k]); }
+    ctx.restore();
   } else if (kind === 'phoenix') {
     const fl = Math.sin(t * 8 + seed) * 4, wf = p2sh(main, -0.25), wn = p2sh(main, -0.15);
     ctx.strokeStyle = p2sh(main, -0.5); ctx.lineWidth = 3.3; ctx.beginPath(); ctx.moveTo(-3, 2); ctx.quadraticCurveTo(-9, 4, -13, 10 + Math.sin(t * 5) * 2); ctx.stroke();
@@ -1345,7 +1754,7 @@ function drawPet(it, x, t, seed, p, shY) {
   if (n >= 4) {   // sparks that circle a legendary and rise from a mythic
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = glow; const low = fly ? 4 : 0;
     for (let i = 0; i < 4; i++) { const a = t * 1.7 + seed + i * TAU / 4; ctx.globalAlpha = ga * (0.45 + 0.4 * Math.sin(a * 2)); circle(Math.cos(a) * 12, low - 7 + Math.sin(a) * 3.2, 1.1); }
-    if (n === 5) for (let i = 0; i < 6; i++) { const k = (t * 0.7 + i / 6 + hash(i + 3)) % 1; ctx.globalAlpha = ga * Math.sin(k * Math.PI) * 0.9; circle((hash(i * 7 + 1) - 0.5) * 22 + Math.sin(t * 3 + i) * 1.4, low - k * 20, 1.3 - k * 0.6); }
+    if (n >= 5) for (let i = 0; i < 6; i++) { const k = (t * 0.7 + i / 6 + hash(i + 3)) % 1; ctx.globalAlpha = ga * Math.sin(k * Math.PI) * 0.9; circle((hash(i * 7 + 1) - 0.5) * 22 + Math.sin(t * 3 + i) * 1.4, low - k * 20, 1.3 - k * 0.6); }
     ctx.restore();
   }
   ctx.restore();
@@ -1409,11 +1818,13 @@ function p2eye(x, y, r, iris, shut, slit) {
 // Everything here faces right with its feet at (0,0). n = 1 Epic, 2 Legendary, 3 Mythic: each step is bigger, wears more
 // gold and glows more. p.specAct (1 → 0) is the moment it acts; p.run = it is out fighting (drawn by game.js).
 const SPEC_SIZE = [0, 1, 1.12, 1.25];
-const specN = it => SPECIAL_RAR.indexOf(it.rarity) + 1;
+const specN = it => { const i = SPECIAL_RAR.indexOf(it.rarity); return i < 0 ? 0 : Math.max(1, i - 1); };   // 1 Epic (and Uncommon, Rare), 2 Legendary, 3 Mythic
+const specLowK = it => (it.rarity === 'uncommon' ? 0.86 : it.rarity === 'rare' ? 0.93 : 1);   // Uncommon and Rare are a little smaller
 const hexOf = c => c[0] === '#' ? c : '#' + c.match(/\d+/g).slice(0, 3).map(v => (+v).toString(16).padStart(2, '0')).join('');   // shade and mix only take #rrggbb
 function specCols(it) {   // [main, second, glow] for its rarity
   const [m, a, g] = SPECIAL_DATA[it.type].col, n = specN(it);
   if (n === 3 && SPECIAL_DATA[it.type].cls === 'priest' && it.type !== 'fallen') return [m, a, mix(g, '#ffffff', 0.12)].map(hexOf);   // an archangel stays white
+  if (it.rarity === 'uncommon' || it.rarity === 'rare') { const k = it.rarity === 'uncommon' ? 0.3 : 0.15; return [mix(m, '#8a8a8a', k), mix(a, '#a8a8a8', k), mix(g, '#9a9a9a', k * 1.4)].map(hexOf); }   // paler
   return (n === 3 ? [shade(m, -0.28), mix(a, '#ffffff', 0.2), mix(g, '#ffffff', 0.12)] : n === 2 ? [shade(m, 0.1), a, g] : [m, a, g]).map(hexOf);
 }
 function specLight(n, glow, w, t, seed) {   // the pool of light it stands in
@@ -1501,6 +1912,7 @@ function legsOf(o, p, t, seed) {   // returns leg(x, phase, colour): a walking l
   };
 }
 function drawBeast(kind, C, n, p, t, seed) {
+  if (kind === 'boarform') kind = 'boar';   // the Druid's boar is the Hunter's, in its own colours
   const [main, alt, glow] = C, dark = shade(main, -0.38), lite = shade(main, 0.28), act = p.specAct || 0, ga = ctx.globalAlpha;
   const br = p.moving ? 0 : Math.sin(t * 2.4 + seed), gait = p.moving ? Math.sin(t * 13 + seed) : 0, sw = Math.sin(t * 3 + seed) * 4;
   const GLD = n >= 2 ? GOLD : shade(alt, -0.1);
@@ -1652,6 +2064,144 @@ function drawBeast(kind, C, n, p, t, seed) {
     wing(0, main, n >= 2 ? GOLD : shade(main, 0.3));
     if (n >= 2) { s2poly(GOLD, [12, -12, 13, -19, 16.4, -14.6, 19, -20, 21, -13.4], 0.45); ctx.fillStyle = glow; circle(16.6, -13.6, 1.6); ctx.fillStyle = 'rgba(255,255,255,.8)'; circle(16.1, -14.1, 0.55); }
     if (n === 3) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = glow; ctx.lineWidth = 2; ctx.globalAlpha = ga * 0.7; for (let i = 0; i < 3; i++) line([-34 - i * 6, -4 + i * 5 + Math.sin(t * 9 + i) * 2, -18 - i * 4, -1 + i * 4]); ctx.restore(); }
+  } else if (kind === 'panther') {   // long, low and black: ghost rosettes, a long tail, eyes that glow; it leaps with its paws out
+    const run = t * 13 + seed, sheen = mix(main, alt, 0.5), st = p.moving || act > 0.2 ? 1 : 0, L = (a, b) => a + (b - a) * st, tw = Math.sin(t * 2.2 + seed) * 2.5;
+    ctx.translate(-4 + act * 6, -Math.sin(Math.min(1, act) * Math.PI) * 6); ctx.rotate(-act * 0.08);   // a longer leap than the others; it is long, so a step back keeps it centred
+    if (n === 3) {   // shadow peeling off its back
+      ctx.save(); glowOn(glow, 7); ctx.fillStyle = mix(main, glow, 0.3);
+      for (let i = 0; i < 7; i++) { const k = (t * 0.55 + i / 7 + hash(i) * 0.3) % 1; ctx.globalAlpha = ga * Math.sin(k * Math.PI) * 0.55; circle(-24 + i * 7 - k * (14 + st * 10), -33 - k * 15 + Math.sin(t * 3 + i) * 1.5, 2.4 + k * 4.4); }
+      glowOff(); ctx.restore();
+    }
+    const tx = L(-59, -63), ty = L(-18 + sw * 0.5, -36);   // a long tail: it hangs and curls up at the tip, or streams out behind
+    s2stroke(() => { ctx.beginPath(); ctx.moveTo(-27, -29); ctx.bezierCurveTo(-40, L(-30, -33), L(-44, -48), L(-10, -24 + gait * 2), L(-51, -56), L(-9 + tw, -30 - gait * 2)); ctx.quadraticCurveTo(L(-59, -63), L(-8 + tw, -29), tx, ty); }, main, 4.2, 0.3);
+    const leg = (x, ph, col, fr) => {   // legsOf, but the paws reach out in the pounce
+      const sx = (p.moving ? Math.sin(run + ph) * 8 : 0) + (fr ? act * 11 : -act * 8), lift = (p.moving ? Math.max(0, Math.cos(run + ph)) * 3 : 0) + (fr ? act * 7 : act * 2);
+      s2limb(col, 6.2, [x, -19, x + sx * 0.6 - 1, -10 - lift * 0.6, x + sx, -2.5 - lift], 0);
+      ctx.beginPath(); s2E(x + sx + 1.6, -2 - lift, 4.4, 2.4); s2flat(col, 0.45);
+      if (fr && act > 0.25) { ctx.fillStyle = n >= 2 ? GOLD : '#ece4f4'; for (const c of [0, 2, 4]) poly([x + sx + c, -3 - lift, x + sx + c + 3.8, -0.2 - lift, x + sx + c - 0.4, -1.2 - lift]); }
+    };
+    leg(-21, Math.PI, dark, 0); leg(15, 0.4, dark, 1); leg(-15, 0, main, 0); leg(20, Math.PI + 0.4, main, 1);   // the near legs too: the body covers their tops
+    ctx.beginPath(); s2E(-4, -25 + br * 0.4, 28, 10, 0.02); s2E(13, -27, 11.5, 11); s2P([9, -35, 25, -42, 33, -27, 16, -17]); s2box(main, -32, -42, 33, -15);   // body, chest and neck in one outline
+    ctx.save(); ctx.globalAlpha = ga * 0.22; s2oval(sheen, -2, -17, 17, 2.4, 0, 0); ctx.restore();
+    ctx.save(); ctx.globalAlpha = ga * 0.6; ctx.strokeStyle = sheen; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.ellipse(-4, -25 + br * 0.4, 26.4, 8.4, 0.02, Math.PI * 1.12, Math.PI * 1.8); ctx.stroke();   // the sheen along its back
+    ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(7, -35); ctx.quadraticCurveTo(13, -30, 12, -21); ctx.stroke(); ctx.restore();   // the shoulder blade
+    ctx.save(); ctx.globalAlpha = ga * (n === 3 ? 0.7 : n === 2 ? 0.5 : 0.42); ctx.fillStyle = n >= 2 ? mix(sheen, glow, n === 3 ? 0.8 : 0.5) : sheen; if (n === 3) glowOn(glow, 5);   // the rosettes that show only in the light: rings of little spots
+    for (const [x, y, r] of [[-25, -27, 2.3], [-17, -31, 2.5], [-9, -26.6, 2.7], [-1, -31, 2.5], [-19, -21, 2.1], [-10, -20, 2.3], [-1, -23, 2.5], [6, -27.6, 2.1], [-27, -20.6, 1.7]]) for (let i = 0; i < 5; i++) { const a = i * 1.26 + x; circle(x + Math.cos(a) * r, y + br * 0.3 + Math.sin(a) * r * 0.9, 0.75); }
+    glowOff(); ctx.restore();
+    const hx = 33, hy = -34;
+    ctx.beginPath(); s2E(hx, hy, 9.6, 8.2); s2P([hx - 8.4, hy - 3, hx - 7.4, hy - 11, hx - 2.4, hy - 6.6]); s2P([hx - 3, hy - 7, hx - 0.6, hy - 12.4, hx + 3.4, hy - 7]); s2E(hx + 7, hy + 2.4, 6.6, 4.6); s2box(main, hx - 9.6, hy - 12.4, hx + 13.6, hy + 8.2);
+    ctx.fillStyle = mix(main, alt, 0.3); poly([hx - 7, hy - 5, hx - 6.6, hy - 9, hx - 4.2, hy - 6.6]); poly([hx - 1.8, hy - 7.4, hx - 0.6, hy - 10.4, hx + 1.6, hy - 7.4]);   // inside the ears
+    ctx.save(); ctx.globalAlpha = ga * 0.35; s2oval(sheen, hx + 8, hy + 4, 4.6, 2.6, 0, 0); ctx.restore();   // the lit muzzle
+    if (act > 0.05) {   // the snarl: an open jaw, short fangs
+      const jaw = act * 5; ctx.fillStyle = '#3a1428'; poly([hx + 3, hy + 4.4, hx + 12.6, hy + 3.4, hx + 10, hy + 6 + jaw]);
+      ctx.fillStyle = '#fffbe8'; poly([hx + 9.6, hy + 3.8, hx + 11.2, hy + 3.6, hx + 10.4, hy + 6.4]); poly([hx + 6, hy + 4.2, hx + 7.4, hy + 4.1, hx + 6.7, hy + 6.2]);
+      s2poly(main, [hx + 2, hy + 5, hx + 11, hy + 5.4 + jaw, hx + 9.6, hy + 7.2 + jaw, hx + 1, hy + 8.6], 0.5);
+    } else { ctx.strokeStyle = s2s(main, -0.5); ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(hx + 4, hy + 5.4); ctx.quadraticCurveTo(hx + 8, hy + 6.4, hx + 12, hy + 4.2); ctx.stroke(); }
+    s2nose(hx + 12.8, hy + 1, 1.8, 1.4);
+    ctx.save(); ctx.globalAlpha = ga * 0.55; ctx.strokeStyle = alt; ctx.lineWidth = 0.5; line([hx + 9, hy + 3.4, hx + 18, hy + 1.4]); line([hx + 9, hy + 4.2, hx + 18, hy + 5]); ctx.restore();   // whiskers
+    const ex = hx + 4.4, ey = hy - 2;   // a narrow, glowing eye with a slit
+    if (n === 3 && (p.moving || act > 0.2)) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = glow; ctx.lineWidth = 1.4; ctx.globalAlpha = ga * 0.6; line([ex - 2, ey, ex - 14, ey - 1.6 + Math.sin(t * 7) * 0.8]); ctx.restore(); }
+    glowOn(glow, n === 3 ? 10 : 7); ctx.fillStyle = s2rad(glow, ex, ey, 2.6, 0.55); ctx.beginPath(); ctx.moveTo(ex - 3, ey + 0.8); ctx.quadraticCurveTo(ex - 0.2, ey - 2.8, ex + 3, ey - 0.8); ctx.quadraticCurveTo(ex + 0.4, ey + 2.2, ex - 3, ey + 0.8); ctx.fill(); glowOff();
+    ctx.fillStyle = '#100c16'; oval(ex + 0.3, ey - 0.2, 0.6, 1.5); ctx.fillStyle = '#ffffff'; circle(ex - 0.9, ey - 0.6, 0.5);
+    ctx.strokeStyle = s2s(main, -0.5); ctx.lineWidth = 0.8; line([ex - 3.4, ey - 1.6, ex + 3, ey - 3.6]);   // the brow
+    if (n >= 2) {   // a gold collar with a crescent moon
+      s2stroke(() => { ctx.beginPath(); ctx.moveTo(20, -41); ctx.quadraticCurveTo(19, -31, 25, -25); }, GOLD, 2.4, 0.4);
+      ctx.save(); ctx.translate(25.4, -21.6); glowOn(glow, 8); ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(0, 0, 3.4, 0.5, TAU - 0.5); ctx.arc(1.6, 0, 2.6, TAU - 0.8, 0.8, true); ctx.closePath(); ctx.fill(); glowOff(); ctx.restore();
+      ctx.strokeStyle = GOLD; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.arc(hx - 4.4, hy - 6.4, 1.4, 0, TAU); ctx.stroke();   // a ring in its ear
+    }
+    if (n === 3) {   // war paint that glows: under the eye and down the shoulder
+      ctx.save(); glowOn(glow, 8); ctx.strokeStyle = glow; ctx.lineWidth = 1.2; line([ex - 1, ey + 2, ex + 0.4, ey + 5]); line([ex + 1.4, ey + 2, ex + 3, ey + 4.6]);
+      glowOff(); ctx.restore();
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; glowOn(glow, 9); ctx.fillStyle = glow; ctx.globalAlpha = ga * (0.6 + 0.3 * Math.sin(t * 4 + seed)); circle(tx, ty, 2.2); glowOff(); ctx.restore();   // the tip of the tail
+    }
+    swipe(hx + 10, hy + 12);
+  } else if (kind === 'spider') {   // eight hairy legs that scuttle, a round abdomen, fangs, and silk
+    const run = t * 16 + seed, by = -21 + br * 0.3, band = n >= 2 ? GOLD : mix(main, alt, 0.55), rear = Math.min(1, act * 1.6), silk = '#f4f0e6';
+    ctx.translate(-4, 0);   // its legs reach far forward: a step back keeps it centred
+    if (n === 3) {   // its web behind it
+      ctx.save(); ctx.globalAlpha = ga * 0.32; ctx.strokeStyle = silk; ctx.lineWidth = 0.6; const wx = -8, wy = -30, R = 34;
+      ctx.beginPath(); for (let i = 0; i < 9; i++) { const a = Math.PI + i * Math.PI / 8; ctx.moveTo(wx, wy); ctx.lineTo(wx + Math.cos(a) * R, wy + Math.sin(a) * R * 0.8); } ctx.stroke();
+      for (let r = 8; r < R; r += 6) { ctx.beginPath(); for (let i = 0; i < 9; i++) { const a = Math.PI + i * Math.PI / 8, q = r + Math.sin(i * 2.3) * 1.2; if (i) ctx.lineTo(wx + Math.cos(a) * q, wy + Math.sin(a) * q * 0.8); else ctx.moveTo(wx + Math.cos(a) * q, wy + Math.sin(a) * q * 0.8); } ctx.stroke(); }
+      ctx.globalAlpha = ga * 0.7; glowOn(glow, 6); ctx.fillStyle = glow; for (let i = 0; i < 4; i++) { const a = Math.PI + (i * 2 + 1) * Math.PI / 8, q = 14 + i * 4 + Math.sin(t * 2 + i) * 0.6; circle(wx + Math.cos(a) * q, wy + Math.sin(a) * q * 0.8, 0.9); } glowOff(); ctx.restore();   // dew on it
+    }
+    if (n >= 2) { ctx.save(); ctx.globalAlpha = ga * 0.75; ctx.strokeStyle = silk; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(-30, -23); ctx.quadraticCurveTo(-40, -18 + (p.moving ? gait * 2 : 0), -46, 0); ctx.stroke(); ctx.lineWidth = 0.5; line([-49, 0, -46, -3, -43, 0]); ctx.restore(); }   // the silk it trails
+    // the legs: knees high above the body, a foot on the ground; near and far sides step in turn
+    const legsOn = (far) => {
+      for (let i = 0; i < 4; i++) {
+        const ph = i * Math.PI + (far ? Math.PI : 0), s = far ? 0.84 : 1, col = far ? dark : main;
+        const ax = [11, 7, 3, -1][i] + (far ? -1 : 0), ay = by + 2 - (far ? 1.5 : 0), dx = [35, 21, -15, -31][i] * s;
+        const sx = p.moving ? Math.sin(run + ph) * 4 : 0, lift = p.moving ? Math.max(0, Math.cos(run + ph)) * 3.5 : i === 0 && !far ? Math.max(0, Math.sin(t * 2.6 + seed) - 0.7) * 8 : 0;
+        let kx = ax + dx * 0.36 + sx * 0.4, ky = by - 19 + i * 1.4 - lift * 0.5 + (far ? 2 : 0), fx = ax + dx + sx, fy = -lift - (far ? 1.6 : 0);
+        if (i === 0 && rear > 0) { kx += rear * 4; ky -= rear * 6; fx += (ax + 26 - fx) * rear; fy += (by - 20 - fy) * rear; }   // the front legs come up to strike
+        const out = dx > 0 ? 1 : -1, mx = kx + (fx - kx) * 0.5 + out * (5 - rear * (i ? 0 : 3)), my = ky + (fy - ky) * 0.38;   // the joint between: it bends out
+        s2limb(col, 3, [ax, ay, kx, ky]); s2limb(col, 2.3, [kx, ky, mx, my], 0); s2limb(col, 1.6, [mx, my, fx, fy], 0);
+        ctx.strokeStyle = s2s(main, -0.5); ctx.lineWidth = 0.6; for (const k of [0.3, 0.6]) { const x = ax + (kx - ax) * k, y = ay + (ky - ay) * k; line([x, y, x - 1.4, y - 2.2]); }   // hairs
+        ctx.strokeStyle = band; ctx.lineWidth = 1.2; const bx = kx + (fx - kx) * 0.12, bY = ky + (fy - ky) * 0.12; line([bx - 1.6, bY - 0.2, bx + 1.6, bY + 0.2]);
+        s2ball(far ? s2s(band, -0.2) : band, kx, ky, 1.7, 0.4, 0.4);
+      }
+    };
+    legsOn(1);
+    ctx.save(); ctx.translate(-16, -27 + br * 0.6); ctx.rotate(-0.14);   // the abdomen
+    ctx.strokeStyle = s2s(main, 0.12); ctx.lineWidth = 0.8; ctx.beginPath(); for (let i = 0; i < 22; i++) { const a = Math.PI * 0.75 + i * Math.PI * 1.25 / 21, r = 14.4; ctx.moveTo(Math.cos(a) * 16 * (r / 14), Math.sin(a) * r); ctx.lineTo(Math.cos(a) * 18.4, Math.sin(a) * 15.8 + Math.sin(t * 3 + i) * 0.3); } ctx.stroke();   // its hair
+    s2oval(main, 0, 0, 17, 14);
+    s2poly(s2s(main, -0.3), [-17, 2, -21, 0, -20.4, 4.2], 0.4);   // spinnerets
+    ctx.save(); if (n >= 2) glowOn(glow, n === 3 ? 9 : 6); const mk = n >= 2 ? glow : alt;   // the marking on its back
+    ctx.fillStyle = mk; for (const [x, s] of n === 3 ? [[6, 0.9], [1, 0.75]] : [[5, 1], [-2, 0.85], [-9, 0.65]]) { const y = -8.6 + Math.abs(x + 2) * 0.12; poly([x - 2.6 * s, y - 3.6 * s, x + 2 * s, y, x - 2.6 * s, y + 3.6 * s, x - 1.2 * s, y]); }   // chevrons along its back
+    if (n === 3) { const hx = -7, hy = -6, pu = 1 + Math.sin(t * 3 + seed) * 0.08; glowOn(glow, 11); poly([hx - 3.4 * pu, hy - 5.4, hx + 3.4 * pu, hy - 5.4, hx, hy, hx + 3.4 * pu, hy + 5.4, hx - 3.4 * pu, hy + 5.4, hx, hy]); ctx.fillStyle = '#ffffff'; ctx.globalAlpha = ga * 0.7; poly([hx - 1.4, hy - 4.2, hx + 1.4, hy - 4.2, hx, hy - 1.6]); }   // the Matriarch's hourglass
+    glowOff(); ctx.restore();
+    ctx.restore();
+    ctx.beginPath(); s2E(-2, -22 + br * 0.4, 3, 2.6); s2flat(dark, 0.4);   // the narrow waist
+    legsOn(0);   // the near legs come out from under the head
+    ctx.beginPath(); s2E(5, by, 10.5, 7.4, -0.05); s2E(13, by - 0.6, 6, 5.4); s2box(main, -5.5, by - 7.4, 19, by + 7.4);   // head and body in one outline
+    ctx.strokeStyle = s2s(main, -0.4); ctx.lineWidth = 0.7; for (const a of [-2.4, -1.9, -1.4]) line([4, by - 1, 4 + Math.cos(a) * 8, by - 1 + Math.sin(a) * 5.6]);   // the grooves of its back
+    if (n >= 2) { ctx.beginPath(); ctx.ellipse(3, by - 3, 6.6, 4, 0, Math.PI, 0); ctx.closePath(); s2box(GOLD, -3.6, by - 7, 9.6, by - 3, 0.5); s2ball(glow, 3, by - 4.6, 1.7, 0.55, 0.4); if (n === 3) { ctx.beginPath(); for (const x of [-1, 3, 7]) s2P([x - 1.6, by - 6.4 + Math.abs(x - 3) * 0.2, x, by - 12 + Math.abs(x - 3) * 0.5, x + 1.6, by - 6.4 + Math.abs(x - 3) * 0.2]); s2box(GOLD, -2.6, by - 12, 8.6, by - 6, 0.4); } }   // a plate, and a crown on the Matriarch
+    eyeGlow(glow, [[15.6, by - 3.4], [12.4, by - 4.6]], 1.25); eyeGlow(glow, [[9.6, by - 5.2], [17.6, by - 1.6], [11, by - 2.4]], 0.62, 0);
+    for (const s of [0, 1]) {   // the feelers by its mouth
+      const k = p.moving ? Math.sin(run + s * 2) * 1.5 : Math.sin(t * 3 + s * 1.7 + seed) * 1;
+      s2limb(s ? main : dark, 2.2, [16 - s, by + 2, 21 + k + act * 3, by - 2 - s, 22 + k + act * 4, by + 5 - s], 0);
+    }
+    const open = act * 4;   // the fangs: they spread to bite
+    for (const s of [0, 1]) { const x = 16 + s * 3, fx = x + (s ? open : -open * 0.5); s2oval(s ? main : dark, x, by + 4.2, 2.6, 3.4, 0, 0.5); ctx.beginPath(); ctx.moveTo(x - 1.4, by + 6.4); ctx.quadraticCurveTo(fx + 2.6, by + 8, fx - 0.6, by + 11.6); ctx.quadraticCurveTo(fx + 0.6, by + 8.4, x + 1.4, by + 6.6); ctx.closePath(); s2flat(n >= 2 ? '#f6ead0' : alt, 0.4); }   // jaws and fangs
+    if (n >= 2) { const k = (t * 0.7 + seed) % 1; ctx.save(); glowOn(glow, 6); ctx.fillStyle = glow; ctx.globalAlpha = ga * (1 - k); circle(19.4 + open, by + 13 + k * 8, 1.1 - k * 0.4); circle(17, by + 12.6, 0.8); glowOff(); ctx.restore(); }   // venom
+    if (act > 0.35) {   // a web thrown at the enemy
+      const k = Math.min(1, (act - 0.35) / 0.45), wx = 32 + k * 14, wy = -26, R = 5 + k * 8; ctx.save(); ctx.globalAlpha = ga * Math.min(1, k * 1.6) * 0.9; ctx.strokeStyle = silk; ctx.lineWidth = 0.8; if (n >= 2) glowOn(glow, 6);
+      ctx.beginPath(); for (let i = 0; i < 8; i++) { const a = i * TAU / 8 + 0.2; ctx.moveTo(wx, wy); ctx.lineTo(wx + Math.cos(a) * R, wy + Math.sin(a) * R); } ctx.stroke();
+      for (const q of [0.45, 0.85]) { ctx.beginPath(); for (let i = 0; i <= 8; i++) { const a = i * TAU / 8 + 0.2; ctx.lineTo(wx + Math.cos(a) * R * q, wy + Math.sin(a) * R * q); } ctx.stroke(); }
+      line([20, by + 2, wx - R * 0.6, wy]); glowOff(); ctx.restore();
+    }
+  } else if (kind === 'wolfform') {   // lean and long in the leg: a pale ruff, tall ears, a bushy tail; frost on the better ones
+    const leg = legsOf({ w: 5.2, top: -22, claw: '#eef2f8', step: 8, bend: 1 }, p, t, seed), st = p.moving || act > 0.2 ? 1 : 0, L = (a, b) => a + (b - a) * st, frost = mix(alt, glow, 0.45);
+    const tx = L(-40 + sw * 0.3, -50), ty = L(-13, -31 + gait * 2), tail = (k, c) => {   // the bushy tail hanging low (streaming out when it runs), k of its length: pale at the tip
+      const x0 = -23, y0 = -32.5, X = x => x0 + (x - x0) * k, Y = y => y0 + (y - y0) * k, ex = X(tx), ey = Y(ty), dl = Math.hypot(ex - x0, ey - y0) || 1, dx = (ex - x0) / dl, dy = (ey - y0) / dl, w = 3.4 * Math.min(1, k + 0.2);
+      ctx.beginPath(); ctx.moveTo(-23, -37.4); ctx.quadraticCurveTo(X(L(-37, -38)), Y(L(-35, -40)), ex - dy * w - dx * 1.5, ey + dx * w - dy * 1.5); ctx.quadraticCurveTo(ex + dx * 4, ey + dy * 4, ex + dy * w - dx * 1.5, ey - dx * w - dy * 1.5);
+      ctx.quadraticCurveTo(X(L(-27, -34)), Y(L(-22, -27)), -21, -27.4); ctx.closePath(); s2box(c, Math.min(ex, -40), -42, -21, Math.max(ey, -27), 0.6);
+    };
+    tail(1, alt); tail(0.8, main);
+    leg(-17, Math.PI, dark); leg(12, 0.4, dark); leg(-12, 0, main); leg(17, Math.PI + 0.4, main);   // the near legs too: the body covers their tops
+    ctx.beginPath(); s2E(-4, -30 + br * 0.4, 23, 9.4, -0.03); s2E(11, -31, 10.5, 11.5); s2P([7, -38, 21, -50, 30, -42, 17, -21]); s2box(main, -27, -50, 30, -19);   // body, chest and neck in one outline
+    ctx.save(); ctx.globalAlpha = ga * 0.5; ctx.fillStyle = dark; ctx.beginPath(); ctx.ellipse(-5, -30.6 + br * 0.4, 21.6, 8.6, -0.03, Math.PI * 1.06, Math.PI * 1.94); ctx.ellipse(-5, -28.6 + br * 0.4, 18, 4, -0.03, Math.PI * 1.94, Math.PI * 1.06, true); ctx.fill(); ctx.restore();   // the dark saddle
+    ctx.beginPath(); s2P([-20, -23, -14, -20.6, -12, -23, -7, -20, -4, -22.6, 1, -19.4, 3, -22, 7, -20, 6, -25, -18, -26]); s2flat(alt, 0.35);   // the pale belly
+    s2poly(alt, [21, -48, 15, -44, 16.4, -41, 11, -38, 14, -35.4, 9, -32, 13, -30, 10, -26, 15, -26.6, 15, -21.6, 19, -25, 22, -23, 23, -29, 27, -40], 0.45);   // the ruff
+    if (n >= 2) { ctx.save(); ctx.globalAlpha = ga * 0.8; ctx.fillStyle = frost; glowOn(glow, 5); for (const [x, y] of [[15, -44], [11, -38], [9, -32], [10, -26]]) poly([x, y, x - 2.4, y - 0.6, x + 0.6, y + 1.4]); glowOff(); ctx.restore(); }   // frost on its fur
+    const hx = 30, hy = -45, jaw = 0.6 + act * 5;
+    ctx.beginPath(); s2C(hx, hy, 7.6); s2P([hx - 1, hy - 4.6, hx + 15, hy + 0.4, hx + 15.4, hy + 3.4, hx + 1, hy + 6]); s2P([hx - 6.4, hy - 2.6, hx - 5.4, hy - 15.4, hx - 0.6, hy - 6]); s2P([hx - 1.4, hy - 6.6, hx + 1.6, hy - 16.4, hx + 5, hy - 5]); s2box(main, hx - 7.6, hy - 16.4, hx + 15.4, hy + 7.6);
+    ctx.fillStyle = s2s(main, -0.45); poly([hx - 4.6, hy - 5, hx - 4.4, hy - 12.4, hx - 2, hy - 6.4]); poly([hx + 0.4, hy - 6.6, hx + 1.8, hy - 13.4, hx + 3.6, hy - 6]);   // inside the ears
+    s2poly(alt, [hx - 4, hy + 1, hx + 2, hy + 7.4, hx + 3, hy + 4, hx + 7, hy + 6, hx + 13, hy + 3.4, hx + 3, hy + 1.6], 0.4);   // the pale cheek and muzzle
+    if (act > 0.05) { ctx.fillStyle = '#4a1a22'; poly([hx + 3, hy + 3, hx + 15, hy + 2.6, hx + 12, hy + 4 + jaw]); ctx.fillStyle = '#ffffff'; for (const x of [6, 9, 12]) poly([x + hx - 0.8, hy + 2.8, x + hx + 0.8, hy + 2.8, x + hx, hy + 5]); }
+    s2poly(s2s(alt, -0.12), [hx + 1, hy + 4.4, hx + 13, hy + 3.4 + jaw, hx + 11, hy + 5.6 + jaw, hx + 1.6, hy + 7.4], 0.45);   // the jaw
+    s2nose(hx + 15, hy + 1.4, 1.8, 1.5);
+    ctx.fillStyle = alt; ctx.save(); ctx.globalAlpha = ga * 0.8; poly([hx + 1, hy - 4.6, hx + 6, hy - 4, hx + 3.4, hy - 3]); ctx.restore();   // a pale brow
+    eyeGlow(glow, [[hx + 3.8, hy - 1.6]], 1.6, n === 3 ? 0 : 1);
+    if (n >= 2) {   // a druid's gold torc with a frost stone, and its breath freezing
+      s2stroke(() => { ctx.beginPath(); ctx.moveTo(19, -46); ctx.quadraticCurveTo(17, -37, 23, -31); }, GOLD, 2.4, 0.4); s2ball(GOLD, 19, -46, 1.6, 0.4, 0.4); s2ball(glow, 23.4, -30.6, 2.3, 0.55, 0.45);
+      ctx.save(); ctx.fillStyle = '#f4fbff'; glowOn(glow, 4); for (let i = 0; i < 3; i++) { const k = (t * 0.8 + i / 3 + seed) % 1; ctx.globalAlpha = ga * (1 - k) * 0.75; circle(hx + 17 + k * 9, hy + 3 - k * 5, 1 + k * 2.2); } ctx.restore();
+    }
+    if (n === 3) {   // the Pack Mother: ice along her back, a rune of frost, snow around her
+      ctx.save(); glowOn(glow, 9); ctx.beginPath(); for (const x of [-18, -11, -4, 3]) s2P([x - 2.4, -37.4 - (x + 18) * 0.05, x - 2 + Math.sin(t * 5 + x) * 0.6, -46 - (x === -11 || x === -4 ? 3 : 0), x + 2.4, -37.8 - (x + 18) * 0.05]); s2box(frost, -21, -49, 6, -37, 0.4); glowOff();
+      ctx.strokeStyle = glow; ctx.lineWidth = 1.1; glowOn(glow, 7); ctx.beginPath(); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + Math.PI / 6, c = Math.cos(a), s = Math.sin(a), x = -6 + c * 4.2, y = -28 + s * 4.2; ctx.moveTo(-6, -28); ctx.lineTo(x, y); ctx.moveTo(-6 + c * 2.4 - s * 1.3, -28 + s * 2.4 + c * 1.3); ctx.lineTo(-6 + c * 3.2, -28 + s * 3.2); ctx.lineTo(-6 + c * 2.4 + s * 1.3, -28 + s * 2.4 - c * 1.3); } ctx.stroke(); glowOff(); ctx.restore();   // a snowflake
+      ctx.save(); ctx.fillStyle = '#ffffff'; glowOn(glow, 5); for (let i = 0; i < 6; i++) { const k = (t * 0.35 + hash(i * 3 + 2)) % 1; ctx.globalAlpha = ga * Math.sin(k * Math.PI) * 0.8; circle(-30 + hash(i * 5 + 1) * 64 + Math.sin(t * 2 + i) * 2, -58 + k * 56, 0.9); } glowOff(); ctx.restore();
+    }
+    swipe(hx + 10, hy + 10);
   }
   ctx.restore();
 }
@@ -1666,6 +2216,41 @@ function drawElemental(kind, C, n, p, t, seed) {
     ctx.strokeStyle = glow; ctx.lineWidth = 1.8; for (const s of [0, 1].slice(0, n >= 2 ? 2 : 1)) { ctx.save(); ctx.translate(0, cy); ctx.rotate(s ? -0.5 : 0.45); ctx.beginPath(); ctx.ellipse(0, 0, 21 + act * 8, 6, 0, 0, TAU); ctx.stroke(); ctx.restore(); }
     for (let i = 0, m = 3 + n; i < m; i++) { const a = t * 1.6 + i * TAU / m + seed, x = Math.cos(a) * (20 + act * 8), y = cy + Math.sin(a * 1) * 9; ctx.fillStyle = i % 2 ? glow : main; poly([x, y - 6, x + 3, y, x, y + 6, x - 3, y]); ctx.fillStyle = 'rgba(255,255,255,.45)'; poly([x, y - 6, x - 3, y, x, y]); }
     eyeGlow('#ffffff', [[-4, cy - 5], [4, cy - 5]], 1.8, 0);
+  } else if (kind === 'earthel') {   // boulders held together by glowing seams, with fists of stone
+    glowOff(); const lt = w2shd(main, 0.16), seam = pts => { ctx.strokeStyle = glow; ctx.lineWidth = 1.3; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; glowOn(glow, 5 + n * 2 + act * 6); line(pts); glowOff(); };
+    const rock = (c, x, y, r, a, lw = 0.55) => { ctx.save(); ctx.translate(x, y); ctx.rotate(a); s2poly(c, [-r, r * 0.1, -r * 0.6, -r * 0.85, r * 0.35, -r, r, -r * 0.3, r * 0.8, r * 0.7, -r * 0.2, r], lw); ctx.restore(); };
+    const fist = (x, y, c, front) => { rock(c, x, y, 7, front ? 0.2 : -0.3); ctx.strokeStyle = 'rgba(20,12,8,.35)'; ctx.lineWidth = 0.7; line([x + 1.6, y - 5, x + 2.6, y + 1]); line([x + 4.2, y - 3.6, x + 5, y + 2]);   // knuckles
+      if (n >= 2) { ctx.save(); ctx.translate(x - 0.6, y - 6.2); ctx.rotate(front ? -0.15 : 0.15); rr(-4.6, -1.6, 9.2, 3.2, 1.2); s2fill(GOLD, s2lin(GOLD, 0, -1.6, 0, 1.6), 0.4); ctx.restore(); } };   // a gold band at the wrist
+    const bx = -21 + w, by = -27 - w, rx = 23 + act * 12, ry = -28 - act * 5;
+    s2limb(dark, 7, [-14, -42, -21, -36, bx, by + 2], 0); fist(bx, by, dark, false);   // the far arm
+    for (const [x, y, r, ph] of [[-6, -14, 4.4, 0], [5, -9, 3.6, 2], [-1, -2, 2.8, 4]]) rock(main, x, y + Math.sin(t * 2.6 + ph) * 1.6, r, ph + t * 0.3, 0.5);   // stones floating under it
+    s2poly(main, [-17, -44, -8, -51, 8, -52, 18, -43, 16, -25, 8, -15, -7, -15, -15, -25], 0.6);
+    ctx.fillStyle = w2rgba(lt, 0.7); poly([-17, -44, -8, -51, -3, -41, -12, -30]); ctx.fillStyle = 'rgba(20,12,8,.2)'; poly([18, -43, 16, -25, 8, -15, 6, -30]);
+    seam([-8, -50, -5, -42, -9, -33, -6, -24]); seam([8, -51, 5, -44, 10, -36, 7, -27]); seam([-5, -42, 5, -44]); seam([-9, -33, 0, -30, 10, -36]);
+    glowOn(glow, 8 + n * 3 + act * 8); s2poly(n === 3 ? glow : alt, [0, -37, 3.6, -33, 0, -28, -3.6, -33], 0.4); glowOff();   // the heart stone
+    for (const s of [-1, 1]) { ctx.beginPath(); s2P([s * 22, -45, s * 18, -52, s * 9, -51, s * 8, -43, s * 15, -40]); s2box(lt, Math.min(s * 22, s * 8), -52, Math.max(s * 22, s * 8), -40, 0.55); }   // shoulder boulders
+    if (n >= 2) for (const s of [-1, 1]) for (const [x, h, a] of [[13, 9 + n * 2, 0.3], [17.6, 6 + n, 0.7]]) { ctx.save(); ctx.translate(s * x, -49); ctx.rotate(s * a); glowOn(glow, 6); s2poly(n === 3 ? GOLD : alt, [-2.2, 0, 0, -h, 2.2, 0], 0.4); glowOff(); ctx.fillStyle = 'rgba(255,255,255,.45)'; poly([-2.2, 0, 0, -h, -0.3, 0]); ctx.restore(); }   // crystals growing out of it
+    ctx.beginPath(); s2P([-6, -50, -7, -57, -2, -62, 5, -61, 8, -55, 6, -49]); s2box(main, -7, -62, 8, -49, 0.55); ctx.fillStyle = w2rgba(lt, 0.6); poly([-6, -50, -7, -57, -2, -62, 0, -55]);   // the head, low between the shoulders
+    ctx.strokeStyle = w2shd(main, -0.5); ctx.lineWidth = 1.3; line([-2.4, -58.4, 2, -57.4, 7, -58.4]);
+    eyeGlow(glow, [[0, -55.6], [5, -55.6]], 1.5, 0);
+    s2limb(main, 7.5, [14, -42, 22 + act * 4, -36 - act * 2, rx - 2, ry + 2], 0); fist(rx, ry, main, true);   // the near arm, punching when it acts
+    if (act > 0.2) { ctx.save(); ctx.globalAlpha = ga * act; ctx.fillStyle = alt; for (let i = 0; i < 5; i++) { const a = -0.9 + i * 0.45, d = 8 + (1 - act) * 12; rock(alt, rx + 4 + Math.cos(a) * d, ry + Math.sin(a) * d, 1.6, i, 0.3); } glowOn(glow, 12); ctx.fillStyle = glow; ctx.globalAlpha = ga * act * 0.6; circle(rx + 7, ry, 3 + act * 4); ctx.restore(); }   // the stone wall rises: grit flies
+  } else if (kind === 'voidel') {   // a rift torn in the air: dark inside, rimmed with violet light, stars turning in it
+    glowOff(); const wd = 1 + act * 0.3, ccy = -34, body = () => { ctx.beginPath(); ctx.moveTo(0, -66); ctx.bezierCurveTo(13 * wd, -60, 17 * wd, -38, 3 + w * 2, -4); ctx.bezierCurveTo(-16 * wd, -30, -14 * wd, -58, 0, -66); ctx.closePath(); };
+    ctx.save(); ctx.globalAlpha = ga * 0.55; ctx.strokeStyle = alt; ctx.lineWidth = 1.2; for (let i = 0; i < 2 + n; i++) { const a = t * (1.6 + i * 0.3) + i * 2.1; ctx.beginPath(); ctx.ellipse(0, ccy, 20 + i * 2.6, 8 + i * 1.4, -0.3 + i * 0.25, a, a + 1.3); ctx.stroke(); } ctx.restore();   // matter swirling in
+    const arm = (s, x1, y1) => { s2stroke(() => { ctx.beginPath(); ctx.moveTo(s * 9, -46); ctx.quadraticCurveTo(s * 20, -50, x1, y1); }, w2shd(main, 0.08), 5, 0.2); ctx.save(); ctx.strokeStyle = alt; ctx.lineWidth = 1.2; glowOn(glow, 8); for (const a of [-0.6, 0, 0.6]) { const d = s > 0 ? 0 : Math.PI; line([x1, y1, x1 + Math.cos(a + d + 0.3) * 6, y1 + Math.sin(a + d + 0.3) * 6]); } ctx.restore(); };   // tendrils with claws of light
+    arm(-1, -22 + w, -30 - w);
+    glowOn(glow, 10 + n * 4 + act * 10); body(); ctx.fillStyle = '#0c0818'; ctx.fill(); glowOff();
+    ctx.save(); body(); ctx.clip();
+    const G = ctx.createRadialGradient(0, ccy, 1, 0, ccy, 24); G.addColorStop(0, w2rgba(glow, 0.6 + act * 0.4)); G.addColorStop(0.45, w2rgba(main, 0.7)); G.addColorStop(1, 'rgba(8,4,16,0)'); ctx.fillStyle = G; ctx.fillRect(-20, -70, 40, 70);
+    ctx.strokeStyle = w2rgba(alt, 0.55); ctx.lineWidth = 1; for (let i = 0; i < 3; i++) { ctx.beginPath(); for (let j = 0; j <= 24; j++) { const k = j / 24, a = -t * 2.2 + i * TAU / 3 + k * 5, r = 1 + k * 15; ctx.lineTo(Math.cos(a) * r * 0.7, ccy + Math.sin(a) * r); } ctx.stroke(); }   // the swirl inside
+    for (let i = 0, m = 6 + n * 3; i < m; i++) { const a = t * 0.5 + hash(i + 1) * TAU, r = 3 + hash(i + 7) * 14, x = Math.cos(a) * r * 0.7, y = ccy + Math.sin(a) * r, f = 0.5 + 0.5 * Math.sin(t * 4 + i * 1.7), s = 0.6 + f * (i % 3 ? 0.9 : 1.6); ctx.fillStyle = i % 3 ? alt : '#ffffff'; ctx.globalAlpha = ga * (0.5 + f * 0.5); poly([x, y - s * 1.6, x + s * 0.4, y - s * 0.4, x + s * 1.6, y, x + s * 0.4, y + s * 0.4, x, y + s * 1.6, x - s * 0.4, y + s * 0.4, x - s * 1.6, y, x - s * 0.4, y - s * 0.4]); } ctx.globalAlpha = ga;   // its stars
+    ctx.restore();
+    ctx.save(); body(); ctx.strokeStyle = glow; ctx.lineWidth = 2; glowOn(glow, 10 + n * 3); ctx.stroke(); ctx.strokeStyle = w2rgba(alt, 0.8); ctx.lineWidth = 0.8; ctx.stroke(); ctx.restore();   // its rim of light
+    eyeGlow(alt, [[-2, -54], [4.4, -54]], 1.8, 0);
+    if (n >= 2) for (let i = 0; i < 3; i++) { const a = t * 1.2 + i * TAU / 3, x = Math.cos(a) * 22, y = ccy - 6 + Math.sin(a) * 6; ctx.save(); ctx.translate(x, y); ctx.rotate(a); s2poly(GOLD, [0, -4, 2.2, 0, 0, 4, -2.2, 0], 0.4); ctx.fillStyle = glow; glowOn(glow, 6); circle(0, 0, 1.1); glowOff(); ctx.restore(); }   // bound shards of gold
+    arm(1, 23 + act * 10, -36 - act * 8);
+    if (act > 0.2) { ctx.save(); ctx.globalAlpha = ga * act; ctx.globalCompositeOperation = 'lighter'; glowOn(glow, 16); ctx.fillStyle = glow; circle(0, ccy, 4 + act * 6); ctx.strokeStyle = alt; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.ellipse(0, ccy, 8 + (1 - act) * 16, 18 + (1 - act) * 12, 0, 0, TAU); ctx.stroke(); ctx.restore(); }   // the rift opens
   } else {
     // the lower body trails off into its element
     ctx.beginPath(); ctx.moveTo(-13, -30); ctx.quadraticCurveTo(-12, -10, -2 + w * 3, 4); ctx.quadraticCurveTo(12, -10, 13, -30); s2box(dark, -13, -30, 13, 4, 0.5);
@@ -1716,6 +2301,66 @@ function drawDemon(kind, C, n, p, t, seed) {
     eyeGlow('#ffe14a', [[-1.4, -29], [6, -29]], 2.1); ctx.strokeStyle = '#2a0d08'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(2.6, -25, 4.4, 0.2, 2.7); ctx.stroke(); ctx.fillStyle = '#fff'; poly([0, -22, 1.6, -22, 0.8, -19.6]); poly([4, -22, 5.6, -22.4, 5, -20]);
     if (n >= 2) { rr(-6, -19.6, 12, 3, 1.4); s2fill(GOLD, s2lin(GOLD, 0, -19.6, 0, -16.6), 0.4); s2ball(glow, 0.6, -18, 1.7, 0.55, 0.3); }
     if (n === 3) { s2poly(GOLD, [-6, -36, -7, -46, -2.6, -41, 1.4, -49, 5, -41.4, 9.4, -46, 8.4, -35.6], 0.45); s2ball(glow, 1.4, -39.4, 1.9, 0.55, 0.3); }
+  } else if (kind === 'bats') {   // a little swarm hovering by its master: two bats, three from Legendary, led by the biggest
+    const mem = mix(main, alt, 0.42);
+    const bat = (x, y, s, ph, lead) => {
+      const f = Math.sin(t * 13 + ph), u = f * 7;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(act * 0.4 + Math.sin(t * 2 + ph) * 0.08); ctx.scale(s, s);
+      if (act > 0.15) { ctx.save(); ctx.globalAlpha = ga * act * 0.55; ctx.strokeStyle = glow; ctx.lineWidth = 1.4; glowOn(glow, 6); for (const dy of [-5, 0, 4]) line([-8 - act * 18, dy, -5, dy]); ctx.restore(); }   // darting
+      glowOn(glow, 2 + n * 2);
+      for (const side of [-1, 1]) {   // the wings, the far one darker; f beats them up and down
+        ctx.save(); ctx.scale(side, 1); const wc = side < 0 ? w2shd(mem, -0.18) : mem, wy = -6 - u * 0.65;
+        ctx.beginPath(); ctx.moveTo(1.5, -2.4); ctx.quadraticCurveTo(4, -6 - u * 0.4, 8, wy); ctx.lineTo(16.5, -4 - u); ctx.quadraticCurveTo(13.4, -1.6 - u * 0.8, 14, 2 - u * 0.7); ctx.quadraticCurveTo(10.6, 0.4 - u * 0.55, 9, 4 - u * 0.4); ctx.quadraticCurveTo(5.6, 1.4, 2, 3); ctx.closePath(); s2fill(wc, s2lin(wc, 3, -9 - u, 13, 4), 0.45);
+        glowOff(); ctx.strokeStyle = w2shd(main, -0.25); ctx.lineWidth = 0.75; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(1.6, -2.6); ctx.quadraticCurveTo(4, -6 - u * 0.4, 8, wy); ctx.lineTo(16.5, -4 - u); ctx.moveTo(8, wy); ctx.lineTo(14, 2 - u * 0.7); ctx.moveTo(8, wy); ctx.lineTo(9, 4 - u * 0.4); ctx.stroke();
+        glowOn(glow, 2 + n * 2); ctx.restore();
+      }
+      glowOff();
+      s2limb(dark, 1, [-1.2, 3.6, -1.6, 6.6], 0); s2limb(dark, 1, [1.2, 3.6, 1.6, 6.6], 0);
+      ctx.beginPath(); s2P([-2.8, -7.4, -3.8, -13.4, 0, -8.8]); s2P([1.6, -8.8, 4.2, -13.6, 3.8, -7.2]); s2flat(main, 0.4); ctx.fillStyle = alt; poly([-2.4, -8.2, -3, -11.6, -1, -8.8]); poly([2.4, -8.8, 3.8, -11.8, 3.2, -8]);   // ears
+      s2oval(main, 0, 0, 3.8, 5); s2oval(w2shd(main, 0.18), 0.7, 1, 2, 3, 0, 0);
+      s2ball(main, 0.6, -6.6, 3.7, 0.32);
+      eyeGlow(glow, [[-0.7, -7.2], [2.6, -7.2]], 1.05, 0);
+      ctx.fillStyle = '#fff'; poly([0.1, -4.3, 0.9, -4.3, 0.5, -2.6]); poly([1.7, -4.3, 2.5, -4.3, 2.1, -2.6]);   // fangs
+      if (lead && n >= 2) { rr(-3.2, -3.8, 6.8, 1.6, 0.8); s2fill(GOLD, s2lin(GOLD, 0, -3.8, 0, -2.2), 0.35); s2ball(glow, 0.4, -2.4, 1.1, 0.55, 0.25); }
+      if (lead && n === 3) s2poly(GOLD, [-1.8, -9.6, -2, -12.8, -0.6, -11, 0.8, -13.8, 2, -11, 3.4, -12.8, 3, -9.6], 0.3);
+      ctx.restore();
+    };
+    const sw = [[-11, -30, 0.78, 2.1], [12, -27, 0.74, 4.3]].slice(0, n >= 2 ? 2 : 1), dart = act * act;
+    for (let i = 0; i < sw.length; i++) { const [x, y, s, ph] = sw[i]; bat(x + Math.cos(t * 1.7 + ph) * 2.4 + dart * (16 + i * 6), y + Math.sin(t * 3.1 + ph) * 2.6 - dart * 4, s * (n === 3 ? 1.08 : 1), ph + seed, false); }
+    bat(2 + Math.cos(t * 1.5 + seed) * 2 + dart * 12, -45 + Math.sin(t * 2.7 + seed) * 2.4 - dart * 6, n === 3 ? 1.32 : n === 2 ? 1.16 : 1.06, seed, true);
+  } else if (kind === 'eye') {   // one great eye, trailing feelers, in a ring of dark stones that turns around it
+    const cy = -40 + Math.sin(t * 1.8 + seed) * 2, R = 12, bk = (t * 0.31 + seed * 0.17) % 1, lid = act > 0.1 || n === 3 ? 0 : bk < 0.05 ? Math.sin(bk / 0.05 * Math.PI) : 0;
+    const stone = n >= 2 ? '#3e3448' : '#4a4452', m = 7 + n;
+    const ring = front => { for (let i = 0; i < m; i++) {   // the stones, in front of or behind the eye
+      const a = t * 0.8 + seed + i * TAU / m, z = Math.sin(a); if ((z >= 0) !== front) continue;
+      const ex = Math.cos(a) * 21, ey = z * 5, x = ex * 0.98 - ey * 0.2, y = cy + 5 + ex * 0.2 + ey, k = 0.74 + z * 0.16, col = n >= 2 && i % 2 ? GOLD : z > 0 ? stone : w2shd(stone, -0.25);
+      ctx.save(); ctx.translate(x, y); ctx.rotate(a * 0.5); ctx.scale(k, k); s2poly(col, [-3, -1.6, -1, -3, 2.6, -2.2, 3.2, 1, 0.6, 2.6, -2.6, 1.8], 0.45);
+      if (front && !(n >= 2 && i % 2)) { ctx.fillStyle = glow; glowOn(glow, 5); ctx.globalAlpha = ga * (0.5 + 0.4 * Math.sin(t * 3 + i)); ctx.fillRect(-1.4, -0.4, 2.8, 0.9); ctx.fillRect(-0.4, -1.4, 0.9, 2.8); glowOff(); ctx.globalAlpha = ga; }
+      ctx.restore(); } };
+    const path = (a0, a1) => { ctx.save(); ctx.globalAlpha = ga * (n === 3 ? 0.55 : 0.35); ctx.strokeStyle = n === 3 ? glow : stone; ctx.lineWidth = n === 3 ? 1.1 : 0.9; if (n === 3) glowOn(glow, 5); ctx.beginPath(); ctx.ellipse(0, cy + 5, 21.4, 5.1, 0.2, a0, a1); ctx.stroke(); ctx.restore(); };   // the path the stones keep to
+    path(Math.PI, TAU); ring(false);
+    for (let j = 0, tn = 3 + (n >= 2 ? 1 : 0) + (n === 3 ? 1 : 0); j < tn; j++) {   // feelers, tapering
+      const x0 = (j / (tn - 1) - 0.5) * 14, len = 13 + (j % 2) * 4 + n, L = [], Rr = [];
+      for (let i = 0; i <= 7; i++) { const k = i / 7, x = x0 + Math.sin(t * 3 + j * 1.9 + k * 3) * k * 3.4 - act * k * 4, y = cy + R * 0.62 + k * len, wd = (2.3 - Math.abs(x0) * 0.06) * (1 - k * 0.85); L.push(x - wd, y); Rr.unshift(x + wd, y); }
+      ctx.beginPath(); s2P(L.concat(Rr)); s2box(dark, x0 - 5, cy + R * 0.6, x0 + 5, cy + R * 0.6 + len, 0.45);
+      if (n >= 2) { ctx.fillStyle = glow; glowOn(glow, 6); circle(Rr[0] - 0.4, Rr[1], 0.9); glowOff(); }
+    }
+    glowOn(glow, 6 + n * 3 + act * 10); s2ball(main, 0, cy, R, 0.32); glowOff();
+    ctx.fillStyle = w2rgba(w2shd(main, -0.3), 0.6); for (const [x, y, r] of [[-7, cy - 4, 1.4], [-5, cy + 6, 1.1], [-9, cy + 2, 0.9], [-2, cy - 9, 1]]) circle(x, y, r);   // pocks in its hide
+    if (n === 3) { ctx.beginPath(); s2P([-6, cy - 9.6, -8, cy - 17, -3, cy - 11]); s2P([-1.6, cy - 11.4, 0, cy - 20, 2.6, cy - 11.6]); s2P([5, cy - 10.6, 8.6, cy - 16.6, 8, cy - 8.6]); s2box(GOLD, -8, cy - 20, 9, cy - 8, 0.4); }   // a crown of spines
+    const ex = 4.4, er = 6.6 + act * 0.6;
+    ctx.fillStyle = w2shd(main, -0.45); oval(ex, cy, er + 1.3, er + 0.8);   // the socket
+    ctx.save(); ctx.beginPath(); ctx.ellipse(ex, cy, er, er * 0.94, 0, 0, TAU); ctx.clip();
+    ctx.fillStyle = s2rad('#f3e4ea', ex, cy, er, 0.4); ctx.fillRect(ex - er, cy - er, er * 2, er * 2);
+    ctx.strokeStyle = 'rgba(200,50,90,.55)'; ctx.lineWidth = 0.5; for (const [a, b, c, d] of [[-1.6, -4.6, 0, -2.4], [-2, 3.4, -0.2, 1.8], [-1.2, 0, 0.4, 0.6]]) line([ex + a, cy + b, ex + c, cy + d]);   // veins
+    const ix = ex + 1.3, ir = 4.1 + act * 0.5; glowOn(glow, 4 + act * 12); s2ball(alt, ix, cy, ir, 0.55, 0.4); glowOff();
+    ctx.fillStyle = w2rgba(w2shd(alt, -0.4), 0.7); ctx.beginPath(); ctx.arc(ix, cy, ir * 0.75, 0, TAU); ctx.arc(ix, cy, ir * 0.55, 0, TAU, true); ctx.fill();
+    ctx.fillStyle = '#140a16'; oval(ix + 0.3, cy, 0.9 + act * 1.6, ir * 0.86); ctx.fillStyle = '#ffffff'; circle(ix - 1.6, cy - 1.9, 0.95);   // the slit pupil, wide when it fires
+    if (lid > 0) { ctx.fillStyle = s2lin(main, ex, cy - er, ex, cy + er); ctx.fillRect(ex - er, cy - er, er * 2, er * 2 * lid); }
+    ctx.restore();
+    s2stroke(() => { ctx.beginPath(); ctx.arc(ex, cy + 0.6, er + 0.6, Math.PI * 1.1, Math.PI * 1.92); }, w2shd(main, -0.2), 1.6, 0.25);   // the brow
+    path(0, Math.PI); ring(true);
+    if (act > 0.15) { ctx.save(); ctx.globalAlpha = ga * act; ctx.globalCompositeOperation = 'lighter'; glowOn(glow, 16); ctx.fillStyle = glow; poly([ex + 6, cy - 2.6 * act, ex + 6 + 34 * act, cy - 1, ex + 6 + 34 * act, cy + 1, ex + 6, cy + 2.6 * act]); circle(ex + 5, cy, 3 + act * 4); ctx.fillStyle = '#fff4ff'; poly([ex + 6, cy - 0.9, ex + 4 + 30 * act, cy, ex + 6, cy + 0.9]); ctx.restore(); }   // the beam
   } else {
     const fl = Math.sin(t * 2.4 + seed) * 3 + act * 8, br = Math.sin(t * 2 + seed);
     for (const s of [-1, 1]) { const wc = s < 0 ? alt : shade(alt, 0.12); ctx.beginPath(); ctx.moveTo(s * 5, -48); ctx.quadraticCurveTo(s * 18, -74 - fl, s * 40, -72 - fl); ctx.quadraticCurveTo(s * 34, -58, s * 36, -42 - fl * 0.5); ctx.quadraticCurveTo(s * 27, -48, s * 24, -32); ctx.quadraticCurveTo(s * 16, -40, s * 8, -28); ctx.closePath(); s2box(wc, Math.min(s * 5, s * 40), -86, Math.max(s * 5, s * 40), -28, 0.5); ctx.strokeStyle = main; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(s * 5, -48); ctx.quadraticCurveTo(s * 18, -74 - fl, s * 40, -72 - fl); ctx.stroke(); ctx.lineWidth = 1.2; line([s * 20, -66 - fl * 0.8, s * 24, -34]); }   // wings
@@ -1762,6 +2407,41 @@ function drawTotem(kind, C, n, p, t, seed) {
   } else if (kind === 'stream') {
     s2poly(trim, [-10, top - 8, 10, top - 8, 6, top, -6, top], 0.5); glowOn(glow, 9); ctx.fillStyle = alt; oval(0, top - 8, 9, 3 + Math.sin(t * 3) * 0.4); ctx.beginPath(); s2P([-4.4, top - 13, 0, top - 25 - act * 5, 4.4, top - 13]); s2C(0, top - 13, 4.6); s2fill(glow, s2rad(glow, 0, top - 15, 7, 0.55), 0); glowOff(); ctx.fillStyle = '#fff'; circle(-1.5, top - 14, 1.2);
     ctx.fillStyle = alt; for (let i = 0; i < 4; i++) { const k = (t * 0.8 + i / 4) % 1; ctx.globalAlpha = ga * (1 - k); oval((i % 2 ? 1 : -1) * (9 + k * 3), top - 6 + k * k * 40, 1.4, 2.4); } ctx.globalAlpha = ga;
+  } else if (kind === 'tide') {   // a scallop shell, and a wave that rises out of it and curls over
+    const shell = n >= 2 ? '#eef4f2' : '#e2d6c4', R = 12, sw = Math.sin(t * 2.6 + seed) * 1.4, h = 1 + act * 0.4, wy = top - 3;
+    if (n === 3) { ctx.save(); glowOn(glow, 10); ctx.fillStyle = '#eef8ff'; ctx.beginPath(); ctx.arc(-9, top - 31, 5, -1.9, 1.9, true); ctx.arc(-6.8, top - 31, 4.3, 1.95, -1.95, false); ctx.closePath(); ctx.fill(); ctx.restore(); }   // the moon that pulls the tide
+    ctx.beginPath(); ctx.moveTo(0, top); for (let j = 0; j < 6; j++) { const a0 = Math.PI * (1.04 + j * 0.92 / 6), a1 = a0 + Math.PI * 0.92 / 6, am = (a0 + a1) / 2; if (!j) ctx.lineTo(Math.cos(a0) * R, top + Math.sin(a0) * R); ctx.quadraticCurveTo(Math.cos(am) * R * 1.16, top + Math.sin(am) * R * 1.16, Math.cos(a1) * R, top + Math.sin(a1) * R); } ctx.closePath(); s2box(shell, -R, top - R, R, top, 0.5);
+    ctx.strokeStyle = w2shd(shell, -0.28); ctx.lineWidth = 0.6; for (let j = 1; j < 6; j++) { const a = Math.PI * (1.04 + j * 0.92 / 6); line([0, top, Math.cos(a) * R * 0.96, top + Math.sin(a) * R * 0.96]); }   // its ribs
+    ctx.save(); ctx.translate(0, wy); glowOn(glow, 7 + n * 2 + act * 8);
+    const wave = () => { ctx.beginPath(); ctx.moveTo(-6, 0); ctx.bezierCurveTo(-8, -10 * h, -4, -20 * h, 3 + sw, -22 * h); ctx.quadraticCurveTo(12 + sw, -23 * h, 12.5 + sw, -14.5 * h); ctx.quadraticCurveTo(12 + sw, -9.5 * h, 7.4 + sw, -10.6 * h); ctx.quadraticCurveTo(9.6 + sw, -15 * h, 4.6 + sw, -15.4 * h); ctx.quadraticCurveTo(-0.6, -14.6 * h, 0.6, -6 * h); ctx.quadraticCurveTo(1.6, -1.6, 6, 0); ctx.closePath(); };
+    wave(); s2fill(alt, s2lin(alt, -7, -22 * h, 10, 0), 0.5); glowOff();
+    ctx.fillStyle = w2rgba(w2shd(main, 0.1), 0.45); ctx.beginPath(); ctx.moveTo(4.6 + sw, -15.4 * h); ctx.quadraticCurveTo(-0.6, -14.6 * h, 0.6, -6 * h); ctx.quadraticCurveTo(1.6, -1.6, 6, 0); ctx.quadraticCurveTo(3.4, -8, 4.6 + sw, -15.4 * h); ctx.fill();   // the hollow under the curl
+    ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-5.4, -11 * h); ctx.bezierCurveTo(-5, -18 * h, -1, -21 * h, 3 + sw, -21.4 * h); ctx.quadraticCurveTo(11 + sw, -22 * h, 11.6 + sw, -14.6 * h); ctx.stroke();   // foam on the crest
+    ctx.fillStyle = '#ffffff'; circle(8 + sw, -11.2 * h, 1.3); circle(10.4 + sw, -10.4 * h, 0.9); circle(12.6 + sw, -12 * h, 0.8);
+    ctx.fillStyle = alt; glowOn(glow, 5); for (let i = 0, m = 2 + n + (act > 0.1 ? 3 : 0); i < m; i++) { const k = (t * 0.9 + i / m + hash(i)) % 1; ctx.globalAlpha = ga * Math.sin(k * Math.PI); circle(12 + sw + k * (6 + hash(i + 4) * 6), -16 * h - Math.sin(k * Math.PI) * 6 + k * 10, 1.1 - k * 0.4); } ctx.globalAlpha = ga; glowOff();   // spray
+    ctx.restore();
+    ctx.beginPath(); ctx.rect(-4.4, top - 2.6, 8.8, 2.6); s2fill(trim, s2lin(trim, 0, top - 2.6, 0, top), 0.4);   // the hinge
+    if (n >= 2) { glowOn(glow, 8); s2ball('#fff4fa', 0, top - 4.2, 2.3, 0.6, 0.3); glowOff(); }   // a pearl
+  } else if (kind === 'ancestral') {   // a carved elder with a long pale beard, and the spirits of the ancestors drifting up around it
+    const head = lite, eyesOpen = act > 0.15;
+    for (let i = 0, m = 5; i < m; i++) { const a = (i / (m - 1) - 0.5) * 1.5 + Math.sin(t * 2 + i) * 0.03; ctx.save(); ctx.translate(Math.sin(a) * 4, top - 12); ctx.rotate(a); const fc = i % 2 ? w2shd(alt, -0.08) : alt; s2oval(fc, 0, -5.6, 1.9, 6, 0, 0.35); ctx.fillStyle = n >= 2 ? glow : w2shd(main, -0.2); if (n >= 2) glowOn(glow, 6); oval(0, -10, 1.3, 1.8); glowOff(); ctx.strokeStyle = w2rgba(w2shd(alt, -0.35), 0.8); ctx.lineWidth = 0.4; line([0, 0, 0, -11]); ctx.restore(); }   // a fan of feathers
+    ctx.beginPath(); ctx.moveTo(-7.4, top); ctx.lineTo(-7.4, top - 9); ctx.quadraticCurveTo(-7.4, top - 17.4, 0, top - 17.4); ctx.quadraticCurveTo(7.4, top - 17.4, 7.4, top - 9); ctx.lineTo(7.4, top); ctx.closePath(); s2box(head, -7.4, top - 17.4, 7.4, top, 0.6);
+    ctx.fillStyle = 'rgba(20,12,8,.2)'; ctx.fillRect(3.4, top - 14, 3.4, 13);
+    rr(-7.8, top - 13.4, 15.6, 3, 1.2); s2fill(trim, s2lin(trim, 0, top - 13.4, 0, top - 10.4), 0.4); if (n >= 2) { glowOn(glow, 6); s2ball(glow, 0, top - 11.9, 1.6, 0.55, 0.3); glowOff(); }   // the headband
+    if (eyesOpen) { ctx.fillStyle = '#ffffff'; glowOn(glow, 6 + act * 12); oval(-3, top - 7.4, 1.8, 0.9 + act * 0.6); oval(3.4, top - 7.4, 1.8, 0.9 + act * 0.6); glowOff(); }
+    else { ctx.strokeStyle = '#2a1c18'; ctx.lineWidth = 0.9; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(-3, top - 8.4, 1.9, 0.25, Math.PI - 0.25); ctx.moveTo(5.2, top - 7.8); ctx.arc(3.4, top - 8.4, 1.9, 0.25, Math.PI - 0.25); ctx.stroke(); }   // eyes closed in their long sleep
+    ctx.strokeStyle = 'rgba(20,12,8,.4)'; ctx.lineWidth = 0.7; line([-5.4, top - 10, -1.4, top - 9.4]); line([1.8, top - 9.4, 5.8, top - 10]);
+    s2poly(w2shd(head, 0.12), [-1.2, top - 8, 1.4, top - 8, 2.2, top - 4.6, -1.6, top - 4.6], 0.35);
+    const bw = Math.sin(t * 1.8 + seed) * 0.8; ctx.beginPath(); ctx.moveTo(-6.4, top - 4.4); ctx.quadraticCurveTo(-5, top - 2.6, 0, top - 3.2); ctx.quadraticCurveTo(5, top - 2.6, 6.8, top - 4.4); ctx.quadraticCurveTo(6.4, top + 2, 2 + bw, top + 6.4); ctx.lineTo(0.4 + bw, top + 4.4); ctx.lineTo(-1.4 + bw, top + 6.8); ctx.quadraticCurveTo(-6.6, top + 2, -6.4, top - 4.4); ctx.closePath(); s2box(alt, -6.6, top - 4.4, 6.8, top + 6.8, 0.45);   // the beard
+    ctx.strokeStyle = w2rgba(w2shd(alt, -0.3), 0.7); ctx.lineWidth = 0.5; line([-3, top - 2.6, -2.4 + bw, top + 3]); line([2.6, top - 2.6, 2.4 + bw, top + 3]);
+    if (n === 3) { ctx.save(); ctx.globalAlpha = ga * (0.32 + act * 0.5 + 0.08 * Math.sin(t * 2)); glowOn(glow, 12); ctx.fillStyle = alt; ctx.beginPath(); ctx.arc(0, top - 27, 6.4, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.moveTo(-11, top - 18); ctx.quadraticCurveTo(0, top - 25, 11, top - 18); ctx.quadraticCurveTo(4, top - 16, 0, top - 13); ctx.quadraticCurveTo(-4, top - 16, -11, top - 18); ctx.fill(); ctx.fillStyle = '#ffffff'; oval(-2.2, top - 27.4, 1.1, 0.7); oval(2.4, top - 27.4, 1.1, 0.7); glowOff(); ctx.strokeStyle = w2rgba(w2shd(main, -0.1), 0.6); ctx.lineWidth = 0.6; line([-1.4, top - 23.6, 0, top - 23, 1.4, top - 23.6]); ctx.restore(); }   // the first ancestor, watching over it
+    for (let i = 0, m = 2 + n; i < m; i++) {   // spirits rising and fading
+      const k = (t * 0.28 + i / m + hash(i + 9) * 0.2) % 1, x = Math.sin(k * TAU * 0.9 + i * 2.2) * (13 + hash(i) * 4), y = -4 - k * (top < -40 ? 62 : 52), z = Math.cos(k * TAU * 0.9 + i * 2.2);
+      ctx.save(); ctx.translate(x, y); ctx.globalAlpha = ga * Math.sin(k * Math.PI) * (z > 0 ? 0.75 : 0.4) * (1 + act * 0.5); glowOn(glow, 8 + act * 8); ctx.fillStyle = alt;
+      ctx.beginPath(); ctx.arc(0, 0, 2.8, Math.PI, 0); ctx.quadraticCurveTo(3, 4, Math.sin(t * 4 + i) * 2.4, 9); ctx.quadraticCurveTo(-3, 4, -2.8, 0); ctx.fill(); glowOff();
+      ctx.fillStyle = w2shd(main, -0.35); circle(-1, -0.4, 0.55); circle(1.1, -0.4, 0.55); ctx.restore();
+    }
+    if (act > 0.1) { ctx.save(); ctx.globalAlpha = ga * act * 0.7; glowOn(glow, 18); ctx.fillStyle = alt; ctx.beginPath(); ctx.arc(0, top - 30 - act * 8, 5 + act * 2, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.moveTo(-15, top - 34 - act * 10); ctx.quadraticCurveTo(-8, top - 22, -5, top - 24 - act * 6); ctx.quadraticCurveTo(0, top - 16, 5, top - 24 - act * 6); ctx.quadraticCurveTo(8, top - 22, 15, top - 34 - act * 10); ctx.quadraticCurveTo(9, top - 14, 0, top - 4); ctx.quadraticCurveTo(-9, top - 14, -15, top - 34 - act * 10); ctx.fill(); ctx.restore(); }   // an ancestor rises, arms raised
   } else {
     s2poly(alt, [-11, top, -13, top - 6, -5, top - 12, 4, top - 14, 12, top - 7, 11, top]); ctx.fillStyle = w2rgba(shade(alt, 0.25), 0.8); poly([-11, top - 6, -5, top - 12, 4, top - 14, 1, top - 7]); glowOn(glow, 8); ctx.fillStyle = glow; poly([-3, top - 12, 0, top - 24 - act * 2, 4, top - 13]); poly([3, top - 12, 9, top - 19, 9, top - 8]); glowOff(); ctx.fillStyle = 'rgba(255,255,255,.55)'; poly([-1.6, top - 13, 0, top - 22 - act * 2, 0.4, top - 13]);
     for (let i = 0, m = 2 + n; i < m; i++) { const a = t * 0.9 + i * TAU / m, z = Math.sin(a); ctx.save(); ctx.translate(Math.cos(a) * 17, -26 + z * 4); ctx.rotate(a); s2poly(z > 0 ? shade(main, 0.15) : dark, [-4, -2, 0, -4, 4, -1, 2, 4, -3, 3], 0.45); ctx.restore(); }   // stones that circle it
@@ -1773,10 +2453,11 @@ function drawTotem(kind, C, n, p, t, seed) {
 // ── the priest's angels: see-through, floating ──
 function drawAngel(kind, C, n, p, t, seed) {
   const [main, alt, glow] = C, act = p.specAct || 0, ga = ctx.globalAlpha, fallen = kind === 'fallen', fl = Math.sin(t * 2 + seed) * 4 + act * 10, wc = fallen ? '#2a2238' : '#ffffff', skin = fallen ? '#b8a8c8' : '#ffe6cc';
-  ctx.save(); ctx.translate(0, -12 + Math.sin(t * 1.7 + seed) * 2.4); ctx.globalAlpha = ga * (0.78 + act * 0.2); ctx.lineCap = 'round';
+  const grace = kind === 'grace', ww = grace ? 1.24 : 1;   // Grace swoops in, leaning forward on wider wings
+  ctx.save(); ctx.translate(0, -12 + Math.sin(t * 1.7 + seed) * 2.4); if (grace) ctx.rotate(0.1 + act * 0.16); ctx.globalAlpha = ga * (0.78 + act * 0.2); ctx.lineCap = 'round';
   glowOn(glow, 8 + n * 4 + act * 8);
   for (let pair = 0; pair < (n === 3 ? 2 : 1); pair++) for (const s of [-1, 1]) {   // wings: an archangel has four
-    ctx.save(); ctx.translate(s * 4, -46 + pair * 9); ctx.rotate(s * (pair ? 0.55 : 0) + s * fl * 0.012); ctx.scale(s * (pair ? 0.8 : 1 + n * 0.06), pair ? 0.8 : 1 + n * 0.06);
+    ctx.save(); ctx.translate(s * 4, -46 + pair * 9); ctx.rotate(s * (pair ? 0.55 : 0) + s * fl * 0.012 - (grace ? s * 0.12 : 0)); ctx.scale(s * (pair ? 0.8 : 1 + n * 0.06) * ww, pair ? 0.8 : 1 + n * 0.06);
     const col = pair ? shade(wc, fallen ? 0.12 : -0.08) : s < 0 ? shade(wc, fallen ? -0.1 : -0.06) : wc;
     ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(10, -24 - fl * 0.5, 32, -26 - fl); ctx.quadraticCurveTo(38, -16, 32, -8 - fl * 0.5); ctx.lineTo(35, 2 - fl * 0.4); ctx.lineTo(27, 3); ctx.lineTo(28, 12); ctx.lineTo(19, 10); ctx.lineTo(17, 19); ctx.lineTo(9, 14); ctx.quadraticCurveTo(3, 14, 0, 8); ctx.closePath(); s2fill(col, s2lin(col, 4, -30, 30, 18, 1), 0.5);
     glowOff(); ctx.strokeStyle = fallen ? '#7a5aa8' : mix(alt, '#ffffff', 0.4); ctx.lineWidth = 1.1; for (const [x, y, u, v] of [[8, -8, 31, -7], [8, -2, 26, 4], [7, 3, 18, 11]]) line([x, y, u, v - fl * 0.3]);
@@ -1786,10 +2467,41 @@ function drawAngel(kind, C, n, p, t, seed) {
   ctx.fillStyle = shade(main, fallen ? 0.18 : -0.12); poly([1, -42, 6, -42, 9, -8, 3, -5]); const band = n >= 2 ? GOLD : alt; rr(-7.4, -33, 14.8, 3.4, 1.4); s2fill(band, s2lin(band, 0, -33, 0, -29.6), 0.4); s2poly(band, [-2.4, -30, 2.4, -30, 3.4, -10, -3.4, -10], 0.4);
   s2poly(n >= 2 ? GOLD : mix(main, alt, 0.6), [-9, -48, 9, -48, 6, -38, 0, -35, -6, -38], 0.45);
   const hand = (x, y) => { s2limb(main, 5, [x > 0 ? 8 : -8, -44, x * 0.72, (y - 44) / 2 + 2, x, y]); s2ball(skin, x, y, 2.8, 0.3, 0.4); };
-  ctx.beginPath(); ctx.arc(0, -56, 7.4, 0, TAU); s2fill(skin, s2lin(skin, -6, -63, 5, -49, 1), 0.45); const hair = fallen ? '#1c1628' : kind === 'vengeance' ? '#b8541e' : kind === 'guardian' ? '#e8e2d0' : '#e8b84a'; ctx.beginPath(); ctx.arc(-0.6, -57, 8, Math.PI * 0.82, Math.PI * 1.92); ctx.quadraticCurveTo(0, -59, -6, -50); ctx.closePath(); s2P([-8, -58, -10.6, -42, -4.4, -50]); s2fill(hair, s2lin(hair, -9, -65, 3, -45), 0.45);
+  ctx.beginPath(); ctx.arc(0, -56, 7.4, 0, TAU); s2fill(skin, s2lin(skin, -6, -63, 5, -49, 1), 0.45); const hair = fallen ? '#1c1628' : kind === 'vengeance' ? '#b8541e' : kind === 'guardian' ? '#e8e2d0' : kind === 'hope' ? '#f0a86a' : grace ? '#d4e2f2' : '#e8b84a'; ctx.beginPath(); ctx.arc(-0.6, -57, 8, Math.PI * 0.82, Math.PI * 1.92); ctx.quadraticCurveTo(0, -59, -6, -50); ctx.closePath(); s2P([-8, -58, -10.6, -42, -4.4, -50]); s2fill(hair, s2lin(hair, -9, -65, 3, -45), 0.45);
   if (fallen) { ctx.fillStyle = glow; circle(1.2, -55.6, 1.1); circle(5, -55.6, 1.1); } else { ctx.fillStyle = '#3a4a6a'; circle(1.2, -55.6, 1.25); circle(5, -55.6, 1.25); } ctx.fillStyle = '#ffffff'; circle(1, -56.1, 0.45); circle(4.8, -56.1, 0.45);
   if (kind === 'vengeance') { hand(-13, -34); hand(16 + act * 6, -44 - act * 10); ctx.save(); ctx.translate(16 + act * 6, -44 - act * 10); ctx.rotate(0.4 + act * 0.8); glowOn(glow, 12); ctx.fillStyle = glow; poly([-2.6, -4, -2.2, -30, 0, -36 - n * 2, 2.2, -30, 2.6, -4]); ctx.fillStyle = '#fff'; poly([-0.9, -4, 0, -31, 0.9, -4]); glowOff(); rr(-6, -5, 12, 3, 1.2); s2fill(GOLD, s2lin(GOLD, 0, -5, 0, -2), 0.4); ctx.beginPath(); ctx.rect(-1.2, -2, 2.4, 7); s2fill(GOLD, s2lin(GOLD, -1.2, 0, 1.2, 0), 0.35); ctx.restore(); }
   else if (kind === 'guardian') { hand(-13, -34); hand(13 + act * 5, -38); ctx.save(); ctx.translate(16 + act * 6, -36); const k = 1 + act * 0.25; ctx.scale(k, k); glowOn(glow, 10); const sh = n >= 2 ? GOLD : '#c9d4e8'; ctx.beginPath(); ctx.moveTo(-10, -13); ctx.quadraticCurveTo(0, -17, 10, -13); ctx.quadraticCurveTo(11, 5, 0, 15); ctx.quadraticCurveTo(-11, 5, -10, -13); s2fill(sh, s2lin(sh, -10, -15, 8, 12), 0.5); glowOff(); ctx.beginPath(); ctx.moveTo(-7.4, -10.6); ctx.quadraticCurveTo(0, -13.6, 7.4, -10.6); ctx.quadraticCurveTo(8, 3.4, 0, 11); ctx.quadraticCurveTo(-8, 3.4, -7.4, -10.6); s2fill(alt, s2lin(alt, -7, -12, 6, 9), 0.4); ctx.fillStyle = '#fff'; ctx.fillRect(-1.3, -9, 2.6, 15); ctx.fillRect(-5, -4.6, 10, 2.6); w2hi([-8.6, -11.4, -8.4, 1], 0.5, 0.7); ctx.restore(); }
+  else if (kind === 'hope') {   // it sings, a lantern swinging from its hand
+    hand(-12, -36); const lx = 15, ly = -42 - act * 6, trim = n >= 2 ? GOLD : '#d8c8b0', sway = Math.sin(t * 2.2 + seed) * 0.12;
+    ctx.save(); ctx.translate(lx, ly + 1); ctx.rotate(sway);
+    ctx.save(); ctx.globalAlpha = ga * (0.3 + 0.12 * Math.sin(t * 3 + seed) + act * 0.45); glowOn(glow, 14 + act * 16); ctx.fillStyle = glow; circle(0, 12.5, 6 + n + act * 5); ctx.restore();   // its warm light
+    ctx.strokeStyle = trim; ctx.lineWidth = 0.8; line([0, -1, 0, 6.4]); ctx.beginPath(); ctx.arc(0, 4.6, 1.5, 0, TAU); ctx.stroke();
+    s2poly(trim, [-2.6, 6.2, 2.6, 6.2, 4.2, 8.6, -4.2, 8.6], 0.35);
+    rr(-3.4, 8.6, 6.8, 8, 1.6); glowOn('#ffe9a0', 10 + act * 12); ctx.fillStyle = s2rad('#fff2c0', 0, 12.6, 4.6, 0.6); ctx.fill(); glowOff();
+    ctx.fillStyle = '#ffffff'; poly([-1.1, 14.6, Math.sin(t * 9) * 0.5, 10.4 - act * 1.5, 1.1, 14.6]); circle(0, 14.4, 1.15);   // the flame
+    ctx.strokeStyle = trim; ctx.lineWidth = 0.7; line([-3.4, 8.6, -3.4, 16.6]); line([3.4, 8.6, 3.4, 16.6]); if (n >= 2) { line([-1.5, 8.6, -1.2, 16.6]); line([1.5, 8.6, 1.2, 16.6]); }
+    s2poly(trim, [-4.2, 16.6, 4.2, 16.6, 2.8, 18.8, -2.8, 18.8], 0.35); if (n === 3) s2ball(glow, 0, 19.8, 1.2, 0.55, 0.3);
+    ctx.restore(); hand(lx, ly);
+    ctx.fillStyle = '#a2505e'; oval(4.4, -51.6, 0.95, 0.75 + act * 0.5);   // singing
+    ctx.save(); glowOn(glow, 8); ctx.fillStyle = mix(glow, '#ffffff', 0.35); ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 0.6;
+    for (let i = 0, m = 1 + n + (act > 0.1 ? 2 : 0); i < m; i++) {   // notes drifting up from the song
+      const k = (t * 0.42 + i / m + hash(i + 3) * 0.3) % 1, x = 9 + k * 12 + Math.sin(k * 6 + i * 2) * 2.6, y = -55 - k * 22, s = 0.9 + act * 0.4 + (i % 2) * 0.15;
+      ctx.globalAlpha = ga * Math.sin(k * Math.PI) * 0.95; ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.beginPath(); ctx.ellipse(0, 0, 1.6, 1.15, -0.4, 0, TAU); ctx.fill(); ctx.fillRect(1.05, -6.4, 0.6, 6.4); ctx.beginPath(); ctx.moveTo(1.6, -6.4); ctx.quadraticCurveTo(3.6, -5, 3.2, -2.8); ctx.stroke(); ctx.restore();
+    }
+    ctx.restore();
+  }
+  else if (grace) {   // diving in on wide wings, a feather of light held out to the one it saves
+    const fx = 16 + act * 6, fy = -43 - act * 4; hand(-11, -38);
+    ctx.save(); ctx.globalAlpha = ga * (0.3 + act * 0.45); ctx.strokeStyle = glow; ctx.lineWidth = 1.2; glowOn(glow, 6); for (const [y, l] of [[-22, 18], [-13, 14], [-5, 10]]) { ctx.beginPath(); ctx.moveTo(-11, y); ctx.quadraticCurveTo(-11 - l * 0.6, y - 3, -11 - l, y - 9); ctx.stroke(); } ctx.restore();   // the rush of the dive
+    ctx.save(); ctx.translate(fx, fy); ctx.rotate(0.3 + act * 0.7 + Math.sin(t * 2 + seed) * 0.05); glowOn(glow, 10 + act * 12);
+    const fc = n >= 2 ? '#fffdf2' : '#f4f8ff', ft = n >= 2 ? GOLD : alt;   // a long curved feather, notched like a real one
+    ctx.beginPath(); ctx.moveTo(0, -2); ctx.bezierCurveTo(-8, -6, -9, -16, -4, -24); ctx.lineTo(-5.4, -15.6); ctx.lineTo(-2.4, -22); ctx.bezierCurveTo(-1, -26, 2, -28, 4.6, -29); ctx.bezierCurveTo(6.4, -20, 6.4, -12, 4.4, -8.6); ctx.lineTo(2.4, -11.4); ctx.lineTo(3, -6); ctx.quadraticCurveTo(2.2, -3, 0.8, -2); ctx.closePath(); s2fill(fc, s2lin(fc, -7, -24, 5, -4, 1), 0.45); glowOff();
+    ctx.fillStyle = w2rgba(ft, 0.55); ctx.beginPath(); ctx.moveTo(-4, -24); ctx.bezierCurveTo(-1, -26.6, 2, -28, 4.6, -29); ctx.bezierCurveTo(5.4, -25, 5.6, -22, 5.6, -19); ctx.quadraticCurveTo(1, -24, -4, -24); ctx.fill();   // its bright tip
+    ctx.strokeStyle = w2rgba(w2shd(alt, -0.2), 0.8); ctx.lineWidth = 0.45; for (let i = 1; i < 6; i++) { const y = -4 - i * 3.9, x = i * 0.55; line([x, y, x - 4.6 + i * 0.3, y - 2.4]); line([x + 0.1, y, x + 3.6 - i * 0.15, y - 3]); }
+    ctx.lineCap = 'round'; ctx.strokeStyle = n >= 2 ? GOLD : '#a8b8cc'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(-0.4, 5); ctx.quadraticCurveTo(0.6, -14, 4.2, -28); ctx.stroke(); ctx.restore();   // the quill
+    hand(fx, fy);
+    if (act > 0.1) { ctx.save(); ctx.globalAlpha = ga * act * 0.85; ctx.strokeStyle = glow; ctx.lineWidth = 1.8; glowOn(glow, 12); ctx.beginPath(); ctx.arc(fx + 12, fy - 4, 5 + (1 - act) * 14, 0, TAU); ctx.stroke(); ctx.restore(); }   // its shield
+  }
   else if (fallen) { hand(-13, -34); hand(15 + act * 5, -38 - act * 6); ctx.save(); ctx.translate(15 + act * 5, -38 - act * 6); ctx.rotate(0.15 + act * 0.7); s2limb('#4a3a30', 2.6, [0, 26, 0, -28]); glowOn(glow, 10); const bl = n >= 2 ? glow : '#c9c4d8'; ctx.beginPath(); ctx.moveTo(-1, -28); ctx.quadraticCurveTo(18, -34, 25, -14); ctx.quadraticCurveTo(14, -25, -1, -21); ctx.closePath(); s2fill(bl, s2lin(bl, 0, -32, 12, -14), 0.4); glowOff(); w2hi([0, -28.6, 10, -30.6, 18, -26], 0.55, 0.6); ctx.restore(); }
   else { const y = -40 - act * 14; hand(-14, y); hand(14, y); ctx.save(); glowOn(glow, 12); ctx.fillStyle = glow; for (const x of [-14, 14]) { ctx.globalAlpha = ga * (0.55 + 0.35 * Math.sin(t * 3 + x)); circle(x, y - 5, 4 + act * 4); } ctx.globalAlpha = ga; ctx.fillStyle = '#fff'; for (const x of [-14, 14]) { ctx.fillRect(x - 0.9, y - 8.4, 1.8, 6.8); ctx.fillRect(x - 3.4, y - 5.9, 6.8, 1.8); } ctx.restore(); }
   ctx.strokeStyle = fallen ? glow : '#ffe58a'; ctx.lineWidth = 2.2; glowOn(fallen ? glow : '#ffd95a', 10); ctx.beginPath(); if (fallen) { ctx.ellipse(0, -68, 8, 2.6, -0.2, 0.5, 2.6); ctx.stroke(); ctx.beginPath(); ctx.ellipse(0, -68, 8, 2.6, -0.2, 3.2, 5.6); } else ctx.ellipse(0, -68, 8, 2.6, 0, 0, TAU); ctx.stroke();   // the halo; a fallen angel's is broken
@@ -1827,6 +2539,13 @@ function drawOrb(kind, C, n, x, y, r, t, seed) {
   if (kind === 'wardorb') poly([-3 * k, -3 * k, 0, -4 * k, 3 * k, -3 * k, 2.6 * k, 1.4 * k, 0, 4 * k, -2.6 * k, 1.4 * k]);
   else if (kind === 'wrathorb') { poly([-1 * k, 2 * k, 0, -4.6 * k, 1 * k, 2 * k]); ctx.fillRect(-2.6 * k, 1.4 * k, 5.2 * k, 1.1 * k); ctx.fillRect(-0.6 * k, 2 * k, 1.2 * k, 2.4 * k); }
   else if (kind === 'lightorb') rays(0, 0, 1.4 * k, 4.6 * k, 8, t * 1.5, 0.8 * k);
+  else if (kind === 'valororb') for (const s of [-1, 1]) {   // two crossed swords
+    ctx.save(); ctx.rotate(s * 0.72); poly([-0.6 * k, 1.4 * k, -0.6 * k, -3.6 * k, 0, -4.8 * k, 0.6 * k, -3.6 * k, 0.6 * k, 1.4 * k]); ctx.fillRect(-2 * k, 1.3 * k, 4 * k, 0.9 * k); ctx.fillRect(-0.45 * k, 2.1 * k, 0.9 * k, 1.6 * k); circle(0, 4 * k, 0.6 * k); ctx.restore();
+  }
+  else if (kind === 'purgeorb') {   // a drop of clean water with a glint
+    ctx.beginPath(); ctx.moveTo(0, -4.4 * k); ctx.quadraticCurveTo(3.1 * k, -0.8 * k, 2.8 * k, 1.2 * k); ctx.arc(0, 1.2 * k, 2.8 * k, 0, Math.PI); ctx.quadraticCurveTo(-3.1 * k, -0.8 * k, 0, -4.4 * k); ctx.fill();
+    ctx.fillStyle = main; const sx = -0.8 * k, sy = 1.4 * k, a = 1.6 * k, b = 0.45 * k; poly([sx, sy - a, sx + b, sy - b, sx + a, sy, sx + b, sy + b, sx, sy + a, sx - b, sy + b, sx - a, sy, sx - b, sy - b]);
+  }
   else { ctx.strokeStyle = alt; ctx.lineWidth = 1.3 * k; ctx.beginPath(); ctx.arc(0, 0, 3.4 * k, 0, TAU); ctx.stroke(); circle(0, 0, 1.3 * k); }
   ctx.fillStyle = 'rgba(0,0,0,.16)'; ctx.beginPath(); ctx.arc(0, 0, r, -0.3, Math.PI * 0.85); ctx.arc(-r * 0.12, -r * 0.14, r * 0.86, Math.PI * 0.85, -0.3, true); ctx.fill();   // the shaded lower rim of the glass
   ctx.strokeStyle = n >= 2 ? GOLD : 'rgba(255,255,255,.75)'; ctx.lineWidth = n >= 2 ? 1.3 : 0.9; ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.stroke(); if (n >= 2) { ctx.strokeStyle = 'rgba(255,248,214,.7)'; ctx.lineWidth = 0.5; ctx.beginPath(); ctx.arc(0, 0, r - 0.2, Math.PI * 1.05, Math.PI * 1.45); ctx.stroke(); }
@@ -1836,15 +2555,15 @@ function drawOrb(kind, C, n, x, y, r, t, seed) {
 // Something that stands on its own feet, painted at the origin in its own size: a totem, a demon, a beast, an elemental,
 // an angel. False for a horn, orbs and poison, which the hero carries.
 function drawCompanion(it, t, seed, p) {
-  const S = SPECIAL_DATA[it.type], n = specN(it), C = specCols(it), cls = S.cls, k = SPEC_SIZE[n]; if (!n) return false;
+  const S = SPECIAL_DATA[it.type], n = specN(it), C = specCols(it), cls = S.cls, k = SPEC_SIZE[n] * specLowK(it); if (!n) return false;
   if (cls === 'warrior' || cls === 'paladin' || cls === 'rogue') return false;
-  const beast = cls === 'hunter' || cls === 'druid' || it.type === 'felhound', sc = k * (beast ? 0.82 : cls === 'shaman' ? 1 : it.type === 'imp' ? 1.05 : it.type === 'doomguard' ? 0.92 : cls === 'priest' ? 0.9 : 0.86);
+  const beast = cls === 'hunter' || cls === 'druid' || it.type === 'felhound', sc = k * (beast ? 0.82 : cls === 'shaman' ? 1 : it.type === 'imp' ? 1.05 : it.type === 'doomguard' ? 0.92 : it.type === 'bats' ? 1.08 : it.type === 'eye' ? 0.94 : cls === 'priest' ? 0.9 : 0.86);
   ctx.save(); ctx.scale(sc, sc);
   if (!p.noLight) specLight(n, C[2], beast ? 30 : 20, t, seed);
   if (beast) drawBeast(it.type, C, n, p, t, seed);
   else if (cls === 'shaman') drawTotem(it.type, C, n, p, t, seed);
   else if (cls === 'priest') drawAngel(it.type, C, n, p, t, seed);
-  else if (it.type === 'imp' || it.type === 'doomguard') drawDemon(it.type, C, n, p, t, seed);
+  else if (it.type === 'imp' || it.type === 'doomguard' || it.type === 'bats' || it.type === 'eye') drawDemon(it.type, C, n, p, t, seed);
   else drawElemental(it.type, C, n, p, t, seed);
   if (!p.noLight) specSparks(n, C[2], beast ? 60 : 40, beast ? 46 : 60, t, seed);
   ctx.restore(); return true;
@@ -1860,7 +2579,7 @@ function specialBehind(it, t, seed, p, bw, shY) {
   if (S.cls === 'priest') { ctx.globalAlpha *= p.dead ? 0.35 : 1; ctx.translate(-bw * 0.42 - 5, -7); }
   else if (S.cls === 'druid') { ctx.globalAlpha *= 0.42; ctx.translate(-bw / 2 - 19, -5); ctx.scale(0.8, 0.8); }   // in its own shape the animal is only a spirit behind it
   else if (S.cls === 'shaman') ctx.translate(-bw / 2 - 15, -4);
-  else ctx.translate(-bw / 2 - (S.cls === 'hunter' || it.type === 'felhound' ? 25 : it.type === 'doomguard' ? 24 : 18), -5);
+  else ctx.translate(-bw / 2 - (S.cls === 'hunter' || it.type === 'felhound' ? 25 : it.type === 'doomguard' || it.type === 'bats' ? 24 : it.type === 'eye' ? 21 : 18), -5);
   drawCompanion(it, t, seed, p); ctx.restore();
 }
 // The part in front: orbs, the horn at the hip (or at the lips, with the shout), poison dripping from the weapon.
@@ -1898,7 +2617,7 @@ function drawSpecialItem(it, t) {
 }
 // The Druid's animal when it wears one of its special items; otherwise drawCat.
 function drawForm(c, d, pose, it) {
-  ctx = c; const p = pose || {}, t = p.t || 0, seed = p.seed || 0, n = specN(it), C = specCols(it), k = (0.86 + 0.3 * RACES[d.race].h) * (0.92 + n * 0.06);
+  ctx = c; const p = pose || {}, t = p.t || 0, seed = p.seed || 0, n = specN(it), C = specCols(it), k = (0.86 + 0.3 * RACES[d.race].h) * (0.92 + n * 0.06) * specLowK(it);
   if (d.gear.pet && !p.noPet) drawPet(d.gear.pet, -46 * k, t, seed, p, -46 * k);
   ctx.save(); ctx.scale(k, k); if (!p.noPet) specLight(n, C[2], 32, t, seed);
   drawBeast(it.type, C, n, { moving: p.moving, specAct: Math.max(p.lunge || 0, p.specAct || 0) }, t, seed); if (!p.noPet) specSparks(n, C[2], 60, 50, t, seed); ctx.restore();
@@ -3537,6 +4256,445 @@ function itemAura(c, it, w, h, t, back) {
   else { if (aura) mythicAura(c, it, w, h, t || 0, false); if (uq) uniqueAura(c, w, h, t || 0, false); }
 }
 
+// ───────────────────────── item icons ─────────────────────────
+// Every item has a square icon for the loot card, the gear slots and the tooltips: a dark painted background, the item
+// lit from the upper left with a dark outline, and a frame in its rarity's colour. Weapons, rings, trinkets, pets and
+// special items are their own drawing (drawItem) repainted; armour and cloaks have a drawing of the piece on its own
+// (armorIcon below), in the colours the hero wears it in (class colour, metal by tier, trim, tint, element).
+// itemIcon(it, cls) → a 256 × 256 canvas, made once per look; drawItemIcon draws it in a box, with the live sparks of a
+// legendary and the aura of a Mythic or Unique; iconEl gives a canvas element for a slot.
+const ICON = (() => {
+  const GOLD = '#e2b84a', LEATHER = '#5a3d26', DULL = '#7d7468';   // as the hero's outfit (METAL, TINTS, GEMS and FX are the file's own)
+  const FUR = ['#d8cbb2', '#8a7a68', '#efeae0', '#4a4a52'];
+  const lt = (c, k) => mix(c, '#ffffff', k), dk = (c, k) => mix(c, '#000000', k);
+
+  // the colours of one piece, by the same rules as the heroes' outfits
+  function pal(it, cls) {
+    const R = RARITY[it.rarity] || RARITY.uncommon, t = R.tier, tint = Number.isInteger(it.tint) && it.tint >= 0 ? it.tint % 8 : -1;
+    const fx = t === 4 ? (FX[it.fx] ? it.fx : 'holy') : '', col = fx ? FX[fx] : tint >= 0 && t >= 2 ? GEMS[tint] : R.color, acc0 = tint >= 0 ? TINTS[tint] : '';
+    const base = CLASSES[cls].color, tone = t === 1 ? mix(base, DULL, 0.5) : base;
+    const metal = cls === 'paladin' && t >= 3 ? (t === 4 ? '#f7dc85' : '#e6c35a') : t === 4 ? mix('#c9d1db', col, 0.25) : METAL[t];
+    const trim = t >= 4 ? mix('#ffffff', col, 0.4) : t === 3 ? GOLD : acc0 ? (t === 1 ? mix(acc0, DULL, 0.4) : acc0) : dk(tone, 0.35);
+    const acc = acc0 ? (t === 1 ? mix(acc0, DULL, 0.45) : acc0) : dk(tone, 0.3);
+    const leather = t === 1 ? '#6b4a2e' : t >= 3 ? mix(LEATHER, tone, 0.22) : mix(LEATHER, tone, 0.12);
+    return { t, line: t ? (it.style || 0) % 3 : 0, fx, col, tone, metal, trim, acc, leather, gem: col, glow: t === 4,
+      fur: FUR[((tint < 0 ? 0 : tint) + 4) % 4], cloth: t === 4 ? mix(tone, col, 0.25) : tone };
+  }
+
+  // ── drawing in the 100 box ──
+  let g;
+  const pairs = d => { const out = []; d.replace(/(-?[\d.]+) (-?[\d.]+)/g, (m, x, y) => out.push([+x, +y])); return out; };
+  const mir = d => d.replace(/(-?[\d.]+) (-?[\d.]+)/g, (m, x, y) => (100 - x) + ' ' + y);
+  const both = d => d + ' ' + mir(d);
+  function F(d, col, o = {}) {   // a shape: lit from the upper left, a dark edge
+    const p = new Path2D(d), q = pairs(d); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (const [x, y] of q) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    g.save();
+    if (o.glow) { g.shadowColor = o.glow; g.shadowBlur = 10; }
+    if (o.flat) g.fillStyle = col; else { const gr = g.createLinearGradient(x0, y0, x1 + (x1 - x0) * 0.2, y1 + (y1 - y0) * 0.2); gr.addColorStop(0, lt(col, o.shine ?? 0.38)); gr.addColorStop(0.45, col); gr.addColorStop(1, dk(col, 0.5)); g.fillStyle = gr; }
+    g.globalAlpha = o.a ?? 1; g.fill(p, o.even ? 'evenodd' : 'nonzero'); g.shadowBlur = 0;
+    if (!o.noLine) { g.strokeStyle = o.line || dk(col, 0.72); g.lineWidth = o.lw || 1.3; g.lineJoin = 'round'; g.stroke(p); }
+    g.restore();
+  }
+  function L(d, col, w = 1.5, o = {}) { g.save(); g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; g.lineJoin = 'round'; g.globalAlpha = o.a ?? 1; if (o.dash) g.setLineDash(o.dash); if (o.glow) { g.shadowColor = o.glow; g.shadowBlur = 8; } g.stroke(new Path2D(d)); g.restore(); }
+  function E(x, y, rx, ry, col, o = {}) { const k = 0.552 * rx, m = 0.552 * ry; F(`M${x - rx} ${y} C${x - rx} ${y - m} ${x - k} ${y - ry} ${x} ${y - ry} C${x + k} ${y - ry} ${x + rx} ${y - m} ${x + rx} ${y} C${x + rx} ${y + m} ${x + k} ${y + ry} ${x} ${y + ry} C${x - k} ${y + ry} ${x - rx} ${y + m} ${x - rx} ${y} Z`, col, o); }
+  function gem(x, y, r, col, glow) {
+    g.save(); if (glow) { g.shadowColor = col; g.shadowBlur = 14; }
+    const gr = g.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r * 1.1); gr.addColorStop(0, lt(col, 0.7)); gr.addColorStop(0.4, col); gr.addColorStop(1, dk(col, 0.55));
+    g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.shadowBlur = 0;
+    g.strokeStyle = dk(col, 0.75); g.lineWidth = 1; g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.ellipse(x - r * 0.35, y - r * 0.38, r * 0.3, r * 0.2, -0.6, 0, 7); g.fill(); g.restore();
+  }
+  const rivet = (x, y, c, r = 1.7) => { E(x, y, r, r, c, { lw: 0.8 }); };
+  const rr = (x, y, w, h, r) => `M${x + r} ${y} L${x + w - r} ${y} Q${x + w} ${y} ${x + w} ${y + r} L${x + w} ${y + h - r} Q${x + w} ${y + h} ${x + w - r} ${y + h} L${x + r} ${y + h} Q${x} ${y + h} ${x} ${y + h - r} L${x} ${y + r} Q${x} ${y} ${x + r} ${y} Z`;
+  const tri = (a, b, c) => `M${a[0]} ${a[1]} L${b[0]} ${b[1]} L${c[0]} ${c[1]} Z`;
+  const fur = (pts, col, r) => { for (let i = 0; i < pts.length; i++) { const [x, y] = pts[i]; E(x, y, r, r * 0.85, i % 2 ? dk(col, 0.12) : col, { lw: 0.9 }); } };
+  const row = (x0, x1, n, y, fn) => { for (let i = 0; i < n; i++) fn(x0 + (x1 - x0) * (n > 1 ? i / (n - 1) : 0.5), y, i); };
+  const star = (x, y, r, col, glow) => { const d = []; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.45 : r; d.push(`${(x + Math.cos(a) * q).toFixed(1)} ${(y + Math.sin(a) * q).toFixed(1)}`); } F('M' + d.join(' L') + ' Z', col, { glow }); };
+  const rune = (x, y, s, col) => L(`M${x} ${y - s} L${x + s * 0.7} ${y} L${x} ${y + s} L${x - s * 0.7} ${y} Z M${x} ${y - s * 0.45} L${x} ${y + s * 0.45}`, col, 1.5, { glow: col });
+  // the jewel a piece wears: none on plain pieces, a tint stone on rare, gold-set on epic, glowing on legendary
+  const jewel = (P, x, y, r) => { if (P.t >= 3) { E(x, y, r + 2, r + 2, P.t === 3 ? GOLD : P.trim, { lw: 1 }); gem(x, y, r, P.gem, P.glow); } else if (P.t === 2) gem(x, y, r * 0.8, P.gem, false); };
+  const sparks = P => { if (!P.glow) return; g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = lt(P.col, 0.5); for (const [x, y, r] of [[16, 20, 1.6], [84, 26, 2], [80, 80, 1.4], [20, 76, 1.8]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } g.restore(); };
+
+  // ── helmets ──
+  const HEAD = {
+    plate(P) {
+      const m = P.metal, l = P.line;
+      if (l === 1) { const hc = P.t >= 4 ? dk(P.col, 0.3) : P.t === 3 ? '#5e4f48' : '#e8dcc0'; for (const d of [`M28 42 Q8 38 6 8 Q16 26 32 32 Z`]) { F(d, hc); F(mir(d), hc); } if (P.t >= 3) { L('M10 18 L14 22 M8 12 L12 15', lt(hc, 0.4), 1.2); L(mir('M10 18 L14 22 M8 12 L12 15'), lt(hc, 0.4), 1.2); } if (P.glow) { E(7, 9, 2.4, 2.4, P.col, { glow: P.col, noLine: true }); E(93, 9, 2.4, 2.4, P.col, { glow: P.col, noLine: true }); } }
+      if (l === 2 && P.t >= 3) { const wc = P.t >= 4 ? lt(P.col, 0.55) : '#f2efe6'; for (const d of ['M28 50 Q6 44 2 14 Q12 22 16 18 Q14 30 20 30 Q18 38 28 40 Z']) { F(d, wc); F(mir(d), wc); } L('M8 22 Q16 34 26 42 M14 30 Q20 38 27 45', dk(wc, 0.3), 1); L(mir('M8 22 Q16 34 26 42 M14 30 Q20 38 27 45'), dk(wc, 0.3), 1); }
+      if (l === 2 && P.t < 3) F('M40 24 Q34 4 50 2 Q66 4 60 24 Q50 18 40 24 Z', P.cloth);
+      if (l === 0 && P.t >= 4) { for (const x of [30, 40, 50, 60, 70]) F(tri([x - 5, 22 + Math.abs(x - 50) * 0.3], [x, x === 50 ? 2 : 8 + Math.abs(x - 50) * 0.3], [x + 5, 22 + Math.abs(x - 50) * 0.3]), P.trim); }
+      F('M24 54 Q22 16 50 14 Q78 16 76 54 L76 80 Q64 90 50 90 Q36 90 24 80 Z', m);
+      if (l === 2) { F('M34 48 Q50 40 66 48 L64 76 Q50 84 36 76 Z', '#14110f', { flat: true }); F('M47 40 L53 40 L53 70 L50 74 L47 70 Z', m); }
+      else { F('M30 48 L70 48 L68 55 L32 55 Z', '#100d0c', { flat: true }); F('M47 55 L53 55 L53 80 L47 80 Z', '#100d0c', { flat: true }); if (l === 0) for (const y of [62, 68, 74]) { E(61, y, 1.6, 1.6, '#100d0c', { flat: true, noLine: true }); E(66, y, 1.6, 1.6, '#100d0c', { flat: true, noLine: true }); } }
+      F('M48 14 Q50 13 52 14 L53 46 L47 46 Z', lt(m, 0.15), { lw: 0.8 });
+      if (P.t >= 2) { F('M24 44 Q50 36 76 44 L76 48 Q50 40 24 48 Z', P.trim, { lw: 0.9 }); row(28, 72, 5, 45.5, (x, y, i) => i !== 2 && rivet(x, y - (2 - Math.abs(i - 2)) * 1.6, lt(m, 0.2), 1.3)); }
+      if (P.t >= 3) L('M24 80 Q50 94 76 80', P.trim, 3);
+      jewel(P, 50, 30, 4);
+      L('M30 24 Q38 18 46 17', 'rgba(255,255,255,.7)', 2);
+    },
+    leather(P) {
+      const c = P.leather, l = P.line;
+      if (l === 0) {
+        F('M20 58 Q18 16 50 12 Q82 16 80 58 L76 80 L64 74 L64 56 Q50 48 36 56 L36 74 L24 80 Z', c);
+        F('M36 56 Q50 48 64 56 L64 62 Q50 56 36 62 Z', dk(c, 0.45), { flat: true, noLine: true });
+        L('M50 13 L50 50', dk(c, 0.5), 1.2, { dash: [2.5, 2] }); L('M30 22 Q24 40 26 70', lt(c, 0.25), 1, { dash: [2.5, 2] }); L(mir('M30 22 Q24 40 26 70'), lt(c, 0.25), 1, { dash: [2.5, 2] });
+        F('M20 46 Q50 34 80 46 L80 52 Q50 40 20 52 Z', P.t >= 3 ? P.trim : P.t === 2 ? P.acc : dk(c, 0.3), { lw: 0.9 });
+        for (const s of [0, 1]) { const d = 'M24 64 L34 66 L34 76 L26 78 Z'; F(s ? mir(d) : d, dk(c, 0.15)); }
+        jewel(P, 50, 26, 3.6);
+      } else if (l === 1) {
+        F('M30 52 Q30 24 50 22 Q70 24 70 52 Z', c);
+        F('M32 48 L68 48 L68 53 L32 53 Z', P.acc, { lw: 0.9 });
+        if (P.t >= 3) { F('M60 46 Q78 12 96 10 Q86 22 70 34 Q80 26 92 26 Q80 38 64 48 Z', P.t >= 4 ? lt(P.col, 0.3) : P.cloth); L('M62 46 Q78 22 94 12', dk(P.cloth, 0.3), 1); }
+        F('M6 44 Q28 58 50 52 Q72 58 94 44 Q88 64 70 70 Q50 62 30 70 Q12 64 6 44 Z', c);
+        L('M6 44 Q28 58 50 52 Q72 58 94 44', P.trim, 2.6);
+        jewel(P, 50, 51, 3.4);
+      } else {
+        const cc = P.t >= 2 ? P.acc : P.cloth;
+        F('M76 56 Q90 64 96 86 Q86 78 78 70 Z', dk(cc, 0.1)); F('M72 60 Q80 76 74 94 Q70 78 68 64 Z', dk(cc, 0.18));
+        F('M20 62 Q16 20 50 16 Q84 20 80 62 Q66 52 50 52 Q34 52 20 62 Z', cc);
+        if (P.t >= 2) row(30, 70, 5, 34, (x, y, i) => E(x, y + Math.abs(x - 50) * 0.18, 2, 2, lt(cc, 0.45), { noLine: true, flat: true }));
+        L('M22 50 Q50 40 78 50', dk(cc, 0.35), 1.2); L('M24 40 Q50 28 76 40', dk(cc, 0.3), 1);
+        E(76, 56, 6, 5, cc); jewel(P, 76, 56, 3);
+        if (P.t >= 3) L('M20 62 Q34 52 50 52 Q66 52 80 62', P.trim, 2.4);
+      }
+    },
+    cloth(P) {
+      const c = P.cloth, l = P.line;
+      if (l === 0) {
+        E(50, 76, 42, 11, c);
+        F('M28 76 Q38 50 50 10 Q58 4 66 12 Q58 16 60 30 Q64 52 72 76 Q50 82 28 76 Z', c);
+        F('M28 70 Q50 76 72 70 L73 77 Q50 84 27 77 Z', P.t >= 2 ? P.trim : dk(c, 0.3), { lw: 0.9 });
+        if (P.t >= 3) { star(44, 46, 4, P.trim); star(56, 30, 3, P.trim); }
+        jewel(P, 50, 74, 3.6);
+      } else if (l === 1) {
+        const m = P.t >= 3 ? GOLD : P.t === 2 ? '#d3dae2' : '#b8a07a', mm = P.t >= 4 ? mix(GOLD, P.col, 0.3) : m;
+        if (P.t >= 3) { for (const [x, h] of [[30, 12], [40, 20], [50, 32], [60, 20], [70, 12]]) F(tri([x - 5, 50], [x, 50 - h - (P.t >= 4 ? 8 : 0)], [x + 5, 50]), mm); }
+        F('M10 48 Q50 30 90 48 L90 54 Q50 36 10 54 Z', dk(mm, 0.35));
+        F('M10 54 Q50 76 90 54 L90 62 Q50 84 10 62 Z', mm);
+        L('M14 57 Q50 77 86 57', lt(mm, 0.5), 1);
+        if (P.t >= 3) { gem(28, 65, 2.6, P.gem, P.glow); gem(72, 65, 2.6, P.gem, P.glow); }
+        E(50, 68, 8, 8, mm); gem(50, 68, 5.5, P.t >= 2 ? P.gem : '#7fc8ff', P.glow);
+        if (P.t >= 4) { g.save(); g.globalAlpha = 0.5; L('M10 50 Q50 96 90 50', P.col, 1, { glow: P.col, dash: [2, 4] }); g.restore(); }
+      } else {
+        F('M16 90 Q10 44 28 24 Q44 6 64 12 Q86 24 86 60 L86 90 Q70 78 50 78 Q30 78 16 90 Z', c);
+        F('M30 78 Q28 44 50 34 Q72 44 70 78 Q50 72 30 78 Z', '#0b0910', { flat: true });
+        L('M30 78 Q28 44 50 34 Q72 44 70 78', P.t >= 2 ? P.trim : dk(c, 0.35), 2.6);
+        L('M40 16 Q60 12 76 26', lt(c, 0.35), 1.4);
+        if (P.t >= 3) { rune(22, 60, 3, P.gem); rune(78, 60, 3, P.gem); }
+        if (P.glow) { E(42, 56, 3, 1.8, P.col, { glow: P.col, noLine: true, flat: true }); E(58, 56, 3, 1.8, P.col, { glow: P.col, noLine: true, flat: true }); }
+        else jewel(P, 50, 34, 3.4);
+      }
+    },
+  };
+
+  // ── shoulders: one big pauldron ──
+  const SHOULDERS = {
+    plate(P) {
+      const m = P.metal, l = P.line;
+      if (l === 1) { const sc = P.t === 3 ? '#5e4f48' : dk(m, 0.15); for (const d of ['M30 32 L18 4 L42 26 Z', 'M48 24 L52 0 L60 24 Z', 'M68 30 L86 8 L76 36 Z']) F(d, sc); if (P.glow) for (const [x, y] of [[18, 4], [52, 0], [86, 8]]) E(x, y + 3, 2, 2, P.col, { glow: P.col, noLine: true }); }
+      if (l === 2 && P.t >= 3) F('M8 70 Q20 76 22 96 L78 96 Q80 76 92 70 L88 60 L12 60 Z', P.t >= 4 ? P.cloth : dk(P.cloth, 0.1));
+      F('M22 78 Q36 70 50 70 Q64 70 78 76 L74 88 Q62 82 50 82 Q38 82 26 90 Z', dk(m, 0.12));
+      F('M14 66 Q32 56 50 56 Q70 54 86 62 L82 76 Q66 68 50 70 Q34 70 18 78 Z', dk(m, 0.06));
+      F('M12 62 Q12 22 50 18 Q88 22 88 60 Q70 52 50 54 Q30 56 12 62 Z', m);
+      L('M12 62 Q12 22 50 18 Q88 22 88 60', P.t >= 2 ? P.trim : dk(m, 0.4), P.t >= 2 ? 3.4 : 1.6);
+      if (l === 2) { const fc = P.fur; fur([[12, 64], [21, 68], [30, 70], [40, 71], [50, 71], [60, 71], [70, 69], [79, 67], [88, 63]], fc, 6.4); }
+      row(20, 80, 5, 0, (x, y, i) => rivet(x, 31 - (2 - Math.abs(i - 2)) * 5 + Math.abs(i - 2) * Math.abs(i - 2) * 2.5 + 8, lt(m, 0.25), 1.5));
+      jewel(P, 50, 38, 5);
+      L('M22 40 Q26 28 40 24', 'rgba(255,255,255,.75)', 2.2);
+    },
+    leather(P) {
+      const c = P.leather, l = P.line;
+      if (l === 1) { const mc = P.t >= 4 ? lt(P.metal, 0.2) : '#c9d1db'; for (const d of ['M28 36 Q14 18 18 2 Q26 18 40 28 Z', 'M46 28 Q44 10 54 0 Q54 16 58 28 Z', 'M66 32 Q80 16 92 14 Q82 24 76 38 Z']) F(d, mc); }
+      if (l === 2) {
+        const fc = mix(P.fur, P.leather, 0.45);
+        F('M6 70 Q10 26 50 18 Q90 26 94 70 L86 64 L82 76 L72 66 L66 80 L56 68 L50 82 L44 68 L34 80 L28 66 L18 76 L14 64 Z', fc);
+        for (const d of ['M20 40 Q24 54 22 66', 'M36 28 Q40 46 36 62', 'M62 28 Q60 46 64 62', 'M80 40 Q76 54 78 66']) L(d, dk(fc, 0.3), 1.2);
+        if (P.t >= 3) for (const [x, y, a] of [[30, 72, -0.3], [50, 78, 0], [70, 72, 0.3]]) { g.save(); g.translate(x, y); g.rotate(a); F('M-3 0 Q-2 12 4 18 Q1 10 3 0 Z', '#efe8d8', { lw: 0.8 }); g.restore(); }
+        jewel(P, 50, 42, 4.2);
+        return;
+      }
+      F('M18 74 Q34 64 50 64 Q66 64 82 72 L78 84 Q64 78 50 78 Q36 78 22 86 Z', dk(c, 0.15));
+      F('M12 64 Q14 24 50 20 Q86 24 88 62 Q50 50 12 64 Z', c);
+      L('M17 60 Q19 29 50 25 Q81 29 83 58', lt(c, 0.35), 1.1, { dash: [3, 2.2] });
+      F('M28 26 L36 22 L76 56 L68 62 Z', dk(c, 0.35));
+      F(rr(46, 36, 12, 10, 2), P.t >= 3 ? GOLD : '#b8b0a0'); F(rr(49, 39, 6, 4, 1), dk(c, 0.5), { flat: true });
+      if (P.t >= 2) L('M12 64 Q50 50 88 62', P.trim, 3);
+      jewel(P, 30, 48, 3.6);
+    },
+    cloth(P) {
+      const c = P.cloth, l = P.line;
+      if (l === 2) { const fc = P.t >= 4 ? lt(P.col, 0.4) : P.t >= 2 ? lt(P.acc, 0.3) : '#efe8da'; for (let i = 0; i < 6; i++) { const a = -2.6 + i * 0.42; g.save(); g.translate(50, 62); g.rotate(a + Math.PI / 2); F('M0 0 Q-7 -22 0 -46 Q7 -22 0 0 Z', i % 2 ? dk(fc, 0.12) : fc); L('M0 -4 L0 -42', dk(fc, 0.35), 0.8); g.restore(); } }
+      if (l === 1) { F('M60 40 Q78 32 86 16 L94 2 Q96 30 90 54 Z', c); if (P.t >= 4) star(94, 6, 5, P.trim, P.col); else if (P.t >= 3) gem(93, 8, 3, P.gem); }
+      F('M10 70 Q12 30 50 26 Q88 30 90 70 Q70 62 50 64 Q30 62 10 70 Z', c);
+      for (const d of ['M30 34 Q28 50 26 64', 'M50 28 L50 62', 'M70 34 Q72 50 74 64']) L(d, dk(c, 0.3), 1.2);
+      F('M10 70 Q30 62 50 64 Q70 62 90 70 L89 76 Q70 68 50 70 Q30 68 11 76 Z', P.t >= 2 ? P.trim : dk(c, 0.3), { lw: 0.9 });
+      if (P.t >= 2) row(18, 82, 7, 0, (x) => { const y = 78 + (1 - ((x - 50) / 40) ** 2) * -6 + 2; L(`M${x} ${y - 4} L${x} ${y + 2}`, P.trim, 1.2); E(x, y + 4, 2.2, 2.6, P.trim, { lw: 0.6 }); });
+      if (P.t >= 3 && l === 1) { rune(34, 46, 3, P.gem); rune(66, 46, 3, P.gem); }
+      jewel(P, 50, 44, 4.4);
+    },
+  };
+
+  // ── chest ──
+  const BODY = 'M30 16 L42 12 Q50 24 58 12 L70 16 L86 28 L78 46 L72 42 L72 90 L28 90 L28 42 L22 46 L14 28 Z';
+  const ROBE = 'M30 16 L42 12 Q50 24 58 12 L70 16 L86 28 L78 46 L70 42 L78 94 L22 94 L30 42 L22 46 L14 28 Z';
+  const wings = P => { const wc = lt(P.col, 0.45); for (const d of ['M30 34 Q8 26 2 4 Q10 12 16 10 Q12 20 22 20 Q16 28 30 28 Z']) { F(d, wc, { glow: P.col }); F(mir(d), wc, { glow: P.col }); } };
+  const CHEST = {
+    plate(P) {
+      const m = P.metal, l = P.line;
+      if (l === 2 && P.t >= 4) wings(P);
+      F('M26 24 Q38 16 44 14 Q50 22 56 14 Q62 16 74 24 L76 44 Q76 66 68 88 L32 88 Q24 66 24 44 Z', m);
+      F('M40 14 Q50 26 60 14 L58 9 Q50 19 42 9 Z', dk(m, 0.1));
+      for (const y of [64, 72, 80]) L(`M${28 + (y - 60) * 0.12} ${y} Q50 ${y + 5} ${72 - (y - 60) * 0.12} ${y}`, dk(m, 0.45), 1.4);
+      L('M50 24 L50 58', lt(m, 0.5), 1.6);
+      if (l === 1) { F('M40 30 L60 30 L62 96 L50 90 L38 96 Z', P.cloth); L('M41 34 L59 34', P.trim, 2); if (P.t >= 3) star(50, 52, 7, P.trim, P.glow ? P.col : ''); else E(50, 52, 5, 5, P.trim); }
+      const pd = l === 2 ? 15 : 12;
+      E(22, 28, pd, pd * 0.8, m); E(78, 28, pd, pd * 0.8, m);
+      if (l === 2) { fur([[34, 16], [42, 12], [50, 13], [58, 12], [66, 16]], P.fur, 6); if (P.t >= 3) { E(22, 28, 6, 5, P.trim); E(78, 28, 6, 5, P.trim); } }
+      if (P.t >= 2) { L('M26 24 Q38 16 44 14 M56 14 Q62 16 74 24', P.trim, 2.6); L('M32 88 L68 88', P.trim, 3); }
+      if (l !== 1) jewel(P, 50, 40, 5);
+      L('M30 30 Q34 24 40 22', 'rgba(255,255,255,.7)', 2);
+    },
+    leather(P) {
+      const c = P.leather, l = P.line;
+      if (l === 2 && P.t >= 4) wings(P);
+      F(BODY, c);
+      F('M16 28 L30 16 L36 26 L24 46 Z', dk(c, 0.2)); F(mir('M16 28 L30 16 L36 26 L24 46 Z'), dk(c, 0.2));
+      L('M40 28 L40 62 M60 28 L60 62', lt(c, 0.3), 1.1, { dash: [2.5, 2.2] });
+      if (l === 1) { F('M40 26 L60 26 L62 96 L50 90 L38 96 Z', P.cloth); if (P.t >= 3) star(50, 48, 6, P.trim, P.glow ? P.col : ''); else E(50, 48, 4.5, 4.5, P.trim); }
+      else { L('M46 22 L54 28 L46 34 L54 40 L46 46 L54 52', P.t >= 2 ? P.trim : '#d8c8a8', 1.4); }
+      F('M28 64 L72 64 L72 73 L28 73 Z', dk(c, 0.35)); F(rr(44, 61, 12, 15, 2), P.t >= 3 ? GOLD : '#a8a090');
+      if (l === 2) fur([[30, 16], [37, 20], [44, 23], [50, 24], [56, 23], [63, 20], [70, 16], [24, 22], [76, 22]], P.fur, 6);
+      if (P.t >= 2 && l !== 1) jewel(P, 50, 68.5, 3.2);
+    },
+    cloth(P) {
+      const c = P.cloth, l = P.line;
+      if (l === 2 && P.t >= 4) wings(P);
+      F(ROBE, c);
+      F('M42 12 Q50 24 58 12 L56 34 L50 40 L44 34 Z', dk(c, 0.45), { flat: true });
+      L('M42 12 L50 40 L58 12', P.t >= 2 ? P.trim : dk(c, 0.3), 2.2);
+      for (const d of ['M36 56 L32 92', 'M50 58 L50 94', 'M64 56 L68 92']) L(d, dk(c, 0.25), 1.2);
+      if (l === 1) { const sc = P.t >= 2 ? P.acc : dk(c, 0.3); F('M40 13 L46 15 L42 96 L35 96 Z', sc); F(mir('M40 13 L46 15 L42 96 L35 96 Z'), sc); if (P.t >= 3) for (const y of [56, 70, 84]) { rune(39.5, y, 2.4, P.trim); rune(60.5, y, 2.4, P.trim); } }
+      F('M30 48 Q50 54 70 48 L71 56 Q50 62 29 56 Z', P.t >= 2 ? P.acc : dk(c, 0.3));
+      if (l === 2) { F('M10 34 Q30 6 50 10 Q70 6 90 34 L80 46 Q66 26 50 26 Q34 26 20 46 Z', P.t >= 3 ? dk(P.acc, 0.1) : dk(c, 0.15)); L('M10 34 Q30 6 50 10 Q70 6 90 34', P.trim, 2.4); }
+      L('M22 94 L78 94', P.t >= 2 ? P.trim : dk(c, 0.3), 3);
+      jewel(P, 50, 54, 3.6);
+    },
+  };
+
+  // ── gloves: one hand, fingers up ──
+  const HAND = (c, P, seg, studs) => {
+    F('M30 46 Q16 46 12 32 Q14 26 20 30 Q26 38 34 40 Z', c);   // thumb
+    for (const [x, top] of [[33, 16], [43, 10], [53, 12], [63, 20]]) { F(rr(x - 4.6, top, 9.2, 34, 4.6), c); if (seg) for (const y of [top + 11, top + 21]) L(`M${x - 4} ${y} Q${x} ${y + 1.6} ${x + 4} ${y}`, dk(c, 0.45), 1.1); }
+    F('M28 72 Q26 48 30 40 L68 40 Q72 52 70 72 Z', c);
+    if (studs) row(33, 63, 4, 42, (x) => F(tri([x - 3, 45], [x, 35], [x + 3, 45]), studs, { lw: 0.8 }));
+  };
+  const GLOVES = {
+    plate(P) {
+      const m = P.metal, l = P.line;
+      HAND(m, P, true, l === 1 ? dk(m, 0.25) : '');
+      F('M28 40 Q50 34 70 40 L70 47 Q50 41 28 47 Z', dk(m, 0.08));
+      F('M24 70 L74 70 L82 96 L16 96 Z', m);
+      if (l === 2 || P.t >= 2) { L('M22 78 L76 78', P.trim, 3); L('M19 88 L79 88', P.trim, 3); }
+      jewel(P, 49, 58, 4.6);
+      L('M34 52 Q36 46 42 44', 'rgba(255,255,255,.7)', 1.8);
+    },
+    leather(P) {
+      const c = P.leather, l = P.line;
+      HAND(c, P, false, l === 1 ? '#c9d1db' : '');
+      if (l === 2) { for (const [x, top] of [[33, 16], [43, 10], [53, 12], [63, 20]]) F(`M${x - 3} ${top + 3} Q${x} ${top - 10} ${x + 5} ${top - 12} Q${x + 2} ${top - 4} ${x + 3} ${top + 3} Z`, '#efe8d8', { lw: 0.8 }); for (const y of [50, 58, 66]) L(`M28 ${y} L70 ${y - 4}`, P.t >= 2 ? P.acc : '#c8b090', 2.4); }
+      L('M31 44 Q50 40 67 44', lt(c, 0.3), 1, { dash: [2.4, 2] });
+      F('M24 70 L74 70 L80 94 L18 94 Z', dk(c, 0.12));
+      L('M24 76 L76 76', P.t >= 2 ? P.trim : dk(c, 0.4), 2.4);
+      if (l === 1 && P.t >= 3) F('M70 74 L96 56 L92 64 L74 82 Z', P.metal);
+      jewel(P, 49, 84, 3.6);
+    },
+    cloth(P) {
+      const c = P.cloth, l = P.line;
+      HAND(c, P, false, '');
+      if (l === 2) for (const y of [44, 52, 60, 68]) L(`M27 ${y + 2} L71 ${y - 2}`, lt(c, 0.45), 3);
+      F('M24 70 Q50 66 74 70 L84 96 L14 96 Z', P.t >= 2 ? P.acc : dk(c, 0.15));
+      L('M18 86 Q50 80 80 86', P.t >= 2 ? P.trim : dk(c, 0.4), 2.4);
+      if (l === 1) rune(49, 56, 6, P.t >= 2 ? P.gem : '#9ad0ff'); else jewel(P, 49, 58, 4);
+    },
+  };
+
+  // ── belts: a curved band with a big buckle ──
+  const BAND = 'M2 42 Q50 58 98 42 L98 62 Q50 78 2 62 Z';
+  const pouch = (x, y, c, P) => { F(rr(x - 9, y, 18, 20, 4), c); F(`M${x - 10} ${y - 1} L${x + 10} ${y - 1} L${x + 9} ${y + 9} Q${x} ${y + 12} ${x - 9} ${y + 9} Z`, dk(c, 0.15)); E(x, y + 8, 2, 2, P.t >= 3 ? GOLD : '#b8b0a0', { lw: 0.7 }); };
+  const BELT = {
+    plate(P) {
+      const m = P.metal, l = P.line;
+      if (l === 2) { pouch(18, 58, P.leather, P); pouch(82, 58, P.leather, P); }
+      F(BAND, l === 0 ? m : P.leather);
+      if (l === 0) for (const x of [16, 28, 72, 84]) L(`M${x} ${44 + (1 - Math.abs(x - 50) / 50) * 12} L${x} ${64 + (1 - Math.abs(x - 50) / 50) * 12}`, dk(m, 0.4), 1.3);
+      if (l === 1) row(10, 90, 9, 0, (x) => { if (Math.abs(x - 50) > 12) E(x, 53 + (1 - ((x - 50) / 48) ** 2) * 9, 2.6, 2.6, lt(m, 0.15), { lw: 0.8 }); });
+      if (P.t >= 2) { L('M2 44 Q50 60 98 44', P.trim, 2); L('M2 60 Q50 76 98 60', P.trim, 2); }
+      F(l === 1 ? 'M32 40 Q50 32 68 40 L70 70 Q50 84 30 70 Z' : rr(34, 40, 32, 34, 5), P.t >= 3 ? GOLD : m);
+      F(rr(41, 48, 18, 18, 3), '#120f0c', { flat: true }); F(rr(44, 51, 12, 12, 2), P.t >= 3 ? lt(GOLD, 0.1) : dk(m, 0.1));
+      jewel(P, 50, 57, 4.6);
+    },
+    leather(P) {
+      const c = P.leather, l = P.line;
+      if (l === 2) { pouch(20, 58, dk(c, 0.1), P); pouch(80, 58, dk(c, 0.1), P); F('M60 60 L64 96 L68 60 Z', '#c9d1db'); }
+      F(BAND, c);
+      L('M2 46 Q50 62 98 46', lt(c, 0.3), 1, { dash: [2.6, 2] }); L('M2 58 Q50 74 98 58', lt(c, 0.3), 1, { dash: [2.6, 2] });
+      if (l === 1) row(8, 92, 10, 0, (x) => { if (Math.abs(x - 50) > 12) E(x, 52 + (1 - ((x - 50) / 48) ** 2) * 9, 2.2, 2.2, '#c9d1db', { lw: 0.7 }); });
+      F(rr(36, 42, 28, 30, 4), P.t >= 3 ? GOLD : '#b8b0a0'); F(rr(41, 47, 18, 20, 3), dk(c, 0.3), { flat: true }); L('M41 57 L58 57', P.t >= 3 ? GOLD : '#b8b0a0', 2.4);
+      if (P.t >= 2) L('M2 52 Q50 68 98 52', P.trim, 1.6, { a: 0.8 });
+      jewel(P, 50, 57, 3.8);
+    },
+    cloth(P) {
+      const c = P.cloth, l = P.line, sc = P.t >= 2 ? P.acc : dk(c, 0.12);
+      if (l === 2) { pouch(78, 58, P.leather, P); for (const [x, col] of [[22, '#5ad06a'], [32, '#e04a6a']]) { F(rr(x - 4, 62, 8, 16, 3), col, { glow: P.glow ? col : '' }); F(rr(x - 2, 56, 4, 7, 1), '#d8cfc0'); } }
+      F(BAND, c);
+      for (const d of ['M10 46 Q30 54 40 52', 'M60 52 Q70 54 90 46', 'M10 58 Q30 66 40 64']) L(d, dk(c, 0.3), 1.1);
+      if (l === 1) { L('M2 52 Q50 68 98 52', P.t >= 2 ? P.trim : '#d8c8a0', 3.2, { dash: [4, 1.5] }); for (const x of [44, 56]) { L(`M${x} 64 L${x + (x - 50) * 0.6} 88`, P.t >= 2 ? P.trim : '#d8c8a0', 2.4); E(x + (x - 50) * 0.6, 90, 3, 4, P.t >= 2 ? P.trim : '#d8c8a0'); } }
+      else { F('M50 62 Q36 70 34 92 Q42 84 50 70 Z', sc); F('M50 62 Q62 72 66 94 Q56 84 50 70 Z', dk(sc, 0.1)); }
+      E(50, 60, 9, 8, sc);
+      if (P.t >= 2) { L('M2 44 Q50 60 98 44', P.trim, 1.8); L('M2 60 Q50 76 98 60', P.trim, 1.8); }
+      jewel(P, 50, 60, 3.6);
+    },
+  };
+
+  // ── legs ──
+  const PANTS = 'M24 8 L76 8 L78 50 L70 94 L54 94 L51 42 L49 42 L46 94 L30 94 L22 50 Z';
+  const boots = (c, P, tall) => { for (const s of [0, 1]) { const d = `M14 ${tall ? 30 : 46} L40 ${tall ? 30 : 46} L42 80 Q46 86 48 92 L48 96 L8 96 Q8 88 16 84 Z`; F(s ? mir(d) : d, s ? dk(c, 0.1) : c); L(s ? mir(`M14 ${tall ? 38 : 54} L40 ${tall ? 38 : 54}`) : `M14 ${tall ? 38 : 54} L40 ${tall ? 38 : 54}`, P.t >= 2 ? P.trim : dk(c, 0.4), 2.6); } };
+  const LEGS = {
+    plate(P) {
+      const m = P.metal, l = P.line;
+      if (l === 2) { boots(m, P, true); for (const x of [27, 73]) { E(x, 30, 9, 7, lt(m, 0.05)); jewel(P, x, 30, 3); } F(tri([18, 62], [6, 56], [16, 70]), dk(m, 0.2)); F(mir(tri([18, 62], [6, 56], [16, 70])), dk(m, 0.2)); return; }
+      F(PANTS, m);
+      F('M24 8 L76 8 L76 16 L24 16 Z', dk(m, 0.15));
+      E(35, 56, 8, 7, lt(m, 0.08)); E(65, 56, 8, 7, lt(m, 0.08));
+      L('M36 20 L36 46 M64 20 L64 46', lt(m, 0.45), 1.6);
+      if (l === 1) { for (const [x, i] of [[30, 0], [44, 1], [56, 1], [70, 0]]) F(`M${x - 8} 14 L${x + 8} 14 L${x + 7} ${42 - i * 4} Q${x} ${46 - i * 4} ${x - 7} ${42 - i * 4} Z`, i ? dk(m, 0.05) : m); }
+      if (P.t >= 2) L('M24 12 L76 12', P.trim, 3.2);
+      jewel(P, 50, 12, 3.4);
+    },
+    leather(P) {
+      const c = P.leather, l = P.line;
+      if (l === 2) { boots(c, P, true); for (const x of [27, 73]) { F(rr(x - 13, 26, 26, 8, 3), dk(c, 0.2)); F(rr(x - 3, 47, 6, 6, 1), P.t >= 3 ? GOLD : '#b8b0a0'); } jewel(P, 27, 30, 2.6); return; }
+      F(PANTS, c);
+      F('M24 8 L76 8 L76 16 L24 16 Z', dk(c, 0.3));
+      for (const x of [36, 64]) F(rr(x - 7, 50, 14, 14, 4), dk(c, 0.2));
+      L('M32 20 L30 46 M68 20 L70 46', lt(c, 0.3), 1, { dash: [2.4, 2] });
+      if (l === 1) { const kc = P.t >= 2 ? P.acc : dk(c, 0.1); for (const [x, i] of [[28, 0], [40, 1], [52, 0], [64, 1], [74, 0]]) F(`M${x - 6} 14 L${x + 6} 14 L${x + 6} ${46 - i * 3} L${x - 6} ${46 - i * 3} Z`, i ? dk(kc, 0.15) : kc); }
+      if (P.t >= 2) L('M24 12 L76 12', P.trim, 2.6);
+      jewel(P, 50, 12, 3);
+    },
+    cloth(P) {
+      const c = P.cloth, l = P.line;
+      if (l === 0) {
+        F('M24 8 L76 8 L82 56 L74 94 L56 94 L51 40 L49 40 L44 94 L26 94 L18 56 Z', c);
+        for (const d of ['M34 24 L30 90', 'M66 24 L70 90', 'M42 40 L38 70', 'M58 40 L62 70']) L(d, dk(c, 0.25), 1.1);
+        for (const x of [35, 65]) F(rr(x - 10, 84, 20, 8, 2), P.t >= 2 ? P.acc : dk(c, 0.2));
+      } else {
+        const tiers = l === 2 ? [[8, 40, 0], [32, 66, 0.1], [56, 94, 0.2]] : [[8, 94, 0]];
+        for (const [y0, y1, k] of tiers.slice().reverse()) F(`M${30 - y0 * 0.18} ${y0} L${70 + y0 * 0.18} ${y0} L${82 + y1 * 0.04} ${y1} Q50 ${y1 + 4} ${18 - y1 * 0.04} ${y1} Z`, dk(c, k));
+        if (l === 1) { F('M44 30 L56 30 L60 94 L40 94 Z', '#1a1620', { flat: true }); L('M44 30 L40 94 M56 30 L60 94', P.t >= 2 ? P.trim : dk(c, 0.35), 2); }
+        for (const [, y1] of tiers) L(`M${18 - y1 * 0.04} ${y1} Q50 ${y1 + 4} ${82 + y1 * 0.04} ${y1}`, P.t >= 2 ? P.trim : dk(c, 0.35), 2.2);
+      }
+      F('M24 8 L76 8 L76 16 L24 16 Z', P.t >= 2 ? P.acc : dk(c, 0.3));
+      jewel(P, 50, 12, 3);
+    },
+  };
+
+  // ── cloaks ──
+  function cloak(P) {
+    const l = P.line, c = P.cloth, lin = P.t >= 2 ? dk(P.acc, 0.2) : dk(c, 0.4);
+    const hem = l === 1 ? ' L84 92 L76 82 L68 94 L60 84 L52 96 L44 84 L36 94 L28 82 L20 92 L12 90' : l === 2 ? ' Q50 72 18 66' : ' Q70 86 50 92 Q30 86 12 92';
+    const right = l === 2 ? 'M30 10 Q50 16 70 10 Q78 36 82 66' : 'M30 10 Q50 16 70 10 Q80 50 88 92';
+    F('M30 10 Q50 16 70 10 Q80 50 88 92 L12 92 Q20 50 30 10 Z', lin, { a: 0.9 });
+    F(right + hem + (l === 2 ? ' Q22 36 30 10 Z' : ' Q20 50 30 10 Z'), c);
+    for (const d of l === 2 ? ['M40 18 Q38 40 34 62', 'M60 18 Q62 40 66 62'] : ['M40 18 Q36 50 30 86', 'M52 18 L52 90', 'M62 18 Q66 50 72 86']) L(d, dk(c, 0.3), 1.3);
+    if (l === 2 && P.t >= 2) fur([[26, 14], [34, 18], [42, 20], [50, 21], [58, 20], [66, 18], [74, 14]], P.fur, 6);
+    if (P.t >= 2 && l !== 1) L(l === 2 ? 'M18 66 Q50 72 82 66' : 'M12 92 Q30 86 50 92 Q70 86 88 92', P.trim, 2.6);
+    if (P.t >= 3 && l === 1) star(50, 50, 8, P.trim, P.glow ? P.col : '');
+    E(50, 14, 7, 6, P.t >= 3 ? GOLD : '#a8a090'); jewel(P, 50, 14, 3.6);
+  }
+
+  const SLOT = { head: HEAD, shoulders: SHOULDERS, chest: CHEST, gloves: GLOVES, belt: BELT, legs: LEGS };
+  function armorIcon(ctx, it, cls) {
+    const type = it.slot === 'back' ? 'cloth' : it.type === 'mail' ? 'leather' : it.type;
+    const fn = it.slot === 'back' ? cloak : SLOT[it.slot] && SLOT[it.slot][type];
+    if (!fn) return false;
+    g = ctx; const P = pal(it, cls);
+    g.save(); if (it.slot === 'belt') { g.translate(50, 50); g.scale(1.25, 1.25); g.translate(-50, -58); } fn(P); g.restore(); sparks(P); return true;
+  }
+
+  // ── the icon: the item, repainted ──
+  const hex = (r, gg, b) => '#' + [r, gg, b].map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+  const mk = n => { const c = document.createElement('canvas'); c.width = c.height = n; return c; };
+  const rnd = s => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+  function mainColour(cv) {   // the average of a drawing's most coloured pixels
+    const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let r = 0, gg = 0, b = 0, n = 0;
+    for (let i = 0; i < d.length; i += 16) if (d[i + 3] > 200) { const s = Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]); if (s > 40) { r += d[i] * s; gg += d[i + 1] * s; b += d[i + 2] * s; n += s; } }
+    return n ? hex(r / n, gg / n, b / n) : '#8a8f99';
+  }
+  function star4(c, x, y, r, col) { c.fillStyle = col; c.beginPath(); c.moveTo(x, y - r); c.lineTo(x + r * 0.25, y - r * 0.25); c.lineTo(x + r, y); c.lineTo(x + r * 0.25, y + r * 0.25); c.lineTo(x, y + r); c.lineTo(x - r * 0.25, y + r * 0.25); c.lineTo(x - r, y); c.lineTo(x - r * 0.25, y - r * 0.25); c.closePath(); c.fill(); }
+  const ARMOUR = ['head', 'shoulders', 'chest', 'gloves', 'belt', 'legs', 'back'];
+  function make(it, cls) {
+    const N = 256, keep = ctx;
+    // 1. the item alone, filling the square
+    const subC = mk(N), sc = subC.getContext('2d');
+    if (ARMOUR.includes(it.slot)) { sc.translate(N * 0.08, N * 0.08); sc.scale(N / 100 * 0.84, N / 100 * 0.84); armorIcon(sc, it, cls); }
+    else { const sub = mk(N), z = it.slot === 'weapon' ? 1.3 : 1.12; drawItem(sub.getContext('2d'), it, cls, N * z, N * z, 0, true); sc.drawImage(sub, -N * (z - 1) / 2, -N * (z - 1) / 2); }
+    ctx = keep;
+    const RC = (RARITY[it.rarity] || RARITY.uncommon).color, top = (RARITY[it.rarity] || {}).tier === 4;
+    const col = top && FX[it.fx] ? FX[it.fx] : mix(mainColour(subC), RC, 0.3);
+    // 2. lit from the upper left, with a rim of light on the upper-left edges and a shade on the lower-right ones
+    const lit = mk(N), l = lit.getContext('2d');
+    l.drawImage(subC, 0, 0);
+    l.globalCompositeOperation = 'soft-light'; const gr = l.createLinearGradient(0, 0, N, N); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.45, '#9a9a9a'); gr.addColorStop(1, '#000000'); l.fillStyle = gr; l.fillRect(0, 0, N, N);
+    l.globalCompositeOperation = 'destination-in'; l.drawImage(subC, 0, 0);
+    const edge = (dx, dy, colr, a) => { const e = mk(N), x = e.getContext('2d'); x.drawImage(subC, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = colr; x.fillRect(0, 0, N, N); x.globalCompositeOperation = 'destination-out'; x.drawImage(subC, dx, dy); l.globalCompositeOperation = 'source-atop'; l.globalAlpha = a; l.drawImage(e, 0, 0); l.globalAlpha = 1; };
+    edge(3, 3, '#ffffff', 0.55); edge(-4, -4, '#000000', 0.45);
+    const out = mk(N), o = out.getContext('2d'); o.drawImage(subC, 0, 0); o.globalCompositeOperation = 'source-in'; o.fillStyle = '#0b0907'; o.fillRect(0, 0, N, N);
+    // 3. the icon: background, shadow and outline, the item, sparks, a vignette and the frame
+    const cv = mk(N), c = cv.getContext('2d'); c.scale(N / 100, N / 100);
+    const bg = c.createRadialGradient(44, 40, 3, 50, 50, 74); bg.addColorStop(0, mix(col, '#2a241e', 0.5)); bg.addColorStop(0.55, mix(col, '#17140f', 0.85)); bg.addColorStop(1, '#060504'); c.fillStyle = bg; c.fillRect(0, 0, 100, 100);
+    c.save(); c.globalAlpha = 0.07; c.fillStyle = '#fff'; for (let i = 0; i < 360; i++) c.fillRect(rnd(i + 1) * 100, rnd(i + 99) * 100, 0.5 + rnd(i + 7), 0.5 + rnd(i + 3)); c.restore();
+    if (top) { const h = c.createRadialGradient(50, 50, 4, 50, 50, 46); h.addColorStop(0, col + '66'); h.addColorStop(1, col + '00'); c.fillStyle = h; c.fillRect(0, 0, 100, 100); }
+    c.save(); c.shadowColor = 'rgba(0,0,0,.8)'; c.shadowBlur = 6 * N / 100; c.shadowOffsetX = 2.5 * N / 100; c.shadowOffsetY = 3.5 * N / 100;
+    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-0.7, -0.7], [0.7, 0.7], [0.7, -0.7], [-0.7, 0.7]]) c.drawImage(out, dx * 1.1, dy * 1.1, 100, 100);
+    c.restore();
+    c.drawImage(lit, 0, 0, 100, 100);
+    if (top) { c.save(); c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 6; i++) star4(c, 12 + rnd(i * 3 + (it.style || 0)) * 76, 10 + rnd(i * 5 + 2) * 76, 1.4 + rnd(i) * 2.2, mix(col, '#ffffff', 0.45)); c.restore(); }
+    const v = c.createRadialGradient(50, 50, 38, 50, 50, 72); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.7)'); c.fillStyle = v; c.fillRect(0, 0, 100, 100);
+    c.lineWidth = 6; c.strokeStyle = '#0a0908'; c.strokeRect(3, 3, 94, 94);
+    c.lineWidth = 3; const fg = c.createLinearGradient(0, 0, 100, 100); fg.addColorStop(0, mix(RC, '#ffffff', 0.35)); fg.addColorStop(0.5, RC); fg.addColorStop(1, mix(RC, '#000000', 0.45)); c.strokeStyle = fg; c.strokeRect(2.5, 2.5, 95, 95);
+    c.lineWidth = 1; c.strokeStyle = 'rgba(255,255,255,.18)'; c.strokeRect(6.5, 6.5, 87, 87);
+    return cv;
+  }
+  const made = new Map();
+  function itemIcon(it, cls) {
+    const key = [it.slot, it.type, it.rarity, it.style, it.tint, it.fx, cls].join('|');
+    let cv = made.get(key);
+    if (!cv) { if (made.size > 400) made.clear(); cv = make(it, cls); made.set(key, cv); }
+    return cv;
+  }
+  // the icon in a box w × h (a square as big as fits, in the middle); bare: without the Unique or Mythic aura
+  function drawItemIcon(c, it, cls, w, h, t, bare) {
+    const s = Math.min(w, h), x = (w - s) / 2, y = (h - s) / 2, R = RARITY[it.rarity] || {};
+    const uq = !bare && it.rarity === 'unique', aura = !bare && (it.rarity === 'mythic' || uq) && FX[it.fx];
+    if (uq) uniqueAura(c, w, h, t || 0, true);
+    if (aura) mythicAura(c, it, w, h, t || 0, true);
+    c.save(); c.imageSmoothingQuality = 'high'; c.drawImage(itemIcon(it, cls), x, y, s, s); c.restore();
+    if (R.tier === 4 && FX[it.fx] && t) { const keep = ctx; ctx = c; c.save(); c.beginPath(); c.rect(x + s * 0.07, y + s * 0.07, s * 0.86, s * 0.86); c.clip(); c.translate(x, y); c.scale(s / 100, s / 100); sparkle(it.fx, 50, 90, 70, 72, 6, t, 3); c.restore(); ctx = keep; }
+    if (aura) mythicAura(c, it, w, h, t || 0, false);
+    if (uq) uniqueAura(c, w, h, t || 0, false);
+  }
+  // a canvas element px wide showing the icon, sharp on any screen
+  function iconEl(it, cls, px, className) {
+    const cv = document.createElement('canvas'), k = Math.min(3, Math.max(1, window.devicePixelRatio || 1)), n = Math.round(px * k);
+    cv.width = cv.height = n; cv.style.width = cv.style.height = px + 'px'; if (className) cv.className = className;
+    const c = cv.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(itemIcon(it, cls), 0, 0, n, n); return cv;
+  }
+  return { itemIcon, drawItemIcon, iconEl };
+})();
+const { itemIcon, drawItemIcon, iconEl } = ICON;
+
 // ───────────────────────── skill icons ─────────────────────────
 // One picture per skill, under the skill's id. Each is drawn in a 64 × 64 box with the origin in the middle;
 // drawSkillIcon(c, id, size) paints it size wide with its top left corner at the origin of c.
@@ -4218,6 +5376,7 @@ function drawMounted(c, d, M, pose = {}) {
 const ACH = [
   { id: 'boss',   name: 'Boss Hunter',     text: 'bosses beaten',              steps: [100, 500, 1500, 4000], titles: { 3: 'the Bossbane', 4: 'the Unending' } },
   { id: 'raid',   name: 'Raider',          text: 'raid clears',                steps: [1, 10, 25, 60],        titles: { 3: 'Raidwarden', 4: 'the Raidborn' } },
+  { id: 'farm',   name: 'Harrowfield',     text: 'Harrowfield Farm clears',    steps: [1, 5, 15, 30],         titles: { 4: 'the Harvester' } },
   { id: 'wyrm',   name: 'Wyrmhollow',      text: 'Wyrmhollow clears',          steps: [1, 5, 15, 30],         titles: { 4: 'Wyrmslayer' } },
   { id: 'cath',   name: 'Cathedral',       text: 'Cathedral clears',           steps: [1, 5, 15, 30],         titles: { 4: 'the Choirbreaker' } },
   { id: 'delve',  name: 'Delver',          text: 'dungeon rooms beaten',       steps: [25, 150, 500, 1500],   titles: { 4: 'the Deep Delver' } },
@@ -4225,14 +5384,16 @@ const ACH = [
   { id: 'brawl',  name: 'Brawler',         text: 'brawls won',                 steps: [5, 25, 75, 200],       titles: { 4: 'Last One Standing' } },
   { id: 'ambush', name: 'Ambush Breaker',  text: 'ambushes beaten',            steps: [10, 50, 150, 400],     titles: { 4: 'the Unsurprised' } },
   { id: 'trial',  name: 'Tested',          text: 'strength trials fought',     steps: [5, 25, 60, 150],       titles: { 4: 'the Tested' } },
+  { id: 'moon',   name: 'Moonbreaker',     text: 'Hungering Moons slain',      steps: [1, 3, 6, 10],          titles: { 1: 'Moonbreaker', 4: 'the Moon-Eater' } },
   { id: 'quest',  name: 'Errand Runner',   text: 'daily quests done',          steps: [10, 50, 200, 500],     titles: { 4: 'Friend of the Inn' } },
   { id: 'dmg',    name: 'Heavy Hitter',    text: 'damage done',                steps: [1e6, 1e7, 1e8, 1e9],   titles: { 4: 'Worldbreaker' } },
   { id: 'heal',   name: 'Lifebinder',      text: 'healing done',               steps: [5e5, 5e6, 5e7, 5e8],   titles: { 4: 'the Lifebinder' } },
   { id: 'fall',   name: 'Floor Inspector', text: 'times fallen in a fight',    steps: [50, 250, 1000, 3000],  titles: { 4: 'Floor Inspector' } },
   { id: 'days',   name: 'Old Guard',       text: 'streams joined',             steps: [10, 30, 100, 250],     titles: { 3: 'the Regular', 4: 'Old Guard' } },
   { id: 'myth',   name: "Fortune's Pet",   text: 'Mythic or Unique items won', steps: [1, 5, 15, 40],         titles: { 4: 'the Fortunate' } },
-  { id: 'lv60',   name: 'Many Faces',      text: `heroes at level ${MAX_LEVEL}`, steps: [1, 2, 3, 5],         titles: { 4: 'the Many-Faced' },
-    state: d => [d].concat(Array.isArray(d.alts) ? d.alts : []).filter(h => h && h.cls && h.level >= MAX_LEVEL).length },
+  // Many Faces has three steps, not four: heroes at level `level` (55; the id is still lv60 so counts already saved carry on)
+  { id: 'lv60',   name: 'Many Faces',      text: 'heroes at level 55',         steps: [1, 2, 3],              titles: { 3: 'the Many-Faced' }, level: 55,
+    state: d => [d].concat(Array.isArray(d.alts) ? d.alts : []).filter(h => h && h.cls && h.level >= 55).length },
   { id: 'mounts', name: 'Stablemaster',    text: 'mounts owned',               steps: [2, 4, 6, 8],           titles: { 4: 'Stablemaster' },
     state: d => (Array.isArray(d.mounts) ? d.mounts.filter(k => MOUNTS[k]).length : 0) },
 ];
@@ -4240,7 +5401,7 @@ const ROMAN = ['', 'I', 'II', 'III', 'IV'];
 const ACH_BY = {}; for (const X of ACH) ACH_BY[X.id] = X;
 const titleKey = t => t.toLowerCase().replace(/^the /, '').replace(/[^a-z]/g, '');   // 'the Deep Delver' → 'deepdelver', as in !title deepdelver
 // The frame around a title, 1 to 4: Bronze for a step III title, Silver for step IV, and these, the hardest, higher.
-const TITLE_TIER = { deepdelver: 3, blademaster: 3, lastonestanding: 3, unsurprised: 3, lifebinder: 3, unending: 4, raidborn: 4, worldbreaker: 4, oldguard: 4 };
+const TITLE_TIER = { manyfaced: 2, deepdelver: 3, blademaster: 3, lastonestanding: 3, unsurprised: 3, lifebinder: 3, unending: 4, raidborn: 4, worldbreaker: 4, oldguard: 4 };
 const TITLES = {};   // key → { key, name, A, step, tier }
 for (const X of ACH) for (const k of Object.keys(X.titles)) { const key = titleKey(X.titles[k]); TITLES[key] = { key, name: X.titles[k], A: X, step: +k, tier: TITLE_TIER[key] || (+k >= 4 ? 2 : 1) }; }
 const TITLE_FRAMES = [null,
@@ -4273,12 +5434,47 @@ function drawTitle(c, text, x, y, tier, t = 0) {   // a title in its frame, cent
   c.restore();
 }
 const achValue = (d, X) => { const v = +((d && d.ach) || {})[X.id] || 0; return X.state && d ? Math.max(v, X.state(d)) : v; };
-const achStep = (X, v) => X.steps.filter(n => v >= n).length;   // 0 to 4
+const achStep = (X, v) => X.steps.filter(n => v >= n).length;   // 0 to the number of steps (4; Many Faces 3)
 const achTitles = d => Object.values(TITLES).filter(T => achStep(T.A, achValue(d, T.A)) >= T.step);   // the ones earned
 const wornTitle = d => (d && d.title && TITLES[d.title] ? TITLES[d.title].name : '');   // checked when it is put on: earned steps never go back
 
-window.ChatRaidArt = { ACH, ACH_BY, ROMAN, TITLES, TITLE_FRAMES, drawTitle, titleKey, achValue, achStep, achTitles, wornTitle, RAID_SETS, SET_SLOTS, SET_HIT, SET_COLOR, SET_AT, SET_PROC, raidSetFor, setPieceName, setCount, setOf, skillSlots, beats, sellPrice, buyPrice, goldOf, ITEM_SLOTS, slotsFor, SLOT_WEIGHT, HASTE_CAP, HIT_CAP, MISS, RINGS, CLOAKS, SKILLS, SKILL_UNLOCKS, skillStat, skillList, activeSkills, autoSkills, drawSkillIcon,
-  RACES, RACE_KEYS, CLASSES, CLASS_KEYS, SLOTS, SLOT_NAMES, ICONS, RARITY, RARITY_KEYS, MAX_LEVEL, xpNeed, typeLabel, gearPower, itemLevel, heroItemLevel, itemKey, allItems, ownedCopy, itemsFor, itemReq, itemLines, fillTip, STATS, rollStats, itemStats, mainStat, statLine, statsOf, heroHeight, shade,
+// ───────────────────────── web page pictures ─────────────────────────
+// Used by the hero page and the Hall of Fame: a hero's portrait, on its mount M if it has one, and the aura of a tooltip.
+function paintHero(cv, d, ts, M) {
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+  if (!d) return;
+  if (M) {   // in the saddle: the mount sets the size
+    const z = M.z || 1, tall = Math.max(mountRaise(M, d) + heroHeight(d), M.wing ? (M.legH + 2 * M.bh + 48) * z : 0) + (M.fly || 0) + 26, wide = (2 * M.bx + ({ drake: 100, raptor: 76 }[M.kind] || 56)) * z;   // tail to snout, wings up
+    const s = Math.min(2.6, (cv.height - 40) / tall, (cv.width - 12) / wide);
+    ctx.translate(cv.width / 2, cv.height - 30);
+    ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(0, 4, (M.bx * z + 14) * s, 12, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.scale(s, s);
+    drawMounted(ctx, d, M, { t: ts / 1000, noPet: true });
+    return;
+  }
+  // tall heroes in big hats are drawn a little smaller so nothing is cut off
+  const pet = !!(d.gear && d.gear.pet), big = !!(d.gear && d.gear.special) && !['warrior', 'paladin', 'rogue'].includes(d.cls);   // room beside it for its pet, or for what its special item is
+  const s = Math.min(big ? 2.3 : pet ? 2.55 : 3, (cv.height - 44) / (heroHeight(d) + (big && d.cls === 'priest' ? 44 : 32)));
+  ctx.translate(cv.width / 2 - 8 + (big ? (d.cls === 'priest' ? 10 : 22) * s : pet ? 9 * s : 0), cv.height - 34);
+  ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(0, 4, 26 * RACES[d.race].w * s, 14, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.scale(s, s);
+  drawHero(ctx, d, { t: ts / 1000 });
+}
+// A Unique's or an elemental Mythic's aura goes on its tooltip box (cv, over the text), not behind the picture: a faint glow
+// under the text, the frame and sparks brighter. True when the item has one, so the picture is drawn without it.
+function tipAura(cv, tip, it, ts) {
+  const on = hasAura(it); cv.classList.toggle('hidden', !on); if (!on) return false;
+  const k = devicePixelRatio || 1, w = tip.offsetWidth, h = tip.offsetHeight, pw = Math.round(w * k), ph = Math.round(h * k);
+  if (!w || !h) return true;
+  if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
+  const f = cv.getContext('2d'); f.setTransform(1, 0, 0, 1, 0, 0); f.clearRect(0, 0, pw, ph); f.setTransform(k, 0, 0, k, 0, 0);
+  f.globalAlpha = 0.3; itemAura(f, it, w, h, ts / 1000, true); f.globalAlpha = 0.8; itemAura(f, it, w, h, ts / 1000, false); f.globalAlpha = 1;
+  return true;
+}
+
+window.ChatRaidArt = { paintHero, tipAura, ACH, ACH_BY, ROMAN, TITLES, TITLE_FRAMES, drawTitle, titleKey, achValue, achStep, achTitles, wornTitle, RAID_SETS, SET_SLOTS, SET_HIT, SET_COLOR, SET_AT, SET_PROC, raidSetFor, setPieceName, setCount, setOf, skillSlots, beats, sellPrice, buyPrice, SHOP_SEASON, SHOP_FREE, SHOP_KEYS, DAY_MS, seasonDay, shopTier, shopNextTier, tierTop, backOdds, shopKeyCount, shopKeyHas, MBOX, goldOf, ITEM_SLOTS, slotsFor, SLOT_WEIGHT, HASTE_CAP, HIT_CAP, MISS, RINGS, CLOAKS, SKILLS, SKILL_UNLOCKS, skillStat, skillList, activeSkills, autoSkills, drawSkillIcon,
+  RACES, RACE_KEYS, CLASSES, CLASS_KEYS, SLOTS, SLOT_NAMES, ICONS, RARITY, RARITY_KEYS, MAX_LEVEL, xpNeed, typeLabel, gearPower, itemLevel, heroItemLevel, itemKey, allItems, ownedCopy, itemsFor, itemReq, itemLines, fillTip, STATS, rollStats, itemStats, STAT_K, pct1, mainStat, statLine, statsOf, heroHeight, shade,
   starterName, BODIES, HAIR_STYLES, HAIR_COLORS, BEARDS, EYES, MARKS, DYES, BUILDS, HEIGHTS, FACES, FEATURE, FEATURE_SIZES, ACCESSORIES, ACCENTS, PET_DATA, PET_KINDS, petsOf, petBuff, makePet, SPECIAL_CLASS, SPECIAL_DATA, SPECIAL_KINDS, SPECIAL_RAR, specialsOf, specialBuff, makeSpecial, drawCompanion: (c, it, t, seed, p) => { ctx = c; return drawCompanion(it, t, seed, p); }, HEAD_SIZES, JAWS, EYE_SHAPES, BROWS, NOSES, RAGS, RAG_STYLES, FEET,
-  LOOK_FIELDS, defaultLook, lookOf, relook, encodeLook, decodeLook, drawHero, drawCat, drawItem, itemAura, hasAura, UNIQUES, MOUNTS, MOUNT_IDS, mountRaise, mountBob, mountLean, drawMount: (c, ...a) => { ctx = c; return drawMount(...a); }, drawMounted, FX, TINTS, BASE_CRIT, CRIT_CAP, CRIT_MULT, CDMG_CAP, ARMOR_CAP, SPEED_CAP, WEAPON_NAMES, ARMOR_NAMES, TRINKETS };
+  LOOK_FIELDS, defaultLook, lookOf, relook, encodeLook, decodeLook, drawHero, drawCat, drawItem, drawItemIcon, itemIcon, iconEl, itemAura, hasAura, UNIQUES, MOON_GEAR, MOON_COLOR, moonGear, MOUNTS, MOUNT_IDS, mountRaise, mountBob, mountLean, drawMount: (c, ...a) => { ctx = c; return drawMount(...a); }, drawMounted, FX, TINTS, BASE_CRIT, CRIT_CAP, CRIT_MULT, CDMG_CAP, ARMOR_CAP, SPEED_CAP, POWER_CAP, SPELL_K, ALTAR_RARITIES, altarOK, ELEMENTALS, ENCH_TIERS, ENCH_ON, ENCHANTS, ENCH_START, enchOf, enchFits, enchParts, enchColor, EFFECTS, EFFECT_KIND, effectOf, WEAPON_NAMES, ARMOR_NAMES, TRINKETS };
 })();

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chat Raid — Hall of Fame</title>
+<link rel="stylesheet" href="panel.css?v=20261219p">
+<style>
+.hheroes { margin: 0 0 8px; }
+.hheroes button b { font-weight: 700; }
+/* the Hall of Fame: the top list of a past season on the left, the viewer's own best hero of that season on the right */
+body:not(.ext) .wrap.hwrap, .wrap.hwrap { max-width: 900px; width: auto; margin: 0 auto; }
+.hhead { display: flex; align-items: baseline; gap: 4px 14px; flex-wrap: wrap; margin-bottom: 4px; }
+.hhead h1 { font-size: 22px; }
+.hhead a { color: var(--text2); text-decoration: none; font-size: 13px; }
+.hhead a:hover { color: #fff; }
+#hwhen { margin: 0 0 8px; }
+#hseasons { margin-bottom: 8px; }
+.hgrid { display: grid; gap: 10px; align-items: start; }
+@media (min-width: 800px) { .hgrid { grid-template-columns: minmax(0, 1fr) 350px; } }
+.hgrid h2, .hgrid h3 { margin: 0 0 6px; font: 700 15px var(--head); color: var(--gold); letter-spacing: .5px; }
+/* first, second and third, on steps of their own height */
+.podium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; align-items: end; margin: 10px 0 8px; }
+.pod { padding: 0; background: none; border: none; color: inherit; text-align: center; line-height: 1.25; border-radius: 8px; }
+.pod:hover { background: rgba(255,255,255,.05); }
+.pod canvas { display: block; margin: 0 auto -6px; width: 100%; max-width: 150px; aspect-ratio: 300 / 380; }
+.pod .step { display: block; position: relative; padding: 5px 4px 6px; border: 1px solid var(--c); border-radius: 8px 8px 4px 4px;
+  background: linear-gradient(color-mix(in srgb, var(--c) 30%, var(--card2)), var(--card2)); }
+.pod .place { display: block; font: 700 20px/1.1 var(--head); color: var(--c); }
+.pod .pn { display: block; font-weight: 700; overflow-wrap: anywhere; }
+.pod .ps { display: block; font-size: 11.5px; line-height: 1.2; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pod .pv { display: block; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.pod .pv small { font-weight: 400; color: var(--text3); }
+.p1 { --c: #ffcc4d; } .p2 { --c: #cfd6e2; } .p3 { --c: #d08a4a; }
+.pod .pv small { display: inline-block; }
+.p1 .step { padding-bottom: 26px; } .p2 .step { padding-bottom: 14px; }
+.pod.me .pn { text-decoration: underline; text-underline-offset: 3px; }
+.hrank { margin: 2px 0 0; text-align: center; font-size: 13px; color: var(--text2); }
+.hrank b { color: var(--gold); }
+.hilvl { text-align: center; margin: 6px 0 0; font: 700 22px var(--head); color: var(--gold); }
+.hilvl small { font: 400 12.5px var(--body); color: var(--text2); margin-left: 4px; }
+.hport { width: 150px; height: 190px; max-width: 100%; background: radial-gradient(ellipse at 50% 75%, rgba(255,255,255,.10), rgba(0,0,0,0) 65%); }
+#hfind { display: flex; gap: 4px; margin-bottom: 8px; }
+#hfind input { flex: 1; min-width: 0; background: var(--well); color: #fff; border: 1px solid var(--edge2); border-radius: 5px; padding: 6px 8px; font: inherit; }
+#hfind input:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+#hmore { margin-top: 8px; }
+</style>
+</head>
+<body>
+<div class="wrap hwrap">
+  <nav class="navtabs" aria-label="Pages"><a id="hback" href="index.html"><span class="ico">⚔️ </span>Hero</a><a id="hrealm" href="index.html#realm"><span class="ico">👑 </span>Realm</a><a id="haltar" href="index.html#altar"><span class="ico">🔥 </span>Sacrifice</a><a id="hench" href="index.html#ench"><span class="ico">✨ </span>Enchant</a><a id="hbest" href="bestiary.html"><span class="ico">📖 </span>Wiki</a><a href="hall.html" aria-current="page"><span class="ico">🏆 </span>Hall<span class="long"> of Fame</span></a></nav>
+  <div class="hhead"><h1>Hall of Fame</h1></div>
+  <div id="hseasons" class="seg hidden" role="group" aria-label="Season"></div>
+  <p id="hwhen" class="dim"></p>
+  <div id="hnote" class="note hidden" role="status"></div>
+  <div class="hgrid">
+    <section id="htop" class="card" aria-label="Top heroes"></section>
+    <section id="hmine" class="card" aria-label="Your best hero">
+      <h2 id="hmtitle">Your best hero</h2>
+      <form id="hfind">
+        <input id="hwho" placeholder="Your Twitch name" autocomplete="off" spellcheck="false" aria-label="Twitch name">
+        <button type="submit">Find</button>
+      </form>
+      <div id="hbody"></div>
+    </section>
+  </div>
+</div>
+
+<dialog id="hsheet" class="sheet" aria-labelledby="hstitle">
+  <div class="sheetin">
+    <div class="sheethead">
+      <h2 id="hstitle"></h2>
+      <button id="hsclose" type="button">Close</button>
+    </div>
+    <div id="hsbody"></div>
+  </div>
+</dialog>
+
+<script src="config.js?v=20261219p"></script>
+<script src="heroart.js?v=20261219p"></script>
+<script src="hall.js?v=20261219p"></script>
+</body>
+</html>
