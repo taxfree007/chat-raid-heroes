@@ -87,6 +87,7 @@ function words(e) {
   for (const S of e.stages || []) for (const m of S.moves) w.push(m.name);
   if (e.kind === 'world') w.push('moon world boss');
   for (const id of e.lastOf || []) w.push(dungeon(id).name);
+  for (const s of e.own || []) w.push(SLOT_NAME[s], 'loot');
   if (e.raid) w.push(raidOf(e).name);
   if (e.kind === 'trash') w.push(RAIDS[trashRaid(e)].name);
   return w.filter(Boolean).join(' ').toLowerCase();
@@ -96,8 +97,8 @@ function words(e) {
 let filter = 'all';
 function drawFilters() {
   const box = $('bfilt'); box.textContent = '';
-  for (const g of [{ id: 'all', name: 'All' }].concat(GROUPS)) {
-    const b = el('button', 'chip' + (filter === g.id ? ' on' : ''), g.id === 'all' ? 'All' : g.name.replace(' bosses', ''));
+  for (const g of [{ id: 'all', name: 'All' }, { id: 'loot', name: 'Loot', color: RAR.legendary.color }].concat(GROUPS)) {
+    const b = el('button', 'chip' + (filter === g.id ? ' on' : ''), g.id === 'all' ? 'All' : g.id === 'loot' ? '💰 Loot' : g.name.replace(' bosses', ''));
     b.type = 'button'; b.setAttribute('aria-pressed', filter === g.id ? 'true' : 'false');
     if (g.color) b.style.setProperty('--c', g.color);
     b.addEventListener('click', () => { filter = g.id; drawFilters(); drawList(); });
@@ -120,6 +121,7 @@ function card(e) {
 }
 function drawList() {
   const box = $('blist'), q = $('bsearch').value.trim().toLowerCase(); box.textContent = '';
+  if (filter === 'loot') return drawLoot(box, q);
   let shown = 0;
   for (const g of GROUPS) {
     if (filter !== 'all' && filter !== g.id) continue;
@@ -225,8 +227,119 @@ function lootBoss(box, e) {
       para(box, 'In a random room its Legendary and Mythic items often burn with its element.' + (e.tier >= 3 ? ' Hard and Mythic bosses drop one item more than the others.' : ''));
     } else para(box, `Legendary and Mythic items often burn with its element, ${EL[e.element][1].toLowerCase()}.` + (e.tier >= 3 ? ' Hard and Mythic bosses drop one item more than the others.' : ''));
   }
+  if (e.own) ownLoot(box, e);
+  if (e.group === 'raid' && e.last && !e.starter) raidSets(box);
   elemBoss(box, e);
   para(box, 'Now and then it also drops a special item for one of the classes that fought it' + (e.group === 'easy' ? '.' : ', more often the harder the boss.'), 'btext dim');
+}
+// ── Season 1: the loot pools, drawn with the hero page's item art (heroart.js) ──
+// A last boss's own pieces look the same every time: game.js BOSS_LOOK picks the colour from its name and the shape
+// from its name and the slot (lootSeed), and the name is "<boss>'s <the Legendary shape's name>".
+const SLOT_NAME = { weapon: 'Weapon', head: 'Helmet', shoulders: 'Shoulders', chest: 'Chest', back: 'Cloak', gloves: 'Gloves', belt: 'Belt', legs: 'Legs', ring: 'Ring', trinket: 'Trinket' };
+const SLOT_ORDER = Object.keys(SLOT_NAME);
+const lootSeed = str => { let h = 7; for (const c of str) h = (h * 31 + c.charCodeAt(0)) % 100003; return h; };
+const ART = !!(A.iconEl && A.CLASSES && A.WEAPON_NAMES && A.ARMOR_NAMES && A.RINGS && A.CLOAKS && A.TRINKETS && A.TINTS);
+const className = k => A.CLASSES[k].name;
+function ownForms(e, slot) {   // every form one of its pieces can take: [{ name, it, cls, who: [class keys] }]
+  if (!ART) return [];
+  const style = lootSeed(e.id + ':' + slot) % (slot === 'weapon' ? 2 : 3), tint = lootSeed(e.id) % A.TINTS.length;
+  const form = (type, names, who) => ({ name: `${e.name}'s ${names[2][style]}`, it: { slot, type, rarity: 'legendary', style, tint, fx: e.element }, cls: who[0], who });
+  const all = Object.keys(A.CLASSES);
+  if (slot === 'weapon') return Object.keys(A.WEAPON_NAMES).map(t => form(t, A.WEAPON_NAMES[t], all.filter(k => A.CLASSES[k].weapons.includes(t)))).filter(f => f.who.length);
+  if (slot === 'ring') return [form('ring', A.RINGS, all)];
+  if (slot === 'trinket') return [form('trinket', A.TRINKETS, all)];
+  if (slot === 'back') return [form('cloak', A.CLOAKS, all)];
+  return ['plate', 'leather', 'cloth'].map(t => form(t, A.ARMOR_NAMES[t][slot], all.filter(k => A.CLASSES[k].armor === t))).filter(f => f.who.length);
+}
+const whoText = who => (who.length === Object.keys(A.CLASSES).length ? 'Every class' : list(who.map(className)));
+function itemTile(it, cls, name, who, color) {   // an icon with its name and who can use it
+  const f = el('div', 'bitem');
+  f.appendChild(A.iconEl(it, cls, 48, 'bitic'));
+  const t = el('div', 'bittx'), n = el('div', 'bitn', name); n.style.color = color || RAR.legendary.color;
+  t.appendChild(n); if (who) t.appendChild(el('div', 'bitw', who)); f.appendChild(t);
+  return f;
+}
+function ownLoot(box, e) {   // its own pieces, slot by slot, in every form they drop in
+  if (!ART) return;
+  const wrap = el('div', 'bown');
+  for (const slot of e.own) {
+    const row = el('div', 'bownrow'); row.appendChild(el('div', 'bownslot', SLOT_NAME[slot]));
+    const forms = el('div', 'bownforms');
+    for (const f of ownForms(e, slot)) forms.appendChild(itemTile(f.it, f.cls, f.name, whoText(f.who)));
+    row.appendChild(forms); wrap.appendChild(row);
+  }
+  box.appendChild(wrap);
+  para(box, 'Legendary or Mythic, never lower. A Mythic one shines brighter and has more on it. Each hero gets the form their class can use.', 'btext dim');
+}
+function raidSets(box) {   // the raid sets: only a big raid's last boss drops their pieces
+  if (!ART || !A.RAID_SETS) return;
+  const all = Object.keys(A.CLASSES);
+  for (const [id, S] of Object.entries(A.RAID_SETS)) {
+    const who = all.filter(k => A.CLASSES[k].armor === S.armor);
+    box.appendChild(el('h3', 'bsub', `${S.name} · ${whoText(who)}`));
+    const forms = el('div', 'bownforms');
+    for (const slot of A.SET_SLOTS) forms.appendChild(itemTile({ slot, type: S.armor, rarity: 'mythic', style: S.style, tint: S.tint, fx: S.fx, set: id }, who[0], A.setPieceName(id, slot), '', A.SET_COLOR));
+    box.appendChild(forms);
+    para(box, S.bonus.map((b, i) => `${A.SET_AT[i]} pieces: ${b}`).join(' '), 'btext dim');
+  }
+}
+function moonLoot(box, e) {   // Morrowmaw's own treasures
+  if (!ART || !A.MOON_GEAR) return;
+  const forms = el('div', 'bownforms'), all = Object.keys(A.CLASSES);
+  for (const [id, G] of Object.entries(A.MOON_GEAR)) {
+    if (G.pet) continue;
+    const who = all.filter(k => A.CLASSES[k].stat === G.stat && (G.slot === 'weapon' ? A.CLASSES[k].weapons.includes(G.type) : A.CLASSES[k].armor === G.type));
+    forms.appendChild(itemTile({ slot: G.slot, type: G.type, rarity: 'mythic', style: G.style, tint: G.tint, fx: G.fx, moon: id }, who[0] || all[0], G.name, whoText(who), RAR.mythic.color));
+  }
+  box.appendChild(forms);
+}
+// The Loot view: every place with loot of its own, and what it drops, to find where a piece comes from
+let lootSlot = '';
+function drawLoot(box, q) {
+  if (!ART) { box.appendChild(el('p', 'dim', 'The item pictures could not load. Open a boss to read what it drops.')); return; }
+  para(box, 'The last boss of every dungeon, and of Harrowfield Farm, drops Legendary and Mythic pieces of its own, always in the same slots. Pick a slot to see where it drops, or click a boss for more.', 'btext dim');
+  const chipsRow = el('div', 'bfilt');
+  for (const s of [''].concat(SLOT_ORDER)) {
+    const b = el('button', 'chip' + (lootSlot === s ? ' on' : ''), s ? SLOT_NAME[s] : 'Every slot'); b.type = 'button';
+    b.setAttribute('aria-pressed', lootSlot === s ? 'true' : 'false'); b.style.setProperty('--c', RAR.legendary.color);
+    b.addEventListener('click', () => { lootSlot = s; drawList(); });
+    chipsRow.appendChild(b);
+  }
+  box.appendChild(chipsRow);
+  const runs = B.dungeons.map(D => ({ name: D.name, sub: `${R.KINDS[D.kind] ? R.KINDS[D.kind].name : D.kind} dungeon · ${place(D.place).name}`, kind: D.kind, boss: B.bosses.find(b => b.id === D.last) }))
+    .concat(B.bosses.filter(b => b.starter && b.own).map(b => ({ name: 'Harrowfield Farm', sub: `the starter raid · ${CFG.raid0Min}–${CFG.raid0Max} heroes`, kind: 'raid', boss: b })));
+  const KIND_NAMES = { short: 'Short dungeons', medium: 'Medium dungeons', long: 'Long dungeons', deep: 'Deep dungeons', raid: 'Raid' };
+  let shown = 0;
+  for (const k of Object.keys(KIND_NAMES)) {
+    const rows = runs.filter(r => r.kind === k && r.boss && r.boss.own && (!lootSlot || r.boss.own.includes(lootSlot))
+      && (!q || q.split(/\s+/).every(w => [r.name, r.sub, r.boss.name, ...r.boss.own.map(s => SLOT_NAME[s])].join(' ').toLowerCase().includes(w))));
+    if (!rows.length) continue;
+    const h = el('h2', 'bgrp', KIND_NAMES[k]); h.style.setProperty('--c', k === 'raid' ? '#ff9a6a' : (DIFF[{ short: 'easy', medium: 'medium', long: 'hard', deep: 'mythic' }[k]] || {}).color); box.appendChild(h);
+    for (const r of rows) {
+      const row = el('button', 'blrow'); row.type = 'button'; row.addEventListener('click', () => open(r.boss.id));
+      const head = el('div', 'blhead');
+      if (r.boss.img) { const im = el('img', 'blpic'); im.src = 'bestiary/' + r.boss.img; im.alt = ''; im.loading = 'lazy'; head.appendChild(im); }
+      const tx = el('div'); tx.appendChild(el('div', 'bname', r.name)); tx.appendChild(el('div', 'btitle', `${r.sub} · last boss ${r.boss.name}`));
+      const m = el('div', 'bmeta'); m.appendChild(elChip(r.boss.element)); tx.appendChild(m);
+      head.appendChild(tx); row.appendChild(head);
+      const items = el('div', 'blitems');
+      for (const s of SLOT_ORDER.filter(s => r.boss.own.includes(s))) {
+        const f = ownForms(r.boss, s)[0], cell = el('div', 'blit' + (lootSlot && lootSlot !== s ? ' off' : ''));
+        cell.appendChild(A.iconEl(f.it, f.cls, 46, 'bitic')); cell.appendChild(el('div', 'blslot', SLOT_NAME[s]));
+        cell.title = ownForms(r.boss, s).map(x => `${x.name} (${whoText(x.who)})`).join('\n');
+        items.appendChild(cell);
+      }
+      row.appendChild(items); box.appendChild(row); shown++;
+    }
+  }
+  if (!shown) box.appendChild(el('p', 'dim', 'Nothing by that name. Try a dungeon, a boss or a slot.'));
+  const more = el('p', 'btext dim'); more.append('Every other boss drops random loot of its difficulty. The big raids\' last bosses drop the raid sets, and the Hungering Moon drops treasures of its own: open ');
+  for (const [i, id] of ['dravaxis', 'vaelsorrow', 'morrowmaw'].entries()) {
+    const E = ENTRIES.find(x => x.id === id); if (!E) continue;
+    if (i) more.append(i === 2 ? ' or ' : ', ');
+    const a = el('a', '', E.name); a.href = '#' + E.id; a.addEventListener('click', ev => { ev.preventDefault(); open(E.id); }); more.append(a);
+  }
+  more.append('.'); box.appendChild(more);
 }
 // Season 1: Morrowmaw, the Hungering Moon (game.js: WB, WB_LOOT, MOON_GEAR in heroart.js)
 function worldBoss(box, e) {
@@ -251,6 +364,7 @@ function worldBoss(box, e) {
   p.append(el('i', '', list(pieces.map(G => G.name))), ')');
   if (pet) p.append(' and ', el('i', '', pet.name), ', the only Unique pet');
   p.append('. Only ones a hero of that try can use come up.');
+  moonLoot(box, e);
   names(box, e);
 }
 const STILL = matchMedia('(prefers-reduced-motion: reduce)');   // no moving pictures for people who turned motion off

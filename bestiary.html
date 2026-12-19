@@ -56,6 +56,23 @@ body:not(.ext) .wrap.bwrap, .wrap.bwrap { max-width: 1000px; width: auto; margin
 .bloot-l { font-size: 12px; color: var(--text3); margin-bottom: 3px; }
 .bbar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; border: 1px solid #000; }
 .bleg { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 3px; font-size: 12px; color: var(--text2); }
+.bown { margin: 6px 0 4px; display: grid; gap: 6px; }
+.bownrow { display: grid; grid-template-columns: 76px 1fr; gap: 6px; align-items: start; border-top: 1px solid var(--edge3); padding-top: 6px; }
+.bownslot { font: 700 12.5px var(--head); color: var(--text2); padding-top: 14px; }
+.bownforms { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 5px; margin: 4px 0; }
+.bitem { display: flex; gap: 7px; align-items: center; background: rgba(0,0,0,.28); border: 1px solid var(--edge3); border-radius: 7px; padding: 4px 6px 4px 4px; }
+.bitic { flex: none; border-radius: 6px; }
+.bitn { font: 700 12.5px var(--head); line-height: 1.2; }
+.bitw { font-size: 11.5px; color: var(--text3); line-height: 1.25; margin-top: 1px; }
+.blrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; margin: 0 0 6px; padding: 6px 8px; border-radius: 9px;
+  background: linear-gradient(var(--card1), var(--card2)); border: 1px solid var(--edge2); box-shadow: inset 0 0 18px rgba(0,0,0,.5); }
+.blrow:hover { background: linear-gradient(var(--card1), var(--card2)); border-color: var(--gold); }
+.blhead { display: flex; align-items: center; gap: 8px; min-width: 220px; flex: 1; }
+.blpic { width: 64px; height: 56px; object-fit: contain; flex: none; }
+.blitems { display: flex; gap: 6px; flex-wrap: wrap; }
+.blit { display: flex; flex-direction: column; align-items: center; width: 58px; }
+.blit.off { opacity: .28; }
+.blslot { font-size: 11px; color: var(--text2); margin-top: 1px; }
 @media (max-width: 420px) { .bgrid { grid-template-columns: repeat(2, 1fr); } .bpic { height: 96px; } .bpic img { max-height: 96px; } }
 </style>
 </head>
@@ -80,7 +97,9 @@ body:not(.ext) .wrap.bwrap, .wrap.bwrap { max-width: 1000px; width: auto; margin
 </dialog>
 
 <script src="config.js?v=20261219s"></script>
+<script src="legacy.js?v=20261219s"></script>
+<script src="heroart.js?v=20261219s"></script>
 <script src="bestiary-data.js?v=20261219s"></script>
-<script src="bestiary.js?v=20261219s"></script>
+<script src="bestiary.js?v=20261219t"></script>
 </body>
 </html>
