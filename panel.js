@@ -392,7 +392,8 @@ function setTab(t) {
   for (const b of document.querySelectorAll('#navtabs [data-tab]')) { if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
   if (tab !== 'hero') arrange.setOn(false);   // Arrange is for the hero tab's columns
   const want = tab === 'hero' ? '' : '#' + tab;
-  if (location.hash !== want) history.replaceState(null, '', location.pathname + location.search + want);
+  // not while Twitch's login is in the address: takeToken reads it first, then takes it out itself
+  if (location.hash !== want && !/(^#|&)(access_token|error)=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search + want);
   if (tab === 'shop') setTimeout(() => { hideHover(); drawShop(); });
   if (tab === 'altar') setTimeout(() => { hideHover(); drawAltar(); });   // (after the page's code has all been read)
   if (tab === 'ench') setTimeout(() => { hideHover(); drawEnch(); });
