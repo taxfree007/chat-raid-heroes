@@ -154,7 +154,7 @@ const arrange = (() => {
     try { const L = JSON.parse(localStorage.getItem(LAYOUT_KEY) || 'null'); if (L && L.v === 1) return L; } catch (e) { /* no storage */ }
     return null;
   }
-  const blank = () => ({ v: 1, mode: 'cols', L: [], R: [], M: [], off: [], pos: {}, F: [] });
+  const blank = () => ({ v: 1, mode: 'cols', L: [], R: [], M: [], off: [], pos: {}, F: [], topLeft: 1 });
   const sideAt = id => (home[id] === 'M' && holders[id] && !holders[id].fixed);   // a middle box that may stand in a side column
   // ⇄ on Search and settings: middle → left → right → middle (only the middle where the sides sit under the page)
   function swap(h) {
@@ -176,7 +176,7 @@ const arrange = (() => {
     } else state.F = [...layer.children].map(h => h.dataset.box);
     state.off = Object.keys(holders).filter(id => holders[id].classList.contains('off'));
     state.min = Object.keys(holders).filter(id => holders[id].classList.contains('min'));
-    state.auto = [...autoMid];
+    state.auto = [...autoMid]; state.topLeft = 1;
     try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(state)); } catch (e) { /* no storage */ }
     $('layreset').classList.remove('hidden');
   }
@@ -194,7 +194,12 @@ const arrange = (() => {
   }
   // the columns: a saved order first; boxes it does not know (added to the page later) go to the end of their usual side
   function placeCols() {
-    const ok = state && Array.isArray(state.L) && Array.isArray(state.R), placed = new Set();
+    // Search and settings starts at the top of the left column on a wide screen, so the hero sheet stands at the top
+    // of the middle. A layout saved before that (no topLeft) gets it moved there once; after that it stays where put.
+    const topLeft = sideOK() && holders.topbar && !(state && state.topLeft);
+    if (topLeft && state && Array.isArray(state.L)) { state.M = (state.M || []).filter(id => id !== 'topbar'); state.L = ['topbar'].concat(state.L.filter(id => id !== 'topbar')); state.R = (state.R || []).filter(id => id !== 'topbar'); state.topLeft = 1; try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(state)); } catch (e) { /* no storage */ } }
+    if (topLeft && !state) { cols.L.prepend(holders.topbar); }
+    const ok = state && Array.isArray(state.L) && Array.isArray(state.R), placed = new Set(topLeft && !state ? ['topbar'] : []);
     for (const k of ['L', 'R']) for (const id of ok ? state[k] : []) if (holders[id] && (home[id] !== 'M' || (sideAt(id) && sideOK())) && !placed.has(id)) { cols[k].appendChild(holders[id]); placed.add(id); }
     // the middle: its saved order; a middle box not in it (one kept in a side column on a wider screen) goes back to its usual place
     const ids = BOXES.map(B => B[0]), mid = (state && Array.isArray(state.M) ? state.M : []).filter(id => holders[id] && home[id] === 'M' && !placed.has(id));
@@ -202,6 +207,7 @@ const arrange = (() => {
     for (const id of mid) { cols.M.appendChild(holders[id]); placed.add(id); }
     for (const [id] of BOXES) if (holders[id] && !placed.has(id)) { cols[home[id]].appendChild(holders[id]); placed.add(id); }
     for (const id in holders) { holders[id].removeAttribute('style'); holders[id].classList.remove('sized'); }
+    if (holders.topbar && holders.topbar.parentNode === cols.L) cols.L.classList.remove('hidden');   // the left column shows at once when the search is in it
   }
   // free places are kept from the middle of the page (where the hero sheet is), so they hold on a wider or narrower
   // screen; a box that would end up off the side is pulled back in
@@ -562,9 +568,10 @@ async function load(fresh) {
       setShop(has ? local.shop && Object.assign({ minutes: 30 }, local.shop) : { at: Date.now() - 11 * 60000, minutes: 30, items: SAMPLE_SHOP });
       setSeason(has ? local.seasonAt > 0 && { at: local.seasonAt } : { at: Date.now() - 4.4 * A.DAY_MS });   // the samples: day 5, the box is up
       setBox(has ? local.seasonAt > 0 && { opens: local.seasonAt + (A.MBOX.day - 1) * A.DAY_MS, hours: A.MBOX.hours, min: A.MBOX.min, extend: A.MBOX.extend, at: Date.now(),
+        day: local.box && local.box.day > 0 ? local.box.day : A.seasonDay(local.seasonAt), next: local.box ? 0 : boxNextAt(local.seasonAt, local.boxLast),
         n: local.box ? local.box.n : 0, left: local.box ? local.box.left : 0, bids: local.box && local.box.bids ? local.box.bids.length : 0,
         top: local.box && local.box.bids && local.box.bids.length ? local.box.bids.slice().sort((p, q) => q.gold - p.gold || p.t - q.t)[0] : null, last: local.boxLast || null, wins: local.boxWins || [] }
-        : { opens: Date.now() - 1.4 * A.DAY_MS, hours: 3, min: 10, extend: 2, at: Date.now(), n: 6, left: 84 * 60000, bids: 3, top: { name: 'Mirela', login: 'mirela', gold: 42 },
+        : { opens: Date.now() - 4.4 * A.DAY_MS, hours: 3, min: 10, extend: 2, at: Date.now(), day: 5, next: 0, n: 6, left: 84 * 60000, bids: 3, top: { name: 'Mirela', login: 'mirela', gold: 42 },
           last: SAMPLE_BOX_WINS[0], wins: SAMPLE_BOX_WINS });
       setQuests(has ? local.quests && Object.assign({ items: 35 }, local.quests) : { at: 1, until: Date.now() + 5.4 * 3600e3, items: 35, list: [{ id: 'chat', n: 10, text: 'Chat 10 times' }, { id: 'boss', n: 3, text: 'Beat 3 bosses' }, { id: 'ambush', n: 2, text: 'Beat 2 ambushes' }] });
       if (!has && chars.thunk) chars.thunk.quest = { at: 1, n: [10, 1, 0] };
@@ -1145,6 +1152,28 @@ function setShop(s) { shop = s && s.at > 0 && s.minutes > 0 && Array.isArray(s.i
 function setSeason(s) { season = s && s.at > 0 ? s : null; }
 function setBox(b) { mbox = b && b.opens > 0 && b.at > 0 ? b : null; }
 const seasonNowDay = () => A.seasonDay(season ? season.at : 0, Date.now());
+// today's box is done (one a day): when the next one opens, from the save itself (the game sends it as box.next)
+const boxNextAt = (at, last) => { const d = A.boxDay(at, last); return at > 0 && d >= A.seasonDay(at, Date.now()) ? at + d * A.DAY_MS : 0; };
+// the odds bar over the sign: the running box's odds (it keeps those of the day it opened), else the next box's
+function drawOdds(day, label) {
+  const box = $('mboxodds'); box.textContent = '';
+  const odds = A.boxOdds(day), keys = Object.keys(odds).filter(k => odds[k] > 0 && A.RARITY[k]);
+  const head = el('div', 'ohead'); head.appendChild(el('b', '', label));
+  head.appendChild(el('span', '', day >= A.MBOX.full ? 'The best odds of the season' : `Day ${day} of the season · better every day`)); box.appendChild(head);
+  const bar = el('div', 'obar'); bar.setAttribute('role', 'img');
+  bar.setAttribute('aria-label', keys.map(k => `${A.RARITY[k].name} ${odds[k]}%`).join(', '));
+  for (const k of keys) {
+    const s = el('div', 'oseg', odds[k] >= 8 ? odds[k] + '%' : ''); s.style.flex = `0 0 ${odds[k]}%`; s.style.backgroundColor = A.RARITY[k].color;
+    s.title = `${A.RARITY[k].name}: ${odds[k]}%`; bar.appendChild(s);
+  }
+  box.appendChild(bar);
+  const keyRow = el('div', 'okeys'); keyRow.setAttribute('aria-hidden', 'true');
+  for (const k of keys) {
+    const e = el('span', 'okey'), dot = el('i'); dot.style.background = A.RARITY[k].color; e.style.setProperty('--c', A.RARITY[k].color);
+    e.appendChild(dot); e.appendChild(document.createTextNode(A.RARITY[k].name + ' ')); e.appendChild(el('b', '', odds[k] + '%')); keyRow.appendChild(e);
+  }
+  box.appendChild(keyRow);
+}
 const shopLeft = () => shop.at + shop.minutes * 60000 - Date.now();   // ms until the next items
 const shopShut = () => shopLeft() < -300000;   // the game fills it on time while it runs; well past that, it is not running
 const shopper = () => (me ? findHero(me) : remembered());
@@ -1267,8 +1296,13 @@ function drawBox() {
   $('mbox').classList.toggle('locked', !open);
   st.textContent = '';
   const line = (text, cls) => st.appendChild(el('p', cls || '', text));
+  const today = seasonNowDay(), next = !live && mbox.next > now;
+  if (!open) drawOdds(A.MBOX.day, 'First box odds');
+  else if (live) drawOdds(mbox.day > 0 ? mbox.day : today, mbox.day > 0 && mbox.day < today ? `Box ${mbox.n} odds` : "Today's odds");
+  else drawOdds(next ? today + 1 : today, next ? "Tomorrow's odds" : "Today's odds");
   if (!open) line(`Opens on day ${A.MBOX.day} of the season, in ${hm(mbox.opens - now)}.`, 'big');
-  else if (!live) line('The first box comes as soon as the stream is on.', 'big');
+  else if (next) line(`Today's box is opened. The next one comes in ${hm(mbox.next - now)}.`, 'big');
+  else if (!live) line(mbox.n > 0 || mbox.last ? "Today's box comes as soon as the stream is on." : 'The first box comes as soon as the stream is on.', 'big');
   else {
     const p = el('p', 'big');
     p.appendChild(el('span', 'num', `Box ${mbox.n}`));

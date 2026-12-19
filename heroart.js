@@ -320,11 +320,21 @@ const backOdds = odds => {   // the back room: Uncommon's share goes to Rare
 };
 const shopKeyCount = (d, K) => { const X = ACH_BY[K.ach]; return X ? achValue(d, X) : +((d && d.ach) || {})[K.ach] || 0; };
 const shopKeyHas = (d, K) => !!d && shopKeyCount(d, K) >= K.n;
-// The Mystery Box (Season 1): one box at a time, from day `day` of the season on. Viewers offer gold for it (at least
+// The Mystery Box (Season 1): one box a day, from day `day` of the season on. Viewers offer gold for it (at least
 // `min`, and more than the highest offer); after `hours` of stream time the highest offer wins and only the winner
 // pays. A new highest offer in the last `extend` minutes puts the clock back to `extend` minutes, so nobody can snipe
-// it. What is inside is one random item made for the winner's hero, every rarity in `odds` as likely as the next.
-const MBOX = { day: 4, hours: 3, min: 10, extend: 2, odds: { uncommon: 20, rare: 20, epic: 20, legendary: 20, mythic: 20 } };
+// it. The next box waits for the next day of the season. What is inside is one random item made for the winner's hero:
+// boxOdds(day) gives the chances in %, `from` on day 1 growing a little every day up to `to` on day `full` and after.
+const MBOX = { day: 1, hours: 3, min: 10, extend: 2, full: 28,
+  from: { uncommon: 60, rare: 30, epic: 5, legendary: 4, mythic: 1 }, to: { uncommon: 15, rare: 30, epic: 30, legendary: 18, mythic: 7 } };
+const boxOdds = day => {   // whole percents that add up to 100
+  const t = Math.max(0, Math.min(1, ((day || 1) - 1) / (MBOX.full - 1))), keys = Object.keys(MBOX.from);
+  const raw = keys.map(k => MBOX.from[k] + (MBOX.to[k] - MBOX.from[k]) * t), whole = raw.map(Math.floor);
+  let left = 100 - whole.reduce((a, b) => a + b, 0);
+  raw.map((v, i) => [v - whole[i], i]).sort((p, q) => q[0] - p[0]).forEach(([, i]) => { if (left > 0) { whole[i]++; left--; } });
+  const out = {}; keys.forEach((k, i) => { out[k] = whole[i]; }); return out;
+};
+const boxDay = (at, last) => (last && last.n > 0 ? (last.day > 0 ? last.day : seasonDay(at, last.at)) : 0);   // the season day of the last box (0: none yet)
 const goldOf = c => Math.max(0, Math.floor(+(c && c.gold)) || 0);   // a viewer's gold: one purse for all their heroes
 const itemReq = it => (it && RARITY[it.rarity] && RARITY[it.rarity].req) || 0;
 // An item described line by line, as the loot card and the hero page's item menu show it: { k: kind of line, text,
@@ -5559,7 +5569,7 @@ function tipAura(cv, tip, it, ts) {
   return true;
 }
 
-window.ChatRaidArt = { paintHero, tipAura, LEGACY, legacyOf, legacyT, legacyMark, sealTag, founderT, shownPet, gildOn, FOX_PET, FOX_ITEM, FOUNDER_LOOKS, ACH, ACH_BY, ROMAN, TITLES, TITLE_FRAMES, drawTitle, titleKey, achValue, achStep, achTitles, wornTitle, RAID_SETS, SET_SLOTS, SET_HIT, SET_COLOR, SET_AT, SET_PROC, raidSetFor, setPieceName, setCount, setOf, skillSlots, beats, sellPrice, buyPrice, SHOP_SEASON, SHOP_FREE, SHOP_KEYS, DAY_MS, seasonDay, shopTier, shopNextTier, tierTop, backOdds, shopKeyCount, shopKeyHas, MBOX, goldOf, ITEM_SLOTS, slotsFor, SLOT_WEIGHT, HASTE_CAP, HIT_CAP, MISS, RINGS, CLOAKS, SKILLS, SKILL_UNLOCKS, skillStat, skillList, activeSkills, autoSkills, drawSkillIcon,
+window.ChatRaidArt = { paintHero, tipAura, LEGACY, legacyOf, legacyT, legacyMark, sealTag, founderT, shownPet, gildOn, FOX_PET, FOX_ITEM, FOUNDER_LOOKS, ACH, ACH_BY, ROMAN, TITLES, TITLE_FRAMES, drawTitle, titleKey, achValue, achStep, achTitles, wornTitle, RAID_SETS, SET_SLOTS, SET_HIT, SET_COLOR, SET_AT, SET_PROC, raidSetFor, setPieceName, setCount, setOf, skillSlots, beats, sellPrice, buyPrice, SHOP_SEASON, SHOP_FREE, SHOP_KEYS, DAY_MS, seasonDay, shopTier, shopNextTier, tierTop, backOdds, shopKeyCount, shopKeyHas, MBOX, boxOdds, boxDay, goldOf, ITEM_SLOTS, slotsFor, SLOT_WEIGHT, HASTE_CAP, HIT_CAP, MISS, RINGS, CLOAKS, SKILLS, SKILL_UNLOCKS, skillStat, skillList, activeSkills, autoSkills, drawSkillIcon,
   RACES, RACE_KEYS, CLASSES, CLASS_KEYS, SLOTS, SLOT_NAMES, ICONS, RARITY, RARITY_KEYS, MAX_LEVEL, xpNeed, typeLabel, gearPower, itemLevel, heroItemLevel, itemKey, allItems, ownedCopy, itemsFor, itemReq, itemLines, fillTip, STATS, rollStats, itemStats, STAT_K, pct1, mainStat, statLine, statsOf, heroHeight, shade,
   starterName, BODIES, HAIR_STYLES, HAIR_COLORS, BEARDS, EYES, MARKS, DYES, BUILDS, HEIGHTS, FACES, FEATURE, FEATURE_SIZES, ACCESSORIES, ACCENTS, PET_DATA, PET_KINDS, petsOf, petBuff, makePet, SPECIAL_CLASS, SPECIAL_DATA, SPECIAL_KINDS, SPECIAL_RAR, specialsOf, specialBuff, makeSpecial, drawCompanion: (c, it, t, seed, p) => { ctx = c; return drawCompanion(it, t, seed, p); }, HEAD_SIZES, JAWS, EYE_SHAPES, BROWS, NOSES, RAGS, RAG_STYLES, FEET,
   LOOK_FIELDS, defaultLook, lookOf, relook, encodeLook, decodeLook, drawHero, drawCat, drawItem, drawItemIcon, itemIcon, iconEl, itemAura, hasAura, UNIQUES, MOON_GEAR, MOON_COLOR, moonGear, MOUNTS, MOUNT_IDS, mountRaise, mountBob, mountLean, drawMount: (c, ...a) => { ctx = c; return drawMount(...a); }, drawMounted, FX, TINTS, BASE_CRIT, CRIT_CAP, CRIT_MULT, CDMG_CAP, ARMOR_CAP, SPEED_CAP, POWER_CAP, SPELL_K, ALTAR_RARITIES, altarOK, ELEMENTALS, ENCH_TIERS, ENCH_ON, ENCHANTS, ENCH_START, enchOf, enchFits, enchParts, enchColor, EFFECTS, EFFECT_KIND, effectOf, WEAPON_NAMES, ARMOR_NAMES, TRINKETS };
