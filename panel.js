@@ -489,7 +489,7 @@ function dataUrl() {
 const valid = c => !!(c && A.RACES[c.race] && A.CLASSES[c.cls] && typeof c.name === 'string' && c.gear && typeof c.gear === 'object');
 function setChars(obj) {
   chars = {};
-  for (const k of Object.keys(obj || {})) if (valid(obj[k])) chars[k.toLowerCase()] = obj[k];
+  for (const k of Object.keys(obj || {})) if (valid(obj[k])) { chars[k.toLowerCase()] = obj[k]; A.legacyMark(k, obj[k]); }   // a beta founder's rewards on each of their heroes
 }
 // A viewer's record is the hero they play; their other heroes wait in its "alts" list at their own number, and
 // "slot" is the number of the one in play (see game.js).
@@ -724,6 +724,7 @@ function showHero(login, slot, focus) {
 
   $('hname').textContent = d.name; $('hname').style.color = K.color;
   const tt = A.TITLES[chars[login].title]; $('httl').textContent = ''; if (tt) $('httl').appendChild(titleTag(tt)); $('httl').classList.toggle('hidden', !tt);   // a viewer's title, on every one of their heroes
+  const seals = A.legacyOf(login); $('hseal').textContent = ''; for (const L of seals) $('hseal').appendChild(A.sealTag(L, true)); $('hseal').classList.toggle('hidden', !seals.length);
   $('hsub').textContent = (list.length > 1 ? `Hero ${h.n + 1} · ` : '') + titleOf(d);
   $('hgold').textContent = `🪙 ${fmt(A.goldOf(chars[login]))} gold`;
   $('colL').textContent = ''; $('colR').textContent = ''; $('colM').textContent = '';
@@ -963,12 +964,12 @@ const titleTag = T => el('span', 'tf tf' + T.tier, T.name);   // a title in its 
 const achNum = n => (n >= 1e9 ? +(n / 1e9).toFixed(1) + 'B' : n >= 1e6 ? +(n / 1e6).toFixed(1) + 'M' : n >= 1e5 ? Math.round(n / 1e3) + 'k' : fmt(n));
 function drawAch(login) {
   if (aKey !== login) { aKey = login; aPick = ''; }
-  const c = chars[login], who = c.name, got = new Set(A.achTitles(c).map(t => t.key));
+  const c = chars[login], who = c.name, got = new Set(A.achTitles(c).map(t => t.key)), titles = Object.values(A.TITLES).filter(T => !T.legacy || got.has(T.key));   // a legacy title shows only to those who have it
   const steps = A.ACH.reduce((p, X) => p + A.achStep(X, A.achValue(c, X)), 0);
   $('atitle').textContent = `${who}'s achievements`;
-  $('aintro').textContent = `${steps} of ${A.ACH.reduce((p, X) => p + X.steps.length, 0)} steps · ${got.size} of ${Object.keys(A.TITLES).length} titles`;
+  $('aintro').textContent = `${steps} of ${A.ACH.reduce((p, X) => p + X.steps.length, 0)} steps · ${got.size} of ${titles.length} titles`;
   const tl = $('atls'); tl.textContent = '';
-  for (const T of Object.values(A.TITLES)) {
+  for (const T of titles) {
     const has = got.has(T.key), on = has && c.title === T.key;
     const b = el('button', 'atl' + (has ? ' got' : ' off') + (on ? ' on' : '') + (aPick === T.key ? ' sel' : '')); b.type = 'button'; b.appendChild(titleTag(T));
     b.setAttribute('aria-pressed', aPick === T.key ? 'true' : 'false');
@@ -978,7 +979,7 @@ function drawAch(login) {
   }
   const T = aPick && A.TITLES[aPick]; let cmd = '', text = '';
   if (T) {
-    const need = `${T.A.name} ${A.ROMAN[T.step]}: ${achNum(T.A.steps[T.step - 1])} ${T.A.text}`, frame = `a ${A.TITLE_FRAMES[T.tier].name} frame`;
+    const need = T.legacy ? T.need : `${T.A.name} ${A.ROMAN[T.step]}: ${achNum(T.A.steps[T.step - 1])} ${T.A.text}`, frame = `a ${A.TITLE_FRAMES[T.tier].name} frame`;
     if (!got.has(T.key)) text = `${T.name}, in ${frame}, comes with ${need}.`;
     else if (c.title === T.key) { cmd = '!title off'; text = `${who} wears ${T.name} over the name on stream (from ${need}). This command takes it off.`; }
     else { cmd = '!title ' + T.key; text = `${who} earned ${T.name} with ${need}. Send this in stream chat as ${who} to wear it over the name on stream, in ${frame}.`; }
@@ -1539,7 +1540,8 @@ function previewGear() {
   if (B.gear === 'mine' && mine) return mine.cls === B.cls ? mine.gear : {};
   return gearSet(B.gear, B.cls, B.style);
 }
-const previewHero = () => ({ name: '', race: B.race, cls: B.cls, level: 1, gear: previewGear(), look: B.look });
+const founderNow = () => A.legacyT(B.base || me);   // the beta rewards of the viewer the editor is for
+const previewHero = () => ({ name: '', race: B.race, cls: B.cls, level: 1, gear: previewGear(), look: B.look, founder: founderNow() });
 function openBuilder(login, slot) {
   B.base = login && chars[login] ? login : '';
   B.slot = B.base && slot >= 0 ? slot : -1;
@@ -1664,7 +1666,11 @@ function drawBuilder(focusKey) {
     } else if (B.tab === 3) {
     stepper('Accessory', A.ACCESSORIES, ...field('acc'));
     swatches('Accent', A.ACCENTS, ...field('accent'));
-    tip = 'Accent is the colour of face paint, tattoos, scarves, bows and headbands. Pets are loot now: they drop from bosses and have their own gear slot.';
+    const ft = founderNow();
+    if (ft & 2) segmented("Founder's Fox", A.FOUNDER_LOOKS.fpet.map((t, i) => [i, t]), ...field('fpet'));
+    if (ft & 4) segmented('Old-gold shimmer', A.FOUNDER_LOOKS.gild.map((t, i) => [i, t]), ...field('gild'));
+    tip = 'Accent is the colour of face paint, tattoos, scarves, bows and headbands. Pets are loot now: they drop from bosses and have their own gear slot.'
+      + (ft & 6 ? " Beta founders keep these for good: the fox stands in for the pet worn (that pet's buff stays) and the shimmer is old gold." : '');
     } else if (B.tab === 4) {
     stepper('Outfit', A.RAG_STYLES, ...field('ragStyle'));
     swatches('Cloth', A.RAGS.map(r => [r[0], r[1]]), ...field('rags'));
@@ -1706,7 +1712,7 @@ function randomise() {
   for (const [k, n] of A.LOOK_FIELDS) B.look[k] = pick(n);
   B.look.helm = 1;
   if (B.look.body === 1) B.look.beard = 0;
-  for (const [k, keep] of [['mark', 0.5], ['acc', 0.5], ['pet', 0], ['build', 0.5], ['height', 0.5], ['feature', 0.5], ['head', 0.4], ['streak', 0.3], ['jaw', 0.6], ['nose', 0.7], ['brows', 0.7]]) if (Math.random() > keep) B.look[k] = 0;
+  for (const [k, keep] of [['mark', 0.5], ['acc', 0.5], ['pet', 0], ['build', 0.5], ['height', 0.5], ['feature', 0.5], ['head', 0.4], ['streak', 0.3], ['jaw', 0.6], ['nose', 0.7], ['brows', 0.7], ['fpet', 0], ['gild', 0]]) if (Math.random() > keep) B.look[k] = 0;
   drawBuilder();
 }
 async function copyCommand(inputId, buttonId) {

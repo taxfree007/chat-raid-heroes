@@ -145,6 +145,7 @@ function fillCard(body, k, d) {   // one hero of player k, with the player's tot
   }
   const nm = el('div', 'hname', c.name); nm.style.color = K.color; body.appendChild(nm);
   const T = A.TITLES[c.title]; if (T) { const t = el('div', 'httl'); t.appendChild(el('span', 'tf tf' + T.tier, T.name)); body.appendChild(t); }
+  const seals = A.legacyOf(k); if (seals.length) { const w = el('div', 'hseal'); for (const L of seals) w.appendChild(A.sealTag(L)); body.appendChild(w); }   // a seal of every past season played (legacy.js)
   body.appendChild(el('div', 'hsub', titleOf(d)));
   const lv = el('div', 'hilvl', fmt(ilvl(d))); lv.appendChild(el('small', '', 'item level')); body.appendChild(lv);
   if (top) { const p = el('p', 'hrank'); p.append('Place ', el('b', '', String(n + 1)), ` of ${ranks.length} by ${ilvl(top.d) === ilvl(d) ? '' : 'best '}item level`); body.appendChild(p); }

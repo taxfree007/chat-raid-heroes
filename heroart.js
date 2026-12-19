@@ -446,6 +446,12 @@ const PET_DATA = {
     names: ['', '', '', '', '', 'Morrowling'],
     cols: [null, null, null, null, null, ['#eef0ff', '#8d93cf', '#9fe8ff']] },
 };
+// The Founder's Fox: the beta founders' pet (LEGACY, level 30 in the beta). It is a look, not an item: it stands in
+// for the pet worn, whose buff stays, or keeps the hero company when no pet is worn. look.fpet = 1 hides it.
+const FOX_PET = { name: "Founder's Fox", icon: '🦊', cols: [null, null, null, null, ['#c98f3a', '#fff0d2', '#ffd27a']] };
+const FOX_ITEM = { name: FOX_PET.name, slot: 'pet', type: 'fox', rarity: 'mythic', icon: FOX_PET.icon, stats: {}, look: true };
+const founderT = d => (d && +d.founder) || 0;   // the legacy rewards the game marked on a hero record (legacyMark)
+const shownPet = d => (founderT(d) & 2 && !lookOf(d).fpet ? FOX_ITEM : (d && d.gear && d.gear.pet) || null);   // the pet drawn beside a hero
 const PET_KINDS = Object.keys(PET_DATA), PET_ILVL = { uncommon: 10, rare: 20, epic: 30, legendary: 45, mythic: 60, unique: 75 };
 const petsOf = rarity => PET_KINDS.filter(k => PET_DATA[k].v[RARITY_KEYS.indexOf(rarity)] != null);   // the kinds a rarity has
 // What a pet item does: { type, kind, v, every, pvp, text, short, col }, or null for anything that is not a pet.
@@ -827,17 +833,20 @@ const FEET = ['Bare', 'Sandals', 'Boots', 'Wraps'];
 // [field, number of choices] in the order they are packed into a look code. 'pet' is not used any more (pets are items
 // since Dec 2026, see PET_DATA); it keeps its place so that old look codes still mean the same. look.body (0 male, 1 female) is packed separately.
 // New fields go at the end, and 0 must be their plain default.
+// fpet and gild only mean something to a beta founder (LEGACY): 0 shows the Founder's Fox and the old-gold shimmer.
+const FOUNDER_LOOKS = { fpet: ['Shown', 'Hidden'], gild: ['On', 'Off'] };
 const LOOK_FIELDS = [['skin', 8], ['hair', HAIR_STYLES.length], ['hairColor', HAIR_COLORS.length], ['beard', BEARDS.length],
   ['eyes', EYES.length], ['mark', MARKS.length], ['dye', DYES.length], ['helm', 2],
   ['build', BUILDS.length], ['height', HEIGHTS.length], ['face', FACES.length], ['feature', FEATURE_SIZES.length],
   ['acc', ACCESSORIES.length], ['accent', ACCENTS.length], ['pet', 9],
   ['head', HEAD_SIZES.length], ['jaw', JAWS.length], ['eyeShape', EYE_SHAPES.length], ['brows', BROWS.length], ['nose', NOSES.length],
-  ['streak', HAIR_COLORS.length + 1], ['rags', RAGS.length], ['ragStyle', RAG_STYLES.length], ['feet', FEET.length]];
+  ['streak', HAIR_COLORS.length + 1], ['rags', RAGS.length], ['ragStyle', RAG_STYLES.length], ['feet', FEET.length],
+  ['fpet', FOUNDER_LOOKS.fpet.length], ['gild', FOUNDER_LOOKS.gild.length]];
 function defaultLook(race, body) {
   const R = RACES[race], fem = body === 1;
   return { body: fem ? 1 : 0, skin: 0, hair: fem ? R.fhair : R.hair, hairColor: R.hairColor, beard: fem ? 0 : R.beard || 0, eyes: R.eyes || 0, mark: 0, dye: 0, helm: 1,
     build: 0, height: 0, face: 0, feature: 0, acc: 0, accent: 0, pet: 0,
-    head: 0, jaw: 0, eyeShape: 0, brows: 0, nose: 0, streak: 0, rags: 0, ragStyle: 0, feet: 0 };
+    head: 0, jaw: 0, eyeShape: 0, brows: 0, nose: 0, streak: 0, rags: 0, ragStyle: 0, feet: 0, fpet: 0, gild: 0 };
 }
 // The look actually drawn: saved choices where valid, race defaults for the rest.
 function lookOf(d) {
@@ -861,7 +870,7 @@ const checkOf = n => CHECK[(n % 31 * 7 + 13) % 31];
 const V1_FIELDS = [['skin', 5], ['hair', 15], ['hairColor', 14], ['beard', 7], ['eyes', 10], ['mark', 8], ['dye', 10], ['helm', 2],
   ['build', 3], ['height', 3], ['face', 6], ['feature', 3], ['acc', 7], ['accent', 10], ['pet', 5]], V1_LEN = 10;
 const CAPS = { skin: 12, hair: 40, hairColor: 28, beard: 20, eyes: 24, mark: 24, dye: 20, helm: 2, build: 8, height: 8, face: 14, feature: 6,
-  acc: 24, accent: 20, pet: 16, head: 6, jaw: 8, eyeShape: 12, brows: 10, nose: 10, streak: 30, rags: 14, ragStyle: 12, feet: 8 };
+  acc: 24, accent: 20, pet: 16, head: 6, jaw: 8, eyeShape: 12, brows: 10, nose: 10, streak: 30, rags: 14, ragStyle: 12, feet: 8, fpet: 2, gild: 2 };
 const V2_MIN = 12, V2_MAX = 26;   // characters before the check character
 function encodeLook(race, cls, look) {
   const L = lookOf({ race, look });
@@ -1539,7 +1548,7 @@ function drawRing(o, t, seed) {
 // stand in a pool of light, legendary and mythic ones glow and shed sparks. p.petAct (1 → 0) is a leap as it acts.
 const PET_SIZE = [0, 1.15, 1.25, 1.38, 1.55, 1.72, 1.8], PET_FLY = { owl: 4, bat: 6, dragon: 8, wisp: 8, phoenix: 4, moonling: 9 };
 function drawPet(it, x, t, seed, p, shY) {
-  const P = it && PET_DATA[it.type], n = P ? RARITY_KEYS.indexOf(it.rarity) + 1 : 0, C = n ? P.cols[n - 1] : null; if (!C) return;
+  const P = it && (it.type === 'fox' ? FOX_PET : PET_DATA[it.type]), n = P ? RARITY_KEYS.indexOf(it.rarity) + 1 : 0, C = n ? P.cols[n - 1] : null; if (!C) return;
   const [main, alt, glow] = C, kind = it.type, sc = PET_SIZE[n], fly = PET_FLY[kind], act = p.petAct || 0, ga = ctx.globalAlpha;
   const hop = p.moving && !fly ? Math.abs(Math.sin(t * 9 + seed + 1)) * 3 : 0, blink = Math.sin(t * 1.3 + seed) > 0.97;
   const dark = shade(main, -0.35), lite = shade(main, 0.35), eye = n >= 3 ? glow : '#1b1b1b', rim = p2sh(main, -0.48);
@@ -1736,6 +1745,24 @@ function drawPet(it, x, t, seed, p, shY) {
     for (let i = 0; i < 3; i++) { const a = t * 1.3 + seed + i * TAU / 3, sx = Math.cos(a) * (r + 4), sy = -2 + Math.sin(a) * 3, k = 0.9 + 0.5 * Math.sin(t * 5 + i);
       ctx.globalAlpha = ga * (Math.sin(a) > 0 ? 0.95 : 0.5); poly([sx, sy - 2 * k, sx + 0.5 * k, sy - 0.5 * k, sx + 2 * k, sy, sx + 0.5 * k, sy + 0.5 * k, sx, sy + 2 * k, sx - 0.5 * k, sy + 0.5 * k, sx - 2 * k, sy, sx - 0.5 * k, sy - 0.5 * k]); }
     ctx.restore();
+  } else if (kind === 'fox') {   // old gold, dark socks, a white-tipped brush of a tail and a little star on its brow
+    const sw = Math.sin(t * 2.6 + seed), ta = 0.78 + sw * 0.12, tx = -10.5, ty = -8.6 + sw * 0.4, ex = tx - Math.cos(ta) * 5, ey = ty - Math.sin(ta) * 5;
+    const legs = () => { p2R(-5, -3.2, 2.3, 3.2, 0.6); p2R(3.2, -3.2, 2.3, 3.2, 0.6); };
+    const ears = () => { p2P([3.4, -11.6, 3.9, -18, 7, -12.9]); p2P([7.4, -13.1, 10.2, -18, 10.4, -11.3]); };
+    const snout = () => p2P([8.6, -11, 13.6, -8.6, 8.4, -6.6]);
+    p2rim(() => { ctx.moveTo(tx + 7.4, ty); ctx.ellipse(tx, ty, 7.4, 3.5, ta, 0, TAU); }, rim); glowOff();   // the tail
+    p2fill(() => ctx.ellipse(tx, ty, 7.4, 3.5, ta, 0, TAU), p2lin(main, -17, -15, -4, -4, 0.3, -0.22));
+    p2fill(() => ctx.ellipse(ex, ey, 2.8, 2.2, ta, 0, TAU), p2rad(alt, ex, ey, 2.8, 0.2, -0.12));
+    p2rim(() => { legs(); p2E(0, -4.6, 7, 4.3); }, rim);
+    p2fill(legs, p2lin(dark, 0, -3.2, 0, 0, 0.2, -0.24)); p2fill(() => p2E(0, -4.6, 7, 4.3), p2rad(main, 0, -4.6, 7));
+    p2fill(() => p2E(4, -4.4, 2.8, 2.6), p2rad(alt, 4, -4.8, 2.8, 0.2, -0.12));   // a white chest
+    p2rim(() => { ears(); p2E(6.6, -9.6, 4.2, 4); snout(); }, rim, 0.95);
+    p2fill(ears, p2lin(main, 4, -18, 9, -11, 0.2, -0.24)); p2fill(() => { p2P([4.4, -12.4, 4.7, -16, 6.1, -13]); p2P([8, -13.1, 9.6, -16, 9.7, -12]); }, dark);
+    p2fill(() => p2E(6.6, -9.6, 4.2, 4), p2rad(main, 6.6, -9.6, 4.2));
+    p2fill(snout, p2lin(alt, 8.5, -11, 13, -6.6, 0.2, -0.18)); p2ball(13.4, -8.7, 0.9, '#231a18', 0.3);
+    p2fill(() => p2P([6.7, -14.6, 7.15, -13.55, 8.2, -13.1, 7.15, -12.65, 6.7, -11.6, 6.25, -12.65, 5.2, -13.1, 6.25, -13.55]), glow);   // the star
+    collar(2.8, -6.6, 5.2);
+    p2eye(5.6, -10.2, 1.1, glow, blink, 1); p2eye(8.6, -10.2, 1.1, glow, blink, 1);
   } else if (kind === 'phoenix') {
     const fl = Math.sin(t * 8 + seed) * 4, wf = p2sh(main, -0.25), wn = p2sh(main, -0.15);
     ctx.strokeStyle = p2sh(main, -0.5); ctx.lineWidth = 3.3; ctx.beginPath(); ctx.moveTo(-3, 2); ctx.quadraticCurveTo(-9, 4, -13, 10 + Math.sin(t * 5) * 2); ctx.stroke();
@@ -1756,6 +1783,33 @@ function drawPet(it, x, t, seed, p, shY) {
     for (let i = 0; i < 4; i++) { const a = t * 1.7 + seed + i * TAU / 4; ctx.globalAlpha = ga * (0.45 + 0.4 * Math.sin(a * 2)); circle(Math.cos(a) * 12, low - 7 + Math.sin(a) * 3.2, 1.1); }
     if (n >= 5) for (let i = 0; i < 6; i++) { const k = (t * 0.7 + i / 6 + hash(i + 3)) % 1; ctx.globalAlpha = ga * Math.sin(k * Math.PI) * 0.9; circle((hash(i * 7 + 1) - 0.5) * 22 + Math.sin(t * 3 + i) * 1.4, low - k * 20, 1.3 - k * 0.6); }
     ctx.restore();
+  }
+  ctx.restore();
+}
+// The old-gold shimmer of a beta founder (LEGACY): 'back' is a slow ring on the ground under the hero (w wide),
+// 'front' gold motes rising to h above the feet and a glint now and then. look.gild = 1 turns it off.
+const GILD = '#d9ae55', GILD_LITE = '#ffe7a8';
+const gildOn = d => !!(founderT(d) & 4) && !lookOf(d).gild;
+function founderGlow(d, t, seed, layer, w, h) {
+  if (!gildOn(d)) return;
+  const ga = ctx.globalAlpha; ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  if (layer === 'back') {
+    const rx = w * 0.62 + 9, ry = 4.2, pulse = 0.5 + 0.5 * Math.sin(t * 1.6 + seed);
+    ctx.strokeStyle = GILD; ctx.lineWidth = 1.1; ctx.globalAlpha = ga * (0.32 + 0.16 * pulse); ctx.beginPath(); ctx.ellipse(0, 1, rx, ry, 0, 0, TAU); ctx.stroke();
+    ctx.globalAlpha = ga * (0.16 + 0.1 * pulse); ctx.beginPath(); ctx.ellipse(0, 1, rx + 4, ry + 1.4, 0, 0, TAU); ctx.stroke();
+    ctx.fillStyle = GILD_LITE;
+    for (let i = 0; i < 8; i++) { const a = t * 0.5 + seed + i * TAU / 8, z = Math.sin(a); ctx.globalAlpha = ga * (0.35 + 0.3 * (z + 1) / 2); circle(Math.cos(a) * rx, 1 + z * ry, 0.9 + 0.35 * (z + 1)); }
+  } else {
+    ctx.shadowColor = GILD; ctx.shadowBlur = 4; ctx.fillStyle = GILD_LITE;
+    for (let i = 0; i < 6; i++) {
+      const k = (t * 0.28 + i / 6 + hash(i * 3 + 1)) % 1, x = (hash(i * 5 + 2) - 0.5) * (w * 1.3 + 14) + Math.sin(t * 1.4 + i * 2) * 2.2;
+      ctx.globalAlpha = ga * Math.sin(k * Math.PI) * 0.85; circle(x, -k * (h + 8), 1.25 - k * 0.45);
+    }
+    const g = Math.pow(Math.max(0, Math.sin(t * 0.9 + seed)), 14);   // a glint, every seven seconds
+    if (g > 0.02) {
+      const gx = (hash(Math.floor((t * 0.9 + seed) / TAU) + 7) - 0.5) * w, gy = -h * (0.45 + 0.3 * hash(Math.floor((t * 0.9 + seed) / TAU) + 11)), k = 2 + g * 3.5;
+      ctx.globalAlpha = ga * g; ctx.fillStyle = '#fff6d8'; poly([gx, gy - k, gx + 0.8, gy - 0.8, gx + k, gy, gx + 0.8, gy + 0.8, gx, gy + k, gx - 0.8, gy + 0.8, gx - k, gy, gx - 0.8, gy - 0.8]);
+    }
   }
   ctx.restore();
 }
@@ -2618,7 +2672,7 @@ function drawSpecialItem(it, t) {
 // The Druid's animal when it wears one of its special items; otherwise drawCat.
 function drawForm(c, d, pose, it) {
   ctx = c; const p = pose || {}, t = p.t || 0, seed = p.seed || 0, n = specN(it), C = specCols(it), k = (0.86 + 0.3 * RACES[d.race].h) * (0.92 + n * 0.06) * specLowK(it);
-  if (d.gear.pet && !p.noPet) drawPet(d.gear.pet, -46 * k, t, seed, p, -46 * k);
+  if (shownPet(d) && !p.noPet) drawPet(shownPet(d), -46 * k, t, seed, p, -46 * k);
   ctx.save(); ctx.scale(k, k); if (!p.noPet) specLight(n, C[2], 32, t, seed);
   drawBeast(it.type, C, n, { moving: p.moving, specAct: Math.max(p.lunge || 0, p.specAct || 0) }, t, seed); if (!p.noPet) specSparks(n, C[2], 60, 50, t, seed); ctx.restore();
 }
@@ -3894,9 +3948,10 @@ function drawGame(c, d, pose) {
   if (P.dead) { na = [0.25, 0.35, 1.2]; aim = 0; }
   const bw = F.sw * 2.15, H = fk(F, nSh[0], nSh[1], na[0], na[1]);
   // the pet and a special item stand behind the hero
+  if (!ONLY && !P.dead && !P.mounted) { O.setCtx(g); O.founderGlow(d, t, seed, 'back', bw, 0); }
   if (!ONLY && !P.noPet) {
     if (gear.special) { O.setCtx(g); O.specialBehind(gear.special, t, seed, P, bw, F.chest); }
-    if (gear.pet) { O.setCtx(g); O.drawPet(gear.pet, -bw / 2 - 5, t, seed, P, F.chest); }
+    const pet = O.shownPet(d); if (pet) { O.setCtx(g); O.drawPet(pet, -bw / 2 - 5, t, seed, P, F.chest); }
   }
   g = c; O.setCtx(c);
   g.save(); g.lineCap = 'round';
@@ -3987,13 +4042,14 @@ function drawGame(c, d, pose) {
     gate('body');
   }
   if (gear.special && !ONLY && !P.noPet) { O.setCtx(g); O.specialFront(gear.special, t, seed, P, { bw, shY: F.chest, waistY: F.hip - 3, hx: F.hx + L * 10, handY: F.hy, hr, hy: headY, lunge: P.lunge || 0 }); }
+  if (!ONLY && !P.dead) { O.setCtx(g); O.founderGlow(d, t, seed, 'front', bw, -headY + hr); }
   g.restore();
   O.setCtx(c);
   return { x: headX + L * 10, y: headY, r: hr };
 }
 
 return { draw: drawGame };
-})({ A: { HAIR_STYLES, HAIR_COLORS, BEARDS, EYES, MARKS, DYES, BUILDS, HEIGHTS, FEATURE_SIZES, ACCESSORIES, ACCENTS, HEAD_SIZES, RAGS, RAG_STYLES, FEET, RACES, lookOf }, mix, METAL, CLASSES, itemLook, sparkle, rays, drawWeapon, drawTrinket, drawPet, specialBehind, specialFront, setCtx: c => { ctx = c; } });
+})({ A: { HAIR_STYLES, HAIR_COLORS, BEARDS, EYES, MARKS, DYES, BUILDS, HEIGHTS, FEATURE_SIZES, ACCESSORIES, ACCENTS, HEAD_SIZES, RAGS, RAG_STYLES, FEET, RACES, lookOf }, mix, METAL, CLASSES, itemLook, sparkle, rays, drawWeapon, drawTrinket, drawPet, specialBehind, specialFront, shownPet, founderGlow, setCtx: c => { ctx = c; } });
 
 // Draws a hero standing at (0,0) facing right. The caller positions, scales and flips the canvas.
 // pose: { t, moving, lunge, dead, seed, petAct, noPet (no pet and no special item), specAct, run, orbs, only, aim }
@@ -4017,9 +4073,11 @@ function drawCat(c, d, pose) {
   const R = RACES[d.race], L = lookOf(d), K = CLASSES[d.cls];
   const k = 0.8 + 0.3 * R.h, fur = mix(HAIR_COLORS[L.hairColor][1], '#2a2432', 0.45), dark = shade(fur, -0.4), light = shade(fur, 0.3);
   const band = DYES[L.dye][1] || K.color, run = t * 13 + seed, gait = p.moving ? Math.sin(run) : 0, breathe = p.moving ? 0 : Math.sin(t * 2.4 + seed);
-  if (d.gear && d.gear.pet && !p.noPet) drawPet(d.gear.pet, -44 * k, t, seed, p, -46 * k);
+  if (!p.dead && !p.mounted) founderGlow(d, t, seed, 'back', 52 * k, 0);
+  if (shownPet(d) && !p.noPet) drawPet(shownPet(d), -44 * k, t, seed, p, -46 * k);
   ctx.save(); ctx.scale(k, k);
   ctx.translate(lunge * 16, -Math.abs(gait) * 3 - lunge * 7); ctx.rotate(-lunge * 0.12);
+  if (!p.dead) { const a = ctx.globalAlpha; founderGlow(d, t, seed, 'front', 50, 46); ctx.globalAlpha = a; }
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   // the tail: a shaded stroke with a dark tip
   const sw = Math.sin(t * 3 + seed) * 5;
@@ -5361,8 +5419,9 @@ function drawMounted(c, d, M, pose = {}) {
   c.save(); ctx = c;
   if (M.fly) c.translate(0, -M.fly - Math.sin(t * 2.5 + seed) * 3);
   const bob = mountBob(M, t, !!pose.moving, seed), lean = mountLean(M, t, !!pose.moving, seed);   // the rider rides the stride
+  if (!pose.dead) founderGlow(d, t, seed, 'back', (2 * M.bx + 40) * (M.z || 1), 0);
   drawMount(M, 'back', t, !!pose.moving, seed, trim); c.save(); c.translate(0, bob - up); c.rotate(lean);
-  drawHero(c, d, Object.assign({}, pose, { moving: false }));
+  drawHero(c, d, Object.assign({}, pose, { moving: false, mounted: true }));
   c.restore(); ctx = c; drawMount(M, 'front', t, !!pose.moving, seed, trim);
   c.restore();
 }
@@ -5404,6 +5463,33 @@ const titleKey = t => t.toLowerCase().replace(/^the /, '').replace(/[^a-z]/g, ''
 const TITLE_TIER = { manyfaced: 2, deepdelver: 3, blademaster: 3, lastonestanding: 3, unsurprised: 3, lifebinder: 3, unending: 4, raidborn: 4, worldbreaker: 4, oldguard: 4 };
 const TITLES = {};   // key → { key, name, A, step, tier }
 for (const X of ACH) for (const k of Object.keys(X.titles)) { const key = titleKey(X.titles[k]); TITLES[key] = { key, name: X.titles[k], A: X, step: +k, tier: TITLE_TIER[key] || (+k >= 4 ? 2 : 1) }; }
+// ───────────────────────── legacy ─────────────────────────
+// Who played a past season, from legacy.js (window.CHAT_RAID_LEGACY), which no season wipes. The beta's founders have
+// t: 1 the title the Founder and the Beta seal, 2 the Founder's Fox, 4 the old-gold shimmer. legacyMark puts t on
+// every hero record of the viewer as d.founder, so anything that draws a hero can tell.
+const LEGACY = (typeof window !== 'undefined' && window.CHAT_RAID_LEGACY) || {};
+const legacyOf = login => { const k = String(login || '').toLowerCase(); return Object.keys(LEGACY).filter(s => LEGACY[s].players && LEGACY[s].players[k]).map(s => Object.assign({ season: s, seasonName: LEGACY[s].name, ended: LEGACY[s].ended }, LEGACY[s].players[k])); };
+const legacyT = login => { const B = LEGACY.beta, P = B && B.players && B.players[String(login || '').toLowerCase()]; return P ? P.t : 0; };
+function legacyMark(login, d) {
+  if (!d || typeof d !== 'object') return;
+  const t = legacyT(login);
+  for (const h of [d].concat(Array.isArray(d.alts) ? d.alts : [])) if (h && typeof h === 'object') { if (t) h.founder = t; else delete h.founder; }
+}
+// A past season's seal (legacy.js), for the hero page and the Hall of Fame: the beta's says Founder. full: with the best hero of that season and what it gave.
+function sealTag(L, full) {
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const beta = L.season === 'beta', K = CLASSES[L.cls], R = RACES[L.race], w = el('div', 'seal'), mark = el('i', '', beta ? 'β' : L.seasonName.slice(0, 1));
+  const gifts = ['the title the Founder'].concat(L.t & 2 ? ["the Founder's Fox"] : [], L.t & 4 ? ['the old-gold shimmer'] : []);
+  const hero = `Level ${L.level} ${R ? R.name + ' ' : ''}${K ? K.name : ''}`.trim(), when = new Date(L.ended + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  mark.setAttribute('aria-hidden', 'true'); w.appendChild(mark);
+  const txt = el('span'); txt.appendChild(el('b', '', beta ? 'Beta Founder' : L.seasonName));
+  if (full) txt.appendChild(el('small', '', ` · ${hero} in the ${beta ? 'beta' : L.seasonName}`));
+  w.appendChild(txt);
+  w.title = `Played the Chat Raid ${beta ? 'beta' : L.seasonName}, which ended on ${when}. Best hero: ${hero}.` + (beta ? ` Kept for good: ${gifts.join(', ').replace(/, ([^,]*)$/, ' and $1')}.` : '');
+  w.setAttribute('aria-label', w.title);
+  return w;
+}
+TITLES.founder = { key: 'founder', name: 'the Founder', A: null, step: 0, tier: 3, legacy: 'beta', need: 'playing the Chat Raid beta, which ended on 19 December 2026' };
 const TITLE_FRAMES = [null,
   { name: 'Bronze', text: '#f0c79a', edge: '#b9773f', fill: 'rgba(40,22,10,.72)' },
   { name: 'Silver', text: '#f2f5fa', edge: '#cfd6e2', fill: 'rgba(22,26,34,.78)' },
@@ -5435,7 +5521,7 @@ function drawTitle(c, text, x, y, tier, t = 0) {   // a title in its frame, cent
 }
 const achValue = (d, X) => { const v = +((d && d.ach) || {})[X.id] || 0; return X.state && d ? Math.max(v, X.state(d)) : v; };
 const achStep = (X, v) => X.steps.filter(n => v >= n).length;   // 0 to the number of steps (4; Many Faces 3)
-const achTitles = d => Object.values(TITLES).filter(T => achStep(T.A, achValue(d, T.A)) >= T.step);   // the ones earned
+const achTitles = d => Object.values(TITLES).filter(T => (T.legacy ? !!(founderT(d) & 1) : achStep(T.A, achValue(d, T.A)) >= T.step));   // the ones earned
 const wornTitle = d => (d && d.title && TITLES[d.title] ? TITLES[d.title].name : '');   // checked when it is put on: earned steps never go back
 
 // ───────────────────────── web page pictures ─────────────────────────
@@ -5454,9 +5540,9 @@ function paintHero(cv, d, ts, M) {
     return;
   }
   // tall heroes in big hats are drawn a little smaller so nothing is cut off
-  const pet = !!(d.gear && d.gear.pet), big = !!(d.gear && d.gear.special) && !['warrior', 'paladin', 'rogue'].includes(d.cls);   // room beside it for its pet, or for what its special item is
+  const sp = shownPet(d), pet = !!sp, big = !!(d.gear && d.gear.special) && !['warrior', 'paladin', 'rogue'].includes(d.cls);   // room beside it for its pet, or for what its special item is
   const s = Math.min(big ? 2.3 : pet ? 2.55 : 3, (cv.height - 44) / (heroHeight(d) + (big && d.cls === 'priest' ? 44 : 32)));
-  ctx.translate(cv.width / 2 - 8 + (big ? (d.cls === 'priest' ? 10 : 22) * s : pet ? 9 * s : 0), cv.height - 34);
+  ctx.translate(cv.width / 2 - 8 + (big ? (d.cls === 'priest' ? 10 : 22) * s : pet ? (sp.type === 'fox' ? 19 : 9) * s : 0), cv.height - 34);
   ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(0, 4, 26 * RACES[d.race].w * s, 14, 0, 0, Math.PI * 2); ctx.fill();
   ctx.scale(s, s);
   drawHero(ctx, d, { t: ts / 1000 });
@@ -5473,7 +5559,7 @@ function tipAura(cv, tip, it, ts) {
   return true;
 }
 
-window.ChatRaidArt = { paintHero, tipAura, ACH, ACH_BY, ROMAN, TITLES, TITLE_FRAMES, drawTitle, titleKey, achValue, achStep, achTitles, wornTitle, RAID_SETS, SET_SLOTS, SET_HIT, SET_COLOR, SET_AT, SET_PROC, raidSetFor, setPieceName, setCount, setOf, skillSlots, beats, sellPrice, buyPrice, SHOP_SEASON, SHOP_FREE, SHOP_KEYS, DAY_MS, seasonDay, shopTier, shopNextTier, tierTop, backOdds, shopKeyCount, shopKeyHas, MBOX, goldOf, ITEM_SLOTS, slotsFor, SLOT_WEIGHT, HASTE_CAP, HIT_CAP, MISS, RINGS, CLOAKS, SKILLS, SKILL_UNLOCKS, skillStat, skillList, activeSkills, autoSkills, drawSkillIcon,
+window.ChatRaidArt = { paintHero, tipAura, LEGACY, legacyOf, legacyT, legacyMark, sealTag, founderT, shownPet, gildOn, FOX_PET, FOX_ITEM, FOUNDER_LOOKS, ACH, ACH_BY, ROMAN, TITLES, TITLE_FRAMES, drawTitle, titleKey, achValue, achStep, achTitles, wornTitle, RAID_SETS, SET_SLOTS, SET_HIT, SET_COLOR, SET_AT, SET_PROC, raidSetFor, setPieceName, setCount, setOf, skillSlots, beats, sellPrice, buyPrice, SHOP_SEASON, SHOP_FREE, SHOP_KEYS, DAY_MS, seasonDay, shopTier, shopNextTier, tierTop, backOdds, shopKeyCount, shopKeyHas, MBOX, goldOf, ITEM_SLOTS, slotsFor, SLOT_WEIGHT, HASTE_CAP, HIT_CAP, MISS, RINGS, CLOAKS, SKILLS, SKILL_UNLOCKS, skillStat, skillList, activeSkills, autoSkills, drawSkillIcon,
   RACES, RACE_KEYS, CLASSES, CLASS_KEYS, SLOTS, SLOT_NAMES, ICONS, RARITY, RARITY_KEYS, MAX_LEVEL, xpNeed, typeLabel, gearPower, itemLevel, heroItemLevel, itemKey, allItems, ownedCopy, itemsFor, itemReq, itemLines, fillTip, STATS, rollStats, itemStats, STAT_K, pct1, mainStat, statLine, statsOf, heroHeight, shade,
   starterName, BODIES, HAIR_STYLES, HAIR_COLORS, BEARDS, EYES, MARKS, DYES, BUILDS, HEIGHTS, FACES, FEATURE, FEATURE_SIZES, ACCESSORIES, ACCENTS, PET_DATA, PET_KINDS, petsOf, petBuff, makePet, SPECIAL_CLASS, SPECIAL_DATA, SPECIAL_KINDS, SPECIAL_RAR, specialsOf, specialBuff, makeSpecial, drawCompanion: (c, it, t, seed, p) => { ctx = c; return drawCompanion(it, t, seed, p); }, HEAD_SIZES, JAWS, EYE_SHAPES, BROWS, NOSES, RAGS, RAG_STYLES, FEET,
   LOOK_FIELDS, defaultLook, lookOf, relook, encodeLook, decodeLook, drawHero, drawCat, drawItem, drawItemIcon, itemIcon, iconEl, itemAura, hasAura, UNIQUES, MOON_GEAR, MOON_COLOR, moonGear, MOUNTS, MOUNT_IDS, mountRaise, mountBob, mountLean, drawMount: (c, ...a) => { ctx = c; return drawMount(...a); }, drawMounted, FX, TINTS, BASE_CRIT, CRIT_CAP, CRIT_MULT, CDMG_CAP, ARMOR_CAP, SPEED_CAP, POWER_CAP, SPELL_K, ALTAR_RARITIES, altarOK, ELEMENTALS, ENCH_TIERS, ENCH_ON, ENCHANTS, ENCH_START, enchOf, enchFits, enchParts, enchColor, EFFECTS, EFFECT_KIND, effectOf, WEAPON_NAMES, ARMOR_NAMES, TRINKETS };
