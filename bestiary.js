@@ -28,10 +28,11 @@ const GROUPS = [
   { id: 'hard', name: 'Hard bosses', color: DIFF.hard.color },
   { id: 'mythic', name: 'Mythic bosses', color: DIFF.mythic.color },
   { id: 'raid', name: 'Raid bosses', color: '#ff9a6a' },
+  { id: 'world', name: 'World boss', color: '#b9a8ff' },
   { id: 'xmas', name: 'Christmas', color: '#ff5a4a' },
   { id: 'ambush', name: 'Ambushes', color: DIFF.ambush ? DIFF.ambush.color : '#a6d65a' },
   { id: 'trial', name: 'The Trial', color: '#ff7a1a' }];
-const TAG = { easy: 'Easy', medium: 'Medium', hard: 'Hard', mythic: 'Mythic', raid: 'Raid', xmas: 'Christmas', ambush: 'Ambush', trash: 'Raid trash', trial: 'Trial' };
+const TAG = { easy: 'Easy', medium: 'Medium', hard: 'Hard', mythic: 'Mythic', raid: 'Raid', world: 'World boss', xmas: 'Christmas', ambush: 'Ambush', trash: 'Raid trash', trial: 'Trial' };
 const RAIDS = {
   harrowfield: { name: 'Harrowfield Farm', trash: 'strawfolk', bosses: B.bosses.filter(b => b.starter).sort((p, q) => p.raid - q.raid), size: () => `${CFG.raid0Min}–${CFG.raid0Max} heroes`, ilvl: () => CFG.raid0Ilvl },
   wyrmhollow: { name: 'Wyrmhollow Keep', trash: 'scaleborn', bosses: B.bosses.filter(b => b.raid && !b.r2 && !b.starter).sort((p, q) => p.raid - q.raid), size: () => `${CFG.raidHeroes} heroes`, ilvl: () => CFG.raidIlvl },
@@ -70,9 +71,10 @@ function growBoss(box, e) {
   para(box, `Every win makes it ${pct(GROW.step * 100)} stronger, too little to feel from one fight to the next, up to +${Math.round(GROW.max * 100)}% after ${all} wins. It keeps up with the raid's gear.`, 'btext dim');
 }
 
-// every entry in one list: bosses, ambush gangs, raid trash, the Trial's Colossus
+// every entry in one list: bosses, the world boss (Season 1), ambush gangs, raid trash, the Trial's Colossus
 const ENTRIES = [
   ...B.bosses.map(b => Object.assign({ kind: 'boss', tag: b.group }, b)),
+  ...(B.world ? [Object.assign({ kind: 'world', group: 'world', tag: 'world' }, B.world)] : []),
   ...B.gangs.map(g => Object.assign({ kind: 'gang', group: 'ambush', tag: 'ambush' }, g)),
   ...B.trash.map(g => Object.assign({ kind: 'trash', group: 'raid', tag: 'trash' }, g)),
   Object.assign({ kind: 'trial', group: 'trial', tag: 'trial' }, B.trial)];
@@ -82,6 +84,8 @@ const tagColor = e => (e.tag === 'trash' ? '#9aa3ad' : (GROUPS.find(g => g.id ==
 function words(e) {
   const w = [e.name, e.title, e.many, TAG[e.tag], e.element && EL[e.element][1]];
   for (const m of e.moves || []) w.push(m.name);
+  for (const S of e.stages || []) for (const m of S.moves) w.push(m.name);
+  if (e.kind === 'world') w.push('moon world boss');
   for (const id of e.lastOf || []) w.push(dungeon(id).name);
   if (e.raid) w.push(raidOf(e).name);
   if (e.kind === 'trash') w.push(RAIDS[trashRaid(e)].name);
@@ -161,7 +165,20 @@ function names(box, e) {   // what its items are called
   const p = para(box, '');
   p.append('Items it drops are named after it: ');
   const i = el('i', '', list(adj.concat(['… ' + e.suffix]))); p.append(i, '.');
-  if (e.kind === 'boss' || e.kind === 'trial') { p.append(' Legendary and Mythic ones carry its own name: '); p.append(el('i', '', `${e.name}'s …`), '.'); }
+  if (e.kind === 'boss' || e.kind === 'trial' || e.kind === 'world') { p.append(' Legendary and Mythic ones carry its own name: '); p.append(el('i', '', `${e.name}'s …`), '.'); }
+}
+// Season 1: the last boss of a run leaves every hero who fought it elementals, to enchant with (game.js elemDrops)
+function elemBoss(box, e) {
+  const X = R.ELEM; if (!X || !(e.group === 'raid' ? e.last : (e.lastOf || []).length)) return;
+  const els = (e.lootEl && e.lootEl.length ? e.lootEl : [e.element]).filter(k => X.names[k]), gift = {};
+  if (!els.length) return;
+  const n = e.raid ? X.raid : X.drop[e.diff] || 1;
+  for (let i = 0; i < n; i++) { const k = els[i % els.length]; gift[k] = (gift[k] || 0) + 1; }
+  Object.assign(gift, X.rare[e.id] || {});
+  const ks = Object.keys(gift), teach = e.starter && !e.r2 ? X.teach.starter : e.raid ? X.teach.raid : X.teach[e.diff] || 6;
+  const p = para(box, `As the last boss of ${e.raid ? 'the raid' : 'its dungeon'}, it leaves every hero who fought it `);
+  ks.forEach((k, i) => { if (i) p.append(i === ks.length - 1 ? ' and ' : ', '); const b = el('b', '', `${gift[k]} ${X.names[k].name}`); b.style.color = X.names[k].color; p.append(b); });
+  p.append(` elemental${ks.reduce((s, k) => s + gift[k], 0) > 1 ? 's' : ''}, to enchant items with on the hero page. It has a ${teach}% chance to teach the realm an enchant nobody knew yet.`);
 }
 function whereBoss(box, e) {
   const out = [];
@@ -208,7 +225,33 @@ function lootBoss(box, e) {
       para(box, 'In a random room its Legendary and Mythic items often burn with its element.' + (e.tier >= 3 ? ' Hard and Mythic bosses drop one item more than the others.' : ''));
     } else para(box, `Legendary and Mythic items often burn with its element, ${EL[e.element][1].toLowerCase()}.` + (e.tier >= 3 ? ' Hard and Mythic bosses drop one item more than the others.' : ''));
   }
+  elemBoss(box, e);
   para(box, 'Now and then it also drops a special item for one of the classes that fought it' + (e.group === 'easy' ? '.' : ', more often the harder the boss.'), 'btext dim');
+}
+// Season 1: Morrowmaw, the Hungering Moon (game.js: WB, WB_LOOT, MOON_GEAR in heroart.js)
+function worldBoss(box, e) {
+  section(box, 'Where to meet it');
+  para(box, `A world boss for the whole channel: a channel point reward that can be called once every ${e.minutes} minutes. Everyone on screen fights it at once.`);
+  para(box, `It grows hungrier every ${e.step} seconds until the raid falls, so every try ends in a wipe. But what the raid deals stays off its health: a new moon takes about ${e.tries} tries of the channel's strongest heroes, chipped down try after try. It cracks and turns from silver to violet to red as it goes. Type !moon in chat to see how much is left.`);
+  para(box, `When it is slain, a new whole moon rises ${e.newHours} hours later.`, 'btext dim');
+  section(box, 'Moves');
+  for (const S of e.stages) {
+    box.appendChild(el('h3', 'bsub', S.name));
+    const ml = el('ul', 'bmoves');
+    for (const m of S.moves) { const li = el('li'); li.appendChild(el('b', '', m.name)); if (m.hint) li.append(' · ' + m.hint); ml.appendChild(li); }
+    box.appendChild(ml);
+  }
+  const hv = el('ul', 'bmoves'), li = el('li', 'heavy'); li.appendChild(el('b', '', 'Heavy blows')); li.append(` · ${e.aoe} hits every hero and ${e.smash} hits the one hero it lands on`); hv.appendChild(li); box.appendChild(hv);
+  section(box, 'Loot');
+  para(box, `When it falls, everyone who ever fought it gets an item and ${e.gold[0]}–${e.gold[1]} gold, also when they are not on screen then. The more they did compared with the top fighter (damage, healing and blows taken), the better the item:`);
+  for (const [k, odds] of e.loot) lootBar(box, odds, k ? `At least ${Math.round(k * 100)}% of what the top fighter did` : 'Everyone who fought');
+  para(box, 'The top fighter gets a Mythic item for sure.');
+  const pieces = e.gear.filter(G => !G.pet), pet = e.gear.find(G => G.pet);
+  const p = para(box, `The try that slays it also drops ${e.drops} of its own treasures, rolled for by the heroes of that try: Mythic pieces with an effect of the moon (`);
+  p.append(el('i', '', list(pieces.map(G => G.name))), ')');
+  if (pet) p.append(' and ', el('i', '', pet.name), ', the only Unique pet');
+  p.append('. Only ones a hero of that try can use come up.');
+  names(box, e);
 }
 const STILL = matchMedia('(prefers-reduced-motion: reduce)');   // no moving pictures for people who turned motion off
 // see-through webm clips: Safari and every iPhone/iPad browser show them on black, so those keep the still pictures
@@ -230,7 +273,7 @@ function open(id, push = true) {
   const meta = el('div', 'bmeta'); const t = el('span', 'btag', TAG[e.tag]); t.style.setProperty('--c', tagColor(e)); meta.appendChild(t);
   if (e.element) meta.appendChild(elChip(e.element));
   info.appendChild(meta);
-  if (e.kind === 'boss') {
+  if (e.kind === 'boss' || e.kind === 'world') {
     if (e.phases) { const P = ['Magma', 'Ice', 'Storm']; e.phases.forEach((ph, i) => { chips(info, `${P[i]}: weak to`, ph[0]); chips(info, 'resists', ph[1]); }); }
     else { chips(info, 'Weak to', e.weak); chips(info, 'Resists', e.resist); }
   }
@@ -249,7 +292,8 @@ function open(id, push = true) {
     box.appendChild(ml);
     if (e.group === 'mythic') para(box, 'A Mythic boss fights in phases and changes its moves with each one.', 'btext dim');
     section(box, 'Loot'); lootBoss(box, e); names(box, e);
-  } else if (e.kind === 'gang') {
+  } else if (e.kind === 'world') worldBoss(box, e);
+  else if (e.kind === 'gang') {
     section(box, 'Where to meet it');
     para(box, `An ambush: when heroes hang about on stream, sooner or later ${e.many} jump them. ${e.name} leads the gang.`);
     if (e.boss) para(box, ['Its leader shouts ', el('i', '', '“' + e.boss + '”'), ' when it comes.']);
@@ -285,7 +329,7 @@ $('bsheet').addEventListener('cancel', () => { if (location.hash) history.pushSt
 window.addEventListener('popstate', () => { const id = location.hash.slice(1); if (id) open(id, false); else close(); });
 $('bsearch').addEventListener('input', drawList);
 
-$('bcount').textContent = `${B.bosses.length} bosses, ${B.gangs.length} ambush gangs, ${B.trash.length} raid gangs and the Colossus of the Trial.`;
+$('bcount').textContent = `${B.bosses.length} bosses, ${B.world ? 'the Hungering Moon, ' : ''}${B.gangs.length} ambush gangs, ${B.trash.length} raid gangs and the Colossus of the Trial.`;
 drawFilters(); drawList();
 if (location.hash.length > 1) open(location.hash.slice(1), false);
 loadGrow();
