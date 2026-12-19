@@ -76,7 +76,7 @@ function setTheme(id, keep) {
 // others. Every other box folds down to its title: tap the title or the − button (kept per browser).
 const LAYOUT_KEY = 'chatRaidPanel.layout';
 const BOXES = [['topbar', 'Search and settings', 'move'], ['heroes', 'Heroes', true], ['mainbox', 'Hero sheet', true],
-  ['skillbox', 'Skills'], ['mountbox', 'Mounts'], ['achbox', 'Achievements'], ['top', 'Top players'], ['trialrec', 'Strength trial records'], ['battlelog', 'Battle log'],
+  ['skillbox', 'Skills'], ['mountbox', 'Mounts'], ['achbox', 'Achievements'], ['top', 'Top players'], ['trialrec', 'Strength trial records'], ['drops', 'Latest drops'], ['battlelog', 'Battle log'],
   ['quests', 'Daily quests'], ['stmade', 'Heroes created'], ['stnow', 'This session']];
 const arrange = (() => {
   const cols = { L: $('tops'), R: $('side'), M: document.querySelector('.wrap') }, holders = {}, home = {}, page = document.querySelector('.page');
@@ -421,6 +421,7 @@ let raidNow = null;
 let trial = null;
 // the battle log: the game's messages as the overlay last saved them, [{ t: when, p: [text, or [text, colour]] }], oldest first
 let blog = [];
+let drops = [];   // the last items won, newest first (store.drops in game.js)
 let duels = [];   // the last duels fought, from the data (see the duels section)
 // the shop, as the game last reported it: { at: when it was filled, minutes: how long that lasts, bag: spare items a
 // hero can hold for one slot, items: [an item, or { id, sold: who bought it, login }] }
@@ -544,6 +545,7 @@ async function load(fresh) {
       raidNow = j.raid && typeof j.raid === 'object' && Array.isArray(j.raid.roster) ? j.raid : null;
       trial = j.trial && typeof j.trial === 'object' ? j.trial : null;
       blog = Array.isArray(j.log) ? j.log : [];
+      drops = Array.isArray(j.drops) ? j.drops : [];
       duels = Array.isArray(j.duels) ? j.duels.filter(R => R && Array.isArray(R.p) && Array.isArray(R.ev)) : [];
       setShop(j.shop); setQuests(j.quests); setSeason(j.season); setBox(j.box);
       ench = j.ench && typeof j.ench === 'object' ? j.ench : null;
@@ -564,6 +566,7 @@ async function load(fresh) {
         { might: 9, secs: 131, dmg: 205000, heroes: 9, mvp: 'Mirela', winner: 'Pip', at: Date.now() - 3 * 86400e3 },
         { might: 5, secs: 68.2, dmg: 41000, heroes: 4, mvp: 'Bryn', winner: 'Bryn', at: Date.now() - 6 * 86400e3 }] };
       blog = has ? (Array.isArray(local.log) ? local.log : []) : SAMPLE_LOG();
+      drops = has ? (Array.isArray(local.drops) ? local.drops : []) : SAMPLE_DROPS();
       duels = has ? (Array.isArray(local.duels) ? local.duels : []) : sampleDuels();
       ench = has && local.ench && typeof local.ench === 'object' ? local.ench : null;
       setShop(has ? local.shop && Object.assign({ minutes: 30 }, local.shop) : { at: Date.now() - 11 * 60000, minutes: 30, items: SAMPLE_SHOP });
@@ -583,7 +586,7 @@ async function load(fresh) {
     if (!Object.keys(chars).length) note('Hero data could not be loaded right now. It appears a few minutes after the first boss fight.');
   }
   loaded = true;
-  drawStats(); drawTrials(); drawLog(); drawShop(); drawQuests();
+  drawStats(); drawTrials(); drawDrops(); drawLog(); drawShop(); drawQuests();
   if (screen !== 'builder') render();
   freshItemMenu(); freshShopMenu(); duelLoaded(); altarLoaded(); enchLoaded();
 }
@@ -1524,6 +1527,36 @@ const SAMPLE_LOG = () => { const n = Date.now(), m = 60000; return [
   { t: n - 5 * m, p: [['Pip', '#fff468'], ' has fallen!'] },
   { t: n - 4 * m, p: ['📜 ', ['Thunk', '#c69b6d'], ' finishes a quest (Beat 3 bosses) and gets ', ['42 gold', '#ffd95a'], '!'] },
   { t: n - 2 * m, p: ['🏆 ', ['Thunk', '#c69b6d'], ' won ', ["Gorvax's Kingsblade", '#ff8000'], '!'] }]; };
+// The last items won (game.js keeps ten): the item (hover for its card), the winner (a tap opens their hero), the
+// boss or event it came from, the winning roll and when.
+const SAMPLE_DROPS = () => { const n = Date.now(), m = 60000; return [
+  { t: n - 3 * m, login: 'thunk', name: 'Thunk', cls: 'warrior', from: 'Gorvax', roll: 97, item: Object.assign({}, SAMPLE_BOX_WIN, { name: "Gorvax's Kingsblade", slot: 'weapon', icon: '⚔️' }) },
+  { t: n - 9 * m, login: 'mirela', name: 'Mirela', cls: 'mage', from: 'Treasure chest', roll: 64, item: Object.assign({}, SAMPLE_BOX_WIN, { rarity: 'epic', name: 'Gleaming Spellband', slot: 'ring', icon: '💍' }) }]; };
+function drawDrops() {
+  const box = $('drops'); box.textContent = '';
+  const list = (Array.isArray(drops) ? drops : []).filter(D => D && D.item && A.RARITY[D.item.rarity]).slice(0, 10);
+  box.classList.remove('hidden');
+  box.appendChild(el('h2', '', 'Latest drops'));
+  if (!list.length) { box.appendChild(el('div', 'emptymsg', 'No items have dropped yet.')); return; }
+  for (const D of list) {
+    const R = A.RARITY[D.item.rarity], K = A.CLASSES[D.cls], row = el('div', 'drow');
+    const t = itemTile(D.item, 'small', D.cls); t.tabIndex = -1;
+    t.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') showHover(t, D.item, { cls: D.cls || (D.item.classes || [])[0], level: 99 }); });
+    t.addEventListener('pointerleave', hideHover);
+    row.appendChild(t);
+    const txt = el('div');
+    const nm = el('span', 'dname', D.item.name); nm.style.color = R.color; nm.title = `${R.name} · from ${D.from || 'a fight'}`; txt.appendChild(nm);
+    const who = el('span', 'dwho');
+    const b = el('button', '', String(D.name || D.login)); b.type = 'button'; if (K) b.style.color = K.color;
+    b.title = 'Open this hero'; b.addEventListener('click', () => { if (chars[D.login]) showHero(D.login); });
+    who.appendChild(b);
+    who.appendChild(document.createTextNode((D.roll ? ` · 🎲 ${D.roll}` : '') + (D.from ? ` · ${D.from}` : '')));
+    txt.appendChild(who);
+    txt.appendChild(el('span', 'dwhen', D.t ? agoText(+D.t) : ''));
+    row.appendChild(txt); box.appendChild(row);
+  }
+  $('tops').classList.remove('hidden');
+}
 function drawLog() {
   const box = $('battlelog'); box.textContent = '';
   const list = (Array.isArray(blog) ? blog : []).filter(e => e && Array.isArray(e.p)).slice(-LOG_SHOW).reverse();

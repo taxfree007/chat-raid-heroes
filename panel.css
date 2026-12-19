@@ -439,6 +439,14 @@ body.arranging .pgrid > button.plift { cursor: grabbing; opacity: .8; box-shadow
 #trialrec div.row:hover { background: none; }
 /* the battle log: the game's messages, newest first, in a box that scrolls */
 #battlelog .logs { max-height: 420px; overflow-y: auto; margin-top: 4px; padding-right: 4px; }
+/* latest drops: the item, who won it, where from */
+#drops .drow { display: grid; grid-template-columns: 44px 1fr; gap: 8px; align-items: center; padding: 6px 2px; border-top: 1px solid var(--edge3); font-size: 13px; line-height: 1.3; }
+#drops .drow .slot { width: 44px; height: 44px; }
+#drops .dname { display: block; font-weight: 700; overflow-wrap: anywhere; }
+#drops .dwho { display: block; color: var(--text2); font-size: 12px; }
+#drops .dwho button { all: unset; cursor: pointer; font-weight: 700; }
+#drops .dwho button:hover, #drops .dwho button:focus-visible { text-decoration: underline; }
+#drops .dwhen { color: var(--text3); font-size: 11.5px; }
 #battlelog .logday { color: var(--gold); font-size: 12px; font-weight: 700; padding: 6px 2px 2px; }
 #battlelog .logrow { padding: 4px 2px; border-top: 1px solid var(--edge3); font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
 #battlelog .logrow time { color: var(--text3); font-size: 11.5px; margin-right: 6px; font-variant-numeric: tabular-nums; }
