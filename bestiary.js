@@ -15,7 +15,7 @@ const R = B.rules, DIFF = R.DIFF;
   document.documentElement.dataset.theme = q.get('theme') || t || CFG.theme;
   document.documentElement.dataset.font = q.get('font') || f || CFG.font;
   const back = $('bback'); if (back && location.search) back.href = 'index.html' + location.search;
-  for (const [id, tab] of [['brealm', 'realm'], ['baltar', 'altar'], ['bench', 'ench']]) { const a = $(id); if (a && location.search) a.href = 'index.html' + location.search + '#' + tab; }
+  for (const [id, tab] of [['brealm', 'realm'], ['bshop', 'shop'], ['baltar', 'altar'], ['bench', 'ench']]) { const a = $(id); if (a && location.search) a.href = 'index.html' + location.search + '#' + tab; }
 }
 
 const EL = { fire: ['🔥', 'Fire'], frost: ['❄️', 'Frost'], thunder: ['⚡', 'Storm'], venom: ['🧪', 'Venom'], shadow: ['🌑', 'Shadow'], holy: ['✨', 'Holy'], arcane: ['🔮', 'Arcane'], blood: ['🩸', 'Blood'] };
