@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 const A = window.ChatRaidArt;
-const CFG = Object.assign({ raid0Ilvl: 150, raid0Min: 8, raid0Max: 12, raidIlvl: 400, raidHeroes: 10, raid2Ilvl: 450, raid2Max: 15, title: 'Chat Raid', repo: '', branch: 'chat-raid-data', file: 'characters-season1.json', dataUrl: '', channel: '', twitchClientId: '', season: 'Season 1', theme: 'tavern', font: 'classic', themePicker: true }, window.CHAT_RAID_PANEL || {});
+const CFG = Object.assign({ raid0Ilvl: 150, raid0Min: 8, raid0Max: 12, raidIlvl: 400, raidHeroes: 10, raid2Ilvl: 450, raid2Max: 15, title: 'Chat Raid', repo: '', branch: 'chat-raid-data', file: 'characters-season1.json', dataUrl: '', channel: '', twitchClientId: '', season: 'Season 1', theme: 'tavern', font: 'classic', themePicker: true, layout: null }, window.CHAT_RAID_PANEL || {});
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const fmt = n => Math.round(n).toLocaleString('en-US');
@@ -150,6 +150,18 @@ const arrange = (() => {
   }
   let state = read();
   if (state && Array.isArray(state.auto)) for (const id of state.auto) autoMid.add(id);
+  // A visitor who has not arranged the boxes gets the streamer's layout (config.js: layout), where all of it fits across
+  // the screen; elsewhere the boxes start in their columns as before. It is not stored (def) until the visitor changes
+  // something, so until then it follows the streamer's later changes. Returns true when it was put in or taken out.
+  function useDefault() {
+    if (state && !state.def) return false;
+    const D = CFG.layout, ids = D && D.pos ? Object.keys(D.pos).filter(id => holders[id]) : [];
+    const need = 2 * Math.max(0, ...ids.map(id => Math.max(-D.pos[id].x, D.pos[id].x + (D.pos[id].w || defW(id)))));
+    const want = ids.length > 0 && wide.matches && !narrowOnly && page.clientWidth >= need;
+    if (want === !!state) return false;
+    state = want ? Object.assign(blank(), JSON.parse(JSON.stringify(D)), { def: 1 }) : null;
+    return true;
+  }
   function read() {
     try { const L = JSON.parse(localStorage.getItem(LAYOUT_KEY) || 'null'); if (L && L.v === 1) return L; } catch (e) { /* no storage */ }
     return null;
@@ -165,6 +177,7 @@ const arrange = (() => {
   const freeOn = () => !!state && state.mode === 'free' && wide.matches && !narrowOnly;
   function save() {
     if (!state) state = blank();
+    delete state.def;   // the visitor's own layout from now on
     if (!freeOn()) {
       const was = { L: state.L || [], R: state.R || [] };
       for (const k of ['L', 'R']) {
@@ -250,7 +263,7 @@ const arrange = (() => {
     if (free) placeFree(); else placeCols();
     const off = new Set(state && Array.isArray(state.off) ? state.off : []), min = new Set(state && Array.isArray(state.min) ? state.min : []);
     for (const id in holders) { holders[id].classList.toggle('off', off.has(id)); eye(holders[id]); holders[id].classList.toggle('min', !!holders[id].mini && min.has(id)); miniLabel(holders[id]); }
-    $('layreset').classList.toggle('hidden', !state);
+    $('layreset').classList.toggle('hidden', !state || !!state.def);
     modeButtons();
   }
   // the first switch to Free starts every box where it is now, at its full size, so nothing jumps; later switches
@@ -372,12 +385,12 @@ const arrange = (() => {
   $('arrangedone').addEventListener('click', () => setOn(false));
   $('modecols').addEventListener('click', () => setMode('cols'));
   $('modefree').addEventListener('click', () => setMode('free'));
-  $('layreset').addEventListener('click', () => { try { localStorage.removeItem(LAYOUT_KEY); } catch (e) { /* no storage */ } state = null; autoMid.clear(); render(); });
+  $('layreset').addEventListener('click', () => { try { localStorage.removeItem(LAYOUT_KEY); } catch (e) { /* no storage */ } state = null; autoMid.clear(); useDefault(); render(); });
   addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('arranging') && !document.querySelector('dialog[open]')) setOn(false); });
-  wide.addEventListener('change', render);
-  let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (freeOn() !== document.body.classList.contains('free')) render(); else if (freeOn()) placeFree(); if (document.body.classList.contains('arranging')) setOn(true); }, 150); });
+  wide.addEventListener('change', () => { useDefault(); render(); });
+  let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (useDefault()) render(); else if (freeOn() !== document.body.classList.contains('free')) render(); else if (freeOn()) placeFree(); if (document.body.classList.contains('arranging')) setOn(true); }, 150); });
   $('layout').classList.toggle('hidden', CFG.themePicker === false);
-  render();
+  useDefault(); render();
   return { render, setOn, setMode };
 })();
 // The tabs at the top. Hero: the hero sheet, the boxes of the open hero and the quests. Shop: the shop and the Mystery Box. Realm: the top list,

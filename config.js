@@ -24,4 +24,20 @@ window.CHAT_RAID_PANEL = {
   font: "classic",
   // The two rows of colour and font buttons under the header. false hides them, and everyone sees what is set above.
   themePicker: true,
+  // Where the boxes stand for a visitor who has not arranged them (Boxes → Arrange) and after Reset: the streamer's own
+  // Free layout, made on a 1920 px wide screen. x is from the middle of the page, y from its top, w and h a size set by
+  // hand. It is used only where all of it fits across the screen; on a narrower one (and on phones and in the Twitch
+  // panel) the boxes start in their columns. null: always start in the columns.
+  layout: {
+    mode: "free",
+    pos: {
+      topbar: { x: -665, y: 0 }, mainbox: { x: -235, y: 0 }, heroes: { x: 195, y: 0 },
+      top: { x: -826, y: 20 }, trialrec: { x: -826, y: 690 }, battlelog: { x: -516, y: 240 },
+      quests: { x: -665, y: 210, w: 420, h: 190 }, mountbox: { x: -665, y: 420, w: 420, h: 270 }, achbox: { x: -545, y: 710 },
+      skillbox: { x: 195, y: 360, w: 420 }, drops: { x: 195, y: 560, w: 420, h: 230 },
+      stmade: { x: 224, y: 10 }, stnow: { x: 534, y: 10 },
+    },
+    // which box is drawn over which where they overlap: the last one is on top
+    F: ["stmade", "stnow", "battlelog", "top", "trialrec", "topbar", "mainbox", "quests", "mountbox", "skillbox", "heroes", "drops", "achbox"],
+  },
 };
