@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chat Raiders — Achievements</title>
+<link rel="stylesheet" href="panel.css?v=20261220d">
+<style>
+/* the achievements page: a medal for every achievement, every title in its frame, and the most decorated players */
+body:not(.ext) .wrap.awrap, .wrap.awrap { max-width: 1000px; width: auto; margin: 0 auto; }
+.ahd { display: flex; align-items: baseline; gap: 4px 14px; flex-wrap: wrap; margin: 4px 0 2px; }
+.ahd h1 { font-size: 22px; }
+#awhen { margin: 0 0 10px; }
+.card > h2 { margin: 0 0 8px; font: 700 16px var(--head); color: var(--gold); letter-spacing: .5px; }
+.card > h2 small { font: 400 12.5px var(--body); color: var(--text3); letter-spacing: 0; margin-left: 6px; }
+#afind { display: flex; gap: 4px; max-width: 360px; }
+#afind input { flex: 1; min-width: 0; background: var(--well); color: #fff; border: 1px solid var(--edge2); border-radius: 5px; padding: 6px 8px; font: inherit; }
+#afind input:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.ame { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; margin: 4px 0 12px; }
+.awho { min-width: 0; }
+.awho .hname { text-align: left; font-size: 26px; }
+.awho .hseal { justify-content: flex-start; margin: 4px 0 0; }
+.awho canvas { display: block; margin: 2px 0 0 -6px; }
+.anums { display: flex; gap: 8px; flex-wrap: wrap; }
+.anum { min-width: 92px; padding: 6px 10px 7px; text-align: center; border: 1px solid var(--edge2); border-radius: 9px; background: rgba(0,0,0,.3); }
+.anum b { display: block; font: 700 22px/1.1 var(--head); color: var(--gold); font-variant-numeric: tabular-nums; }
+.anum b small { font: 400 13px var(--body); color: var(--text3); }
+.anum span { font-size: 11.5px; color: var(--text2); }
+/* the medals: the metal is the step reached, the ring how far it is to the next one */
+.medals { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.mtile { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 10px 6px 8px; text-align: center; color: inherit; border-radius: 10px;
+  background: linear-gradient(var(--card1), var(--card2)); border: 1px solid var(--edge3); box-shadow: inset 0 0 18px rgba(0,0,0,.5); }
+.mtile:hover { background: linear-gradient(var(--card1), var(--card2)); border-color: var(--gold); transform: translateY(-1px); }
+.mtile.max { border-color: #9b7a2f; }
+.medal { --p: 0; --ring: #8a6d2a; position: relative; width: 78px; height: 78px; border-radius: 50%; padding: 5px; flex: none;
+  background: conic-gradient(var(--ring) calc(var(--p) * 1%), rgba(0,0,0,.5) 0); box-shadow: 0 0 0 1px #000, 0 3px 8px rgba(0,0,0,.6); }
+.medal > span { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; font-size: 31px; line-height: 1;
+  background: radial-gradient(circle at 35% 30%, #5b5144, #2a241d 70%); box-shadow: inset 0 2px 3px rgba(255,255,255,.18), inset 0 -3px 6px rgba(0,0,0,.6), 0 0 0 2px rgba(0,0,0,.55); }
+.medal.m0 > span { filter: grayscale(1); opacity: .55; }
+.medal.m1 > span { background: radial-gradient(circle at 35% 30%, #ffd2a8, #c27a3e 45%, #6b3a18 85%); }
+.medal.m2 > span { background: radial-gradient(circle at 35% 30%, #ffffff, #c3cbd8 45%, #5f6878 85%); }
+.medal.m3 > span { background: radial-gradient(circle at 35% 30%, #fff6c8, #f0bd3c 45%, #8a5a0c 85%); }
+.medal.m4 > span { background: radial-gradient(circle at 35% 30%, #fff6d0, #f3c34a 40%, #9a4fd6 80%, #3c1660 100%); }
+.medal.m4 { --ring: #c77dff; animation: aglow 2.6s ease-in-out infinite; }
+@keyframes aglow { 50% { box-shadow: 0 0 0 1px #000, 0 0 16px rgba(199,125,255,.75), 0 3px 8px rgba(0,0,0,.6); } }
+.medal.m1 { --ring: #cfd6e2; } .medal.m2 { --ring: #ffcc4d; } .medal.m3 { --ring: #c77dff; } .medal.m0 { --ring: #c27a3e; }
+.medal i { position: absolute; right: -2px; bottom: -2px; min-width: 24px; padding: 1px 4px; font: 700 11px/16px var(--head); font-style: normal; color: #2a1a04;
+  background: linear-gradient(#ffe8a0, #d9a536); border: 1px solid #000; border-radius: 9px; }
+.medal.m0 i { display: none; }
+.mtile b { font: 700 14px var(--head); color: var(--gold); line-height: 1.2; margin-top: 3px; }
+.mtile .pips { display: flex; gap: 2px; }
+.mtile .pips i { font-style: normal; font-size: 10px; font-weight: 700; padding: 0 4px; border-radius: 4px; background: rgba(0,0,0,.35); color: var(--text4); }
+.mtile .pips i.on { background: #8a6d2a; color: #fff3c4; }
+.mtile small { font-size: 11.5px; color: var(--text3); line-height: 1.3; }
+.mtile small.t { color: var(--text2); }
+/* the titles, each as it is worn on stream */
+.tgrp { margin: 14px 0 6px; font: 700 12.5px var(--head); letter-spacing: 1.5px; text-transform: uppercase; color: var(--c); border-bottom: 1px solid var(--edge3); padding-bottom: 3px; }
+.tgrp:first-of-type { margin-top: 4px; }
+.tgrp small { font: 400 12px var(--body); letter-spacing: 0; text-transform: none; color: var(--text3); margin-left: 6px; }
+.tgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
+.ttile { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 8px 9px; border-radius: 10px; text-align: center; color: inherit;
+  background: linear-gradient(var(--card1), var(--card2)); border: 1px solid var(--edge3); box-shadow: inset 0 0 18px rgba(0,0,0,.5); }
+.ttile:hover { background: linear-gradient(var(--card1), var(--card2)); border-color: var(--gold); }
+.ttile canvas { display: block; }
+.ttile.no canvas { filter: saturate(.3) brightness(.75); }
+.ttile .tneed { font-size: 12px; color: var(--text2); line-height: 1.3; }
+.ttile .thave { font-size: 11.5px; color: var(--text3); }
+.ttile .tmine { font-size: 11px; font-weight: 700; color: #7dff8a; letter-spacing: .3px; }
+.tfilt { margin: 0 0 6px; }
+/* the sheet of one achievement or one title */
+.sheet.asheet { width: min(560px, calc(100vw - 12px)); }
+.stop { display: flex; gap: 14px; align-items: center; margin: 8px 0 6px; }
+.stop .medal { width: 96px; height: 96px; } .stop .medal > span { font-size: 40px; }
+.stop p { margin: 2px 0; }
+.sname { font: 700 20px var(--head); color: var(--gold); }
+.ladder { display: grid; gap: 5px; margin: 6px 0; }
+.rung { display: grid; grid-template-columns: 34px 1fr auto; gap: 4px 8px; align-items: center; padding: 6px 8px; border: 1px solid var(--edge3); border-radius: 8px; background: rgba(0,0,0,.25); }
+.rung.on { border-color: #9b7a2f; background: rgba(138,109,42,.18); }
+.rung .rn { font: 700 16px var(--head); color: var(--text3); text-align: center; }
+.rung.on .rn { color: var(--gold); }
+.rung .rw { font-size: 13px; }
+.rung .rw .tf { font-size: 12px; margin-top: 3px; }
+.rung .rh { font-size: 11.5px; color: var(--text3); text-align: right; white-space: nowrap; }
+.rbar { grid-column: 2 / 4; height: 4px; border-radius: 2px; background: rgba(0,0,0,.5); overflow: hidden; }
+.rbar i { display: block; height: 100%; background: linear-gradient(90deg, #b8862e, #ffd76a); }
+.sh { margin: 14px 0 4px; font: 700 12px var(--head); color: var(--gold); letter-spacing: 1.5px; text-transform: uppercase; }
+.sheet .row { padding: 5px 2px; }
+.atop .row .tf { font-size: 11.5px; margin-left: 0; margin-top: 2px; }
+.atop .row .rs .tf3, .atop .row .rs .tf4 { margin-left: 9px; }
+#amore { margin-top: 8px; }
+@media (max-width: 480px) { .medals { grid-template-columns: repeat(2, 1fr); } .tgrid { grid-template-columns: 1fr; } .ame { margin-bottom: 8px; } }
+@media (prefers-reduced-motion: reduce) { .medal.m4 { animation: none; } }
+</style>
+</head>
+<body>
+<div class="wrap awrap">
+  <nav class="navtabs" aria-label="Pages"><a id="aback" href="index.html"><span class="ico">⚔️ </span>Hero</a><a id="arealm" href="index.html#realm"><span class="ico">👑 </span>Realm</a><a id="ashop" href="index.html#shop"><span class="ico">🪙 </span>Shop</a><a id="aaltar" href="index.html#altar"><span class="ico">🔥 </span>Sacrifice</a><a id="aench" href="index.html#ench"><span class="ico">✨ </span>Enchant</a><a id="abest" href="bestiary.html"><span class="ico">📖 </span>Wiki</a><a href="achievements.html" aria-current="page"><span class="ico">🎖️ </span>Achievements</a><a id="ahall" href="hall.html"><span class="ico">🏆 </span>Hall<span class="long"> of Fame</span></a></nav>
+  <div class="ahd"><h1>Achievements &amp; Titles</h1></div>
+  <p id="awhen" class="dim">All of a player's heroes count together. Every achievement has four steps, and some steps give a title to wear over your name on stream.</p>
+  <div id="anote" class="note hidden" role="status"></div>
+  <section id="ame" class="card" aria-labelledby="amtitle">
+    <h2 id="amtitle">Your achievements</h2>
+    <form id="afind">
+      <input id="awho" placeholder="Your Twitch name" autocomplete="off" spellcheck="false" aria-label="Twitch name">
+      <button type="submit">Find</button>
+    </form>
+    <div id="ahead"></div>
+    <div id="amedals" class="medals"></div>
+  </section>
+  <section id="atitles" class="card" aria-labelledby="attitle">
+    <h2 id="attitle">Titles</h2>
+    <div id="atfilt" class="seg tfilt hidden" role="group" aria-label="Show"></div>
+    <div id="atlist"></div>
+  </section>
+  <section id="atop" class="card atop" aria-labelledby="aptitle">
+    <h2 id="aptitle">Most decorated</h2>
+    <div id="aplist"></div>
+  </section>
+</div>
+
+<dialog id="asheet" class="sheet asheet" aria-labelledby="astitle">
+  <div class="sheetin">
+    <div class="sheethead">
+      <h2 id="astitle"></h2>
+      <button id="asclose" type="button">Close</button>
+    </div>
+    <div id="asbody"></div>
+  </div>
+</dialog>
+
+<script src="config.js?v=20261220d"></script>
+<script src="legacy.js?v=20261220d"></script>
+<script src="heroart.js?v=20261220d"></script>
+<script src="achievements.js?v=20261220d"></script>
+</body>
+</html>

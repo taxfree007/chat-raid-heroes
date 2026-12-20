@@ -573,6 +573,7 @@ body.arranging .page { padding-top: var(--hinth, 40px); }
 .navtabs > [aria-current] { color: var(--on-gold); background: var(--gold); border-color: var(--gold); }
 .navtabs > :focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
 @media (max-width: 720px) { .navtabs .long { display: none; } }
+@media (min-width: 721px) { .wrap > .navtabs > a { padding-left: 12px; padding-right: 12px; } }   /* the eight tabs in one row on the Wiki, Achievements and Hall of Fame pages */
 @media (max-width: 480px) { .navtabs { gap: 2px; padding: 8px 4px 0; } .navtabs > button, .navtabs > a { padding: 6px 5px; font-size: 12px; letter-spacing: 0; } }
 .ext .navtabs .long { display: none; }
 .ext .navtabs > button, .ext .navtabs > a { padding: 6px 7px; font-size: 12px; letter-spacing: 0; }
@@ -962,4 +963,4 @@ body.tab-altar .page, body.tab-altar #arrangehint, body.tab-ench .page, body.tab
 @media (max-width: 480px) { .navtabs .ico { display: none; } }
 .ext .navtabs .ico { display: none; }
 
-.emptymsg a { color: var(--gold); }
+.emptymsg a, a.alink { color: var(--gold); }
