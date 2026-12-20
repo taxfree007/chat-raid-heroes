@@ -4,9 +4,28 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Chat Raid — Heroes</title>
-<link rel="stylesheet" href="panel.css?v=20261219x">
+<link rel="stylesheet" href="panel.css?v=20261220a">
 </head>
 <body>
+<div id="logo" class="logo" role="img" aria-label="Chat Raiders"></div>
+<script>
+// The animated logo, a see-through WebM. Safari and every iPhone and iPad browser can't show a WebM's see-through parts,
+// so they get the animated WebP; people who ask for less motion get the still picture. Not in the 318 px Twitch panel.
+(function () {
+  const box = document.getElementById('logo'), ua = navigator.userAgent;
+  if (/(^|\.)ext-twitch\.tv$/.test(location.hostname) || new URLSearchParams(location.search).has('ext')) { box.remove(); return; }
+  const webkit = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) || (/Safari\//.test(ua) && !/Chrome|Chromium|Edg|OPR|Firefox/.test(ua));
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const img = src => { const m = new Image(); m.src = src; m.alt = ''; return m; };
+  if (still || webkit) { box.appendChild(img(still ? 'logo/chat-raiders-still.webp' : 'logo/chat-raiders.webp')); return; }
+  const v = document.createElement('video');
+  v.muted = true; v.loop = true; v.autoplay = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('aria-hidden', 'true');
+  v.poster = 'logo/chat-raiders-still.webp';
+  v.addEventListener('error', () => v.replaceWith(img('logo/chat-raiders.webp')), { once: true });
+  v.src = 'logo/chat-raiders.webm';
+  box.appendChild(v);
+})();
+</script>
 <nav id="navtabs" class="navtabs" aria-label="Pages">
   <button type="button" data-tab="hero" aria-current="page"><span class="ico">⚔️ </span>Hero</button>
   <button type="button" data-tab="realm"><span class="ico">👑 </span>Realm</button>
@@ -435,12 +454,12 @@
 
 <!-- Twitch's helper has to be the first script of a panel extension; outside Twitch it does nothing -->
 <script src="https://extension-files.twitch.tv/helper/v1/twitch-ext.min.js"></script>
-<script src="config.js?v=20261219v"></script>
-<script src="legacy.js?v=20261219v"></script>
-<script src="heroart.js?v=20261219v"></script>
-<script src="dummy.js?v=20261219v"></script>
-<script src="duel.js?v=20261219v"></script>
-<script src="panel.js?v=20261219x"></script>
+<script src="config.js?v=20261220a"></script>
+<script src="legacy.js?v=20261220a"></script>
+<script src="heroart.js?v=20261220a"></script>
+<script src="dummy.js?v=20261220a"></script>
+<script src="duel.js?v=20261220a"></script>
+<script src="panel.js?v=20261220a"></script>
 </body>
 </html>
 
