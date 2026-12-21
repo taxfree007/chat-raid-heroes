@@ -21,7 +21,7 @@ if (location.search) {   // a theme or font in the address goes along to the oth
 }
 
 // the picture in the middle of each medal
-const ICON = { boss: '💀', raid: '🛡️', farm: '🌾', wyrm: '🐉', cath: '⛪', delve: '🗝️', duel: '🤺', brawl: '👊', ambush: '🗡️', trial: '💪', moon: '🌕',
+const ICON = { slay: '📖', boss: '💀', raid: '🛡️', farm: '🌾', wyrm: '🐉', cath: '⛪', delve: '🗝️', duel: '🤺', brawl: '👊', ambush: '🗡️', trial: '💪', moon: '🌕',
   quest: '📜', dmg: '💥', heal: '💚', fall: '🤕', days: '📅', myth: '🍀', lv60: '🎭', mounts: '🐴' };
 // the four frames, hardest first, with the colour of their heading; the Founder (legacy.js) gets a group of its own
 const FRAMES = [[4, 'Mythic', '#c77dff'], [3, 'Gold', '#ffcc4d'], [2, 'Silver', '#cfd6e2'], [1, 'Bronze', '#d08a4a']];
@@ -121,6 +121,7 @@ function drawMe() {
     b.appendChild(el('small', '', !c ? `${achNum(X.steps[0])} ${X.text} for step I` : next ? `${achNum(v)} / ${achNum(next)} ${X.text}` : `${achNum(v)} ${X.text}`));
     const nt = Object.keys(X.titles).map(Number).find(i => i > s);   // the next title it gives
     if (nt) b.appendChild(el('small', 't', `Title at ${A.ROMAN[nt]}: ${X.titles[nt]}`)); else if (Object.keys(X.titles).length) b.appendChild(el('small', 't', 'Every title earned'));
+    for (const st of Object.keys(X.mounts || {})) { const M = A.MOUNTS[X.mounts[st]]; if (M) b.appendChild(el('small', 'mt', s >= +st ? `🐎 ${M.name} earned` : `🐎 Mount at ${A.ROMAN[st]}: ${M.name}`)); }
     b.setAttribute('aria-label', `${X.name}: ` + (c ? `step ${s} of ${len}, ${achNum(v)} ${X.text}` + (next ? `, next step at ${achNum(next)}` : '') : `first step at ${achNum(X.steps[0])} ${X.text}`));
     b.addEventListener('click', () => openAch(X, k));
     box.appendChild(b);
@@ -197,11 +198,18 @@ function openAch(X, k) {
   X.steps.forEach((need, i) => {
     const r = el('div', 'rung' + (s > i ? ' on' : '')), w = el('div', 'rw', `${achNum(need)} ${X.text}`);
     if (X.titles[i + 1]) { const T = A.TITLES[A.titleKey(X.titles[i + 1])]; if (T) { w.appendChild(el('br')); w.appendChild(tag(T)); } }
+    const MM = X.mounts && A.MOUNTS[X.mounts[i + 1]]; if (MM) { w.appendChild(el('br')); w.appendChild(el('span', 'amount', `🐎 ${MM.name}, a mount`)); }
     r.append(el('span', 'rn', A.ROMAN[i + 1]), w, el('span', 'rh', reach[X.id][i] ? `${fmt(reach[X.id][i])} of ${fmt(n)} players` : 'No one yet'));
     if (c) { const bar = el('div', 'rbar'), f = el('i'); f.style.width = Math.min(100, v / need * 100) + '%'; bar.appendChild(f); r.appendChild(bar); }
     lad.appendChild(r);
   });
   body.appendChild(lad);
+  if (X.id === 'slay') {   // Monster Hunter: the bosses beaten and the ones still to beat
+    const got = new Set(c && c.slain ? A.SLAY_IDS.filter(id => c.slain[id]) : []);
+    body.appendChild(el('h3', 'sh', c ? `The bosses (${got.size} of ${A.SLAY_IDS.length})` : 'The bosses'));
+    body.appendChild(el('p', 'dim', 'Every boss counts once: the dungeons\', the random ones\' and the raids\'. Not the Christmas boss or the Hungering Moon. Only fights since this achievement came in count.'));
+    const ul = el('div', 'slay'); for (const id of A.SLAY_IDS) ul.appendChild(el('span', got.has(id) ? 'on' : '', (got.has(id) ? '✓ ' : '') + A.SLAY_BOSSES[id])); body.appendChild(ul);
+  }
   const best = P.map(p => ({ p, v: A.achValue(p.c, X) })).filter(x => x.v > 0).sort((a, b) => b.v - a.v || a.p.c.name.localeCompare(b.p.c.name));
   body.appendChild(el('h3', 'sh', 'Furthest along'));
   if (!best.length) body.appendChild(el('p', 'dim', 'Nobody has started on this one yet.'));

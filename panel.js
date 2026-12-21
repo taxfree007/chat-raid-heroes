@@ -3576,11 +3576,11 @@ function drawStable() {
   for (const id of A.MOUNT_IDS) {   // every mount: yours to stable and ride, the others to buy with gold or win from a boss
     const M = A.MOUNTS[id], has = own.includes(id), at = st.indexOf(id), b = el('button', 'tile' + (stb.mount === id ? ' sel' : '') + (at >= 0 ? ' on' : '') + (has ? '' : ' off')); b.type = 'button';
     b.setAttribute('aria-pressed', stb.mount === id ? 'true' : 'false');
-    b.setAttribute('aria-label', `${M.name}${M.fly ? ', flies' : ''}: ${stbBuffText(id)}. ${has ? (at >= 0 ? `In stall ${at + 1}` : 'Yours') + (ride === M ? ', riding it' : '') : M.drop ? 'Drops from ' + M.from : fmt(mountPrice(M)) + ' gold'}`);
-    b.title = M.name + (M.fly ? ' (flies)' : '') + (M.drop ? ` · boss mount: drops from ${M.from}` : '');
+    b.setAttribute('aria-label', `${M.name}${M.fly ? ', flies' : ''}: ${stbBuffText(id)}. ${has ? (at >= 0 ? `In stall ${at + 1}` : 'Yours') + (ride === M ? ', riding it' : '') : M.drop ? 'Drops from ' + M.from : M.ach ? `Comes with ${M.ach.A.name} ${A.ROMAN[M.ach.step]}` : fmt(mountPrice(M)) + ' gold'}`);
+    b.title = M.name + (M.fly ? ' (flies)' : '') + (M.drop ? ` · boss mount: drops from ${M.from}` : M.ach ? ` · achievement mount: ${M.ach.A.name} ${A.ROMAN[M.ach.step]}` : '');
     b.appendChild(mountArt(M, trim)); b.appendChild(el('b', '', M.name)); b.appendChild(el('small', 'buff', stbBuffText(id)));
     b.appendChild(has ? el('small', 'where', [at >= 0 ? `In stall ${at + 1}` : '', ride === M ? 'Riding' : ''].filter(Boolean).join(' · ') || 'Yours')
-      : M.drop ? el('small', 'drop', '🏆 ' + M.from.split(' ')[0]) : el('small', 'cost', `🪙 ${fmt(mountPrice(M))}`));
+      : M.drop ? el('small', 'drop', '🏆 ' + M.from.split(' ')[0]) : M.ach ? el('small', 'achm', `🎖️ ${M.ach.A.name} ${A.ROMAN[M.ach.step]}`) : el('small', 'cost', `🪙 ${fmt(mountPrice(M))}`));
     b.addEventListener('click', () => { stb.mount = stb.mount === id ? '' : id; $('stablemsg').textContent = ''; drawStable(); });
     mb.appendChild(b);
   }
@@ -3590,6 +3590,7 @@ function drawStable() {
   if (M && !own.includes(M.id)) {   // a mount not yours yet: buy it, or where it drops
     const price = mountPrice(M), buff = stbBuffText(M.id);
     if (M.drop) text = `The ${M.name} can't be bought: ${M.from} drops it, ${mountDropPct}% of the times it falls, to a hero in the fight who doesn't have it yet. In a stall it gives ${buff}.`;
+    else if (M.ach) { const G = M.ach, need = G.A.steps[G.step - 1], v = A.achValue(c, G.A); text = `The ${M.name} can't be bought: it comes with ${G.A.name} ${A.ROMAN[G.step]}, ${fmt(need)} ${G.A.text}. ${c.name} has ${fmt(Math.min(v, need))} of ${fmt(need)}. In a stall it gives ${buff}.`; }
     else if (gold >= price) { cmd = '!mount buy ' + M.keys[0]; text = `Buy the ${M.name} for ${fmt(price)} gold (${c.name} has ${fmt(gold)}). Your heroes ride it, and in a stall it gives ${buff}.`; }
     else text = `The ${M.name} costs ${fmt(price)} gold. ${c.name} has ${fmt(gold)}. In a stall it gives ${buff}.`;
   } else if (S && !A.stallOpen(c, i)) {

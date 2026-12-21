@@ -5741,9 +5741,23 @@ function drawMounted(c, d, M, pose = {}) {
 // over the name on stream with !title (the hero page has the buttons). d.title: the key of the title worn.
 // state: a count read off the hero data itself (heroes at the top level, mounts owned). The game keeps the highest
 // it has been in d.ach, so a step once reached stays.
+// Monster Hunter counts these: every boss there is, the raids' too, but not the Christmas one (it comes only at
+// Christmas) nor the world boss. Beaten once is enough; the game keeps the ones each viewer has beaten in d.slain.
+// A new boss goes in here too (game.js warns in the console about any it does not find).
+const SLAY_BOSSES = {
+  gorvax: 'Gorvax', urgokk: 'Urgokk', glorp: 'Glorp', fizzgrind: 'Fizzgrind', grumblor: 'Grumblor', cluckthar: 'Cluckthar', gulpo: 'Gulpo', lumora: 'Lumora', kettleroot: 'Granny Kettleroot',
+  sythria: 'Sythria', rotjaw: 'Old Rotjaw', kragmaw: 'Kragmaw', vessira: 'Vessira', zephyra: 'Zephyra', umbrak: 'Umbrak', drownbeard: 'Captain Drownbeard', voltaris: 'Voltaris', grimtide: 'Grimtide',
+  hollowking: 'The Hollow King', malgrim: 'Malgrim', xaltheth: "Xal'theth", astraeon: 'Astraeon', ignaroth: 'Ignaroth', mistergrin: 'Mister Grin', yggroth: 'Yggroth', veyla: "Vey'la", ozzra: 'Ozzra',
+  vharzul: 'Vharzul', nethrax: 'Nethrax', chronyx: 'Chronyx', elemyr: 'Elemyr', morvaen: 'Morvaen', velkara: 'Velkara', brazgor: 'Brazgor', quessaril: 'Quessaril',
+  gristlesnout: 'Gristlesnout', harrowjack: 'Harrowjack', vorgrim: 'Vorgrim', ruukar: 'Ruukar', dravaxis: 'Dravaxis', candelaine: 'Mother Candelaine', dirgemont: 'Maestro Dirgemont', vaelsorrow: "Vael'Sorrow",
+};
+const SLAY_IDS = Object.keys(SLAY_BOSSES);
+// mounts: { step: mount id }: the last step of these gives a mount (Season 1), which the shop no longer sells
 const ACH = [
   { id: 'boss',   name: 'Boss Hunter',     text: 'bosses beaten',              steps: [100, 500, 1500, 4000], titles: { 3: 'the Bossbane', 4: 'the Unending' } },
-  { id: 'raid',   name: 'Raider',          text: 'raid clears',                steps: [1, 10, 25, 60],        titles: { 3: 'Raidwarden', 4: 'the Raidborn' } },
+  { id: 'slay',   name: 'Monster Hunter',  text: 'different bosses beaten',    steps: [10, 20, 30, SLAY_IDS.length], titles: {}, mounts: { 4: 'drake' },
+    state: d => (d && d.slain ? SLAY_IDS.filter(id => d.slain[id]).length : 0) },
+  { id: 'raid',   name: 'Raider',          text: 'raid clears',                steps: [1, 10, 25, 60],        titles: { 3: 'Raidwarden', 4: 'the Raidborn' }, mounts: { 4: 'gryphon' } },
   { id: 'farm',   name: 'Harrowfield',     text: 'Harrowfield Farm clears',    steps: [1, 5, 15, 30],         titles: { 4: 'the Harvester' } },
   { id: 'wyrm',   name: 'Wyrmhollow',      text: 'Wyrmhollow clears',          steps: [1, 5, 15, 30],         titles: { 4: 'Wyrmslayer' } },
   { id: 'cath',   name: 'Cathedral',       text: 'Cathedral clears',           steps: [1, 5, 15, 30],         titles: { 4: 'the Choirbreaker' } },
@@ -5767,6 +5781,8 @@ const ACH = [
 ];
 const ROMAN = ['', 'I', 'II', 'III', 'IV'];
 const ACH_BY = {}; for (const X of ACH) ACH_BY[X.id] = X;
+// the achievement mounts: M.ach = { A, step } on each, and ACH_MOUNT (mount id → the same)
+const ACH_MOUNT = {}; for (const X of ACH) for (const s of Object.keys(X.mounts || {})) { const id = X.mounts[s]; if (MOUNTS[id]) MOUNTS[id].ach = ACH_MOUNT[id] = { A: X, step: +s }; }
 const titleKey = t => t.toLowerCase().replace(/^the /, '').replace(/[^a-z]/g, '');   // 'the Deep Delver' → 'deepdelver', as in !title deepdelver
 // The frame around a title, 1 to 4: Bronze for a step III title, Silver for step IV, and these, the hardest, higher.
 const TITLE_TIER = { manyfaced: 2, deepdelver: 3, blademaster: 3, lastonestanding: 3, unsurprised: 3, lifebinder: 3, unending: 4, raidborn: 4, worldbreaker: 4, oldguard: 4 };
@@ -5868,7 +5884,7 @@ function tipAura(cv, tip, it, ts) {
   return true;
 }
 
-window.ChatRaidArt = { STABLE_BUFF, STALLS, stallsBought, stallOpen, stallNextBuy, stableOf, stableBuffs, paintHero, tipAura, LEGACY, legacyOf, legacyT, legacyMark, sealTag, founderT, shownPet, gildOn, FOX_PET, FOX_ITEM, FOUNDER_LOOKS, ACH, ACH_BY, ROMAN, TITLES, TITLE_FRAMES, drawTitle, titleKey, achValue, achStep, achTitles, wornTitle, RAID_SETS, SET_SLOTS, SET_HIT, SET_COLOR, SET_AT, SET_PROC, raidSetFor, setPieceName, setCount, setOf, skillSlots, beats, sellPrice, buyPrice, SHOP_SEASON, SHOP_FREE, SHOP_KEYS, DAY_MS, seasonDay, dayKey, streamDay, shopTier, shopNextTier, tierTop, backOdds, shopKeyCount, shopKeyHas, MBOX, boxOdds, boxDay, goldOf, ITEM_SLOTS, slotsFor, SLOT_WEIGHT, HASTE_CAP, HIT_CAP, MISS, RINGS, CLOAKS, SKILLS, SKILL_UNLOCKS, skillStat, skillList, activeSkills, autoSkills, drawSkillIcon,
+window.ChatRaidArt = { SLAY_BOSSES, SLAY_IDS, ACH_MOUNT, STABLE_BUFF, STALLS, stallsBought, stallOpen, stallNextBuy, stableOf, stableBuffs, paintHero, tipAura, LEGACY, legacyOf, legacyT, legacyMark, sealTag, founderT, shownPet, gildOn, FOX_PET, FOX_ITEM, FOUNDER_LOOKS, ACH, ACH_BY, ROMAN, TITLES, TITLE_FRAMES, drawTitle, titleKey, achValue, achStep, achTitles, wornTitle, RAID_SETS, SET_SLOTS, SET_HIT, SET_COLOR, SET_AT, SET_PROC, raidSetFor, setPieceName, setCount, setOf, skillSlots, beats, sellPrice, buyPrice, SHOP_SEASON, SHOP_FREE, SHOP_KEYS, DAY_MS, seasonDay, dayKey, streamDay, shopTier, shopNextTier, tierTop, backOdds, shopKeyCount, shopKeyHas, MBOX, boxOdds, boxDay, goldOf, ITEM_SLOTS, slotsFor, SLOT_WEIGHT, HASTE_CAP, HIT_CAP, MISS, RINGS, CLOAKS, SKILLS, SKILL_UNLOCKS, skillStat, skillList, activeSkills, autoSkills, drawSkillIcon,
   RACES, RACE_KEYS, CLASSES, CLASS_KEYS, SLOTS, SLOT_NAMES, ICONS, RARITY, RARITY_KEYS, MAX_LEVEL, xpNeed, typeLabel, gearPower, itemLevel, heroItemLevel, itemKey, allItems, ownedCopy, itemsFor, itemReq, itemLines, fillTip, STATS, rollStats, itemStats, STAT_K, pct1, mainStat, statLine, statsOf, heroHeight, shade,
   starterName, BODIES, HAIR_STYLES, HAIR_COLORS, BEARDS, EYES, MARKS, DYES, BUILDS, HEIGHTS, FACES, FEATURE, FEATURE_SIZES, ACCESSORIES, ACCENTS, PET_DATA, PET_KINDS, petsOf, petBuff, makePet, SPECIAL_CLASS, SPECIAL_DATA, SPECIAL_KINDS, SPECIAL_RAR, specialsOf, specialBuff, makeSpecial, drawCompanion: (c, it, t, seed, p) => { ctx = c; return drawCompanion(it, t, seed, p); }, HEAD_SIZES, JAWS, EYE_SHAPES, BROWS, NOSES, RAGS, RAG_STYLES, FEET,
   LOOK_FIELDS, defaultLook, lookOf, relook, encodeLook, decodeLook, drawHero, drawCat, drawItem, drawItemIcon, itemIcon, iconEl, mountIcon, mountIconEl, itemAura, hasAura, UNIQUES, MOON_GEAR, MOON_COLOR, moonGear, MOUNTS, MOUNT_IDS, mountRaise, mountBob, mountLean, drawMount: (c, ...a) => { ctx = c; return drawMount(...a); }, drawMounted, FX, TINTS, BASE_CRIT, CRIT_CAP, CRIT_MULT, CDMG_CAP, ARMOR_CAP, SPEED_CAP, POWER_CAP, SPELL_K, ALTAR_RARITIES, altarOK, ELEMENTALS, ENCH_TIERS, ENCH_ON, ENCHANTS, ENCH_START, enchOf, enchFits, enchParts, enchColor, EFFECTS, EFFECT_KIND, effectOf, WEAPON_NAMES, ARMOR_NAMES, TRINKETS };
