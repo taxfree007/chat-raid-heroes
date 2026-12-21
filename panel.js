@@ -2521,7 +2521,7 @@ function altTick(ts) {
     const full = !!offer[i] && P !== 'burn', col = offer[i] ? A.RARITY[offer[i].it.rarity].color : '#ff7a2a';
     c.fillStyle = hexA(col, full ? 0.55 : 0.18 + 0.1 * Math.sin(t * 3 + i)); c.shadowColor = col; c.shadowBlur = full ? 20 : 6;
     c.beginPath(); c.ellipse(s.gx, s.gy, 22, 7, 0, 0, TAU); c.fill();
-    if (full) { g = c.createLinearGradient(0, s.gy, 0, s.y - 40); g.addColorStop(0, hexA(col, 0.4)); g.addColorStop(1, hexA(col, 0)); c.fillStyle = g; c.shadowBlur = 0; c.fillRect(s.gx - 14, s.y - 40, 28, s.gy - s.y + 40); }
+    if (full) { g = c.createLinearGradient(0, s.gy, 0, s.y); g.addColorStop(0, hexA(col, 0.4)); g.addColorStop(1, hexA(col, 0.05)); c.fillStyle = g; c.shadowBlur = 0; c.fillRect(s.gx - 10, s.y, 20, s.gy - s.y); }   // it ends behind the offering's middle
   });
   c.shadowBlur = 0;
   // the reveal: a pillar of light, rays turning behind the item, rings running over the slab
@@ -2563,6 +2563,7 @@ function altTick(ts) {
     g = c.createRadialGradient(x, y, 4, x, y, 70 * sc); g.addColorStop(0, hexA(col, 0.5)); g.addColorStop(1, hexA(col, 0));
     c.fillStyle = g; c.fillRect(x - 70, y - 70, 140, 140);
     c.globalCompositeOperation = 'source-over';
+    g = c.createRadialGradient(x, y, 0, x, y, 34 * sc); g.addColorStop(0, `rgba(20,8,4,${0.55 * (1 - burnt)})`); g.addColorStop(1, 'rgba(20,8,4,0)'); c.fillStyle = g; c.fillRect(x - 34 * sc, y - 34 * sc, 68 * sc, 68 * sc);   // a shade behind it: the item stands in front of the light
     const iw = 112 * sc, ih = 144 * sc; c.save(); c.translate(x - iw / 2, y - ih / 2); A.drawItem(c, o.it, o.cls, iw, ih, t, true); c.restore();
     c.globalCompositeOperation = 'lighter';
     if (burnt) { g = c.createRadialGradient(x, y, 2, x, y, 50 * sc); g.addColorStop(0, hexA('#ffcf70', 0.8 * burnt)); g.addColorStop(1, hexA('#ff3a10', 0)); c.fillStyle = g; c.fillRect(x - 60, y - 60, 120, 120); }
