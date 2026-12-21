@@ -465,7 +465,7 @@ const SAMPLE = {
   // Thunk's stable shows every kind of stall in ?preview: four mounts in, one shut for gold, one for a raid, four mounts free
   thunk: { name: 'Thunk', gold: 23, mounts: ['pony', 'wolf', 'ram', 'raptor', 'warhorse', 'sabercat', 'gryphon', 'drake', 'deathcharger', 'cinderwing'], mount: 'gryphon',
     stable: ['cinderwing', 'gryphon', 'sabercat', '', 'deathcharger', ''], mountDrops: { deathcharger: { at: 0, boss: 'malgrim', season: 1 }, cinderwing: { at: 0, boss: 'ignaroth', season: 1 } }, stalls: [1], ach: { quest: 12, boss: 140 }, race: 'orc', cls: 'warrior', level: 14, xp: 180, kills: 31, raids: 3, look: { hair: 3, hairColor: 7, mark: 2 }, gear: {
-    weapon: { name: "Gorvax's Kingsblade", slot: 'weapon', type: 'sword', rarity: 'legendary', power: 44, icon: '⚔️', style: 0, tint: 0, fx: 'fire', stats: { sta: 33, str: 67, crit: 8, cdmg: 18, speed: 9 } },
+    weapon: { name: "Gorvax's Kingsblade", slot: 'weapon', type: 'sword', rarity: 'legendary', power: 44, icon: '⚔️', style: 0, tint: 0, fx: 'fire', stats: { sta: 33, str: 67, crit: 8, cdmg: 3.6, speed: 9 } },
     head: { name: 'Emberforged Dreadhorn Helm', slot: 'head', type: 'plate', rarity: 'epic', power: 29, icon: '🪖', style: 1, tint: 0, stats: { sta: 37, str: 30, armor: 4 } },
     chest: { name: 'Battle Tabard of the Empty Throne', slot: 'chest', type: 'plate', rarity: 'rare', power: 21, icon: '🥋', style: 1, tint: 0, stats: { sta: 27, str: 21, armor: 3 } },
     trinket: { name: 'Widowfang Star Charm', slot: 'trinket', type: 'trinket', rarity: 'epic', power: 27, icon: '💍', style: 0, tint: 3, stats: { sta: 34, str: 28, crit: 5 } },
@@ -491,7 +491,7 @@ const SAMPLE = {
   pip: { name: 'Pip', race: 'gnome', cls: 'rogue', level: 1, xp: 40, kills: 1, gear: {} },
 };
 const SAMPLE_SHOP = [
-  { id: 'q4mz', name: 'Gilded Greataxe', slot: 'weapon', type: 'axe', rarity: 'epic', power: 30, ilvl: 30, icon: '🪓', style: 0, tint: 3, stats: { sta: 21, str: 36, crit: 6, cdmg: 12 }, classes: ['warrior', 'shaman'] },
+  { id: 'q4mz', name: 'Gilded Greataxe', slot: 'weapon', type: 'axe', rarity: 'epic', power: 30, ilvl: 30, icon: '🪓', style: 0, tint: 3, stats: { sta: 21, str: 36, crit: 6, cdmg: 2.4 }, classes: ['warrior', 'shaman'] },
   { id: 'h8vt', name: 'Pawned Hood', slot: 'head', type: 'cloth', rarity: 'uncommon', power: 11, ilvl: 11, icon: '🪖', style: 0, tint: 2, stats: { sta: 10, int: 9 }, classes: ['priest', 'mage', 'warlock'] },
   { id: 'c2np', sold: 'Pip', login: 'pip' },
   { id: 'y7ks', name: 'Caravan Band', slot: 'ring', type: 'ring', rarity: 'rare', power: 8, ilvl: 16, icon: '💍', style: 0, tint: 1, stats: { sta: 6, str: 8 }, classes: ['warrior', 'paladin', 'shaman'] },

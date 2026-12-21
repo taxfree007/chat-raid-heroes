@@ -252,7 +252,11 @@ const STATS = { sta: 'Stamina', str: 'Strength', agi: 'Agility', int: 'Intellect
 const STAT_SHORT = { sta: 'Sta', str: 'Str', agi: 'Agi', int: 'Int' };
 // Season 1: every % stat is about a fifth of the beta's (items roll 0.5 to 2 or so), and the caps with them.
 const BASE_CRIT = 5, CRIT_CAP = 15, CRIT_MULT = 2.5;   // every hero starts at 5% crit; gear can raise it to 15%
-const CDMG_CAP = 20;   // a critical hit does CRIT_MULT times the damage, and Crit Damage adds to that: 20% makes it 2.7 times
+// A critical hit does CRIT_MULT times the damage (250%), and Crit Damage adds to that: the cap, 100%, makes it 3.5 times.
+// Crit Damage was cut to a fifth with the other % stats, but it adds to 250%, so +2% did next to nothing: items keep
+// rolling the small numbers (CDMG_ROLL in game.js, stored in it.stats) and itemStats makes them CDMG_K times bigger,
+// which turns the items already won the same way. Enchants and stable mounts give it in full numbers.
+const CDMG_K = 5, CDMG_CAP = 100;
 const ARMOR_CAP = 6;   // Armour: each point is 1% less damage taken. Strength items carry it, so it belongs to the tanks and the Shaman
 const SPEED_CAP = 12;   // Attack Speed and Cast Speed: each point makes the automatic attacks (and a healer's automatic heals) come 1% faster
 const speedName = stat => (stat === 'int' ? 'Cast Speed' : 'Attack Speed');
@@ -275,7 +279,7 @@ const STAT_K = 5;
 const pct1 = x => Math.round(x * 10) / 10;   // % stats are kept to one decimal
 const rollStats = (power, stat, share, extra) => Object.assign({ sta: Math.max(1, Math.round(power * share * 3 / STAT_K)), [stat]: Math.max(1, Math.round(power * (1 - share) * 2.4 / STAT_K)) }, extra);
 // Items won before stats existed only have a power: they count as an even split in the wearer's main stat.
-const itemStats = (it, cls) => it.stats || rollStats(it.power || 0, CLASSES[cls].stat, it.slot === 'weapon' ? 0.25 : 0.5);
+const itemStats = (it, cls) => (it.stats ? (it.stats.cdmg ? Object.assign({}, it.stats, { cdmg: pct1(it.stats.cdmg * CDMG_K) }) : it.stats) : rollStats(it.power || 0, CLASSES[cls].stat, it.slot === 'weapon' ? 0.25 : 0.5));
 const mainStat = (it, cls) => Object.keys(itemStats(it, cls)).find(k => k !== 'sta' && STATS[k]);
 function statLine(it, cls, short) {
   if (it.slot === 'pet' || it.slot === 'special') { const B = petBuff(it) || specialBuff(it); return B ? B.short : ''; }
@@ -957,7 +961,7 @@ const ELEMENTALS = {
 const ENCH_TIERS = { minor: { name: 'Minor', color: '#1eff00' }, greater: { name: 'Greater', color: '#4aa3ff' }, legendary: { name: 'Legendary', color: '#ff8000' } };
 const ENCH_ON = { weapon: { name: 'Weapon', slots: ['weapon'] }, armor: { name: 'Armour', slots: ['head', 'shoulders', 'chest', 'legs', 'back', 'gloves', 'belt'] }, jewel: { name: 'Ring or trinket', slots: ['ring', 'trinket'] } };
 const ENCHANTS = {
-  emberglow: { name: 'Emberglow', tier: 'minor', el: 'fire', on: 'weapon', fx: { cdmg: 2 }, cost: { fire: 4 } },
+  emberglow: { name: 'Emberglow', tier: 'minor', el: 'fire', on: 'weapon', fx: { cdmg: 10 }, cost: { fire: 4 } },
   frostweave: { name: 'Frostweave', tier: 'minor', el: 'frost', on: 'armor', fx: { armor: 0.6 }, cost: { frost: 4 } },
   vigor: { name: 'Blessing of Vigor', tier: 'minor', el: 'holy', on: 'armor', fx: { hp: 2 }, cost: { holy: 4 } },
   nightstep: { name: 'Nightstep', tier: 'minor', el: 'shadow', on: 'armor', fx: { speed: 1 }, cost: { shadow: 4 } },
@@ -965,15 +969,15 @@ const ENCHANTS = {
   viper: { name: "Viper's Bite", tier: 'minor', el: 'venom', on: 'weapon', fx: { crit: 0.7 }, cost: { venom: 4 } },
   stormcharge: { name: 'Stormcharged', tier: 'minor', el: 'thunder', on: 'weapon', fx: { power: 1.2 }, cost: { thunder: 4 } },
   bloodbound: { name: 'Bloodbound', tier: 'minor', el: 'blood', on: 'jewel', fx: { main: 1.5 }, cost: { blood: 4 } },
-  inferno: { name: 'Inferno Brand', tier: 'greater', el: 'fire', on: 'weapon', fx: { cdmg: 4, crit: 1 }, cost: { fire: 10, thunder: 5 } },
+  inferno: { name: 'Inferno Brand', tier: 'greater', el: 'fire', on: 'weapon', fx: { cdmg: 20, crit: 1 }, cost: { fire: 10, thunder: 5 } },
   glacial: { name: 'Glacial Bulwark', tier: 'greater', el: 'frost', on: 'armor', fx: { armor: 1.2, hp: 3 }, cost: { frost: 10, holy: 5 } },
   seraph: { name: "Seraph's Grace", tier: 'greater', el: 'holy', on: 'jewel', fx: { haste: 1.5, power: 1.5 }, cost: { holy: 10, arcane: 5 } },
   assassin: { name: "Assassin's Mark", tier: 'greater', el: 'shadow', on: 'weapon', fx: { crit: 1.2, hit: 0.5 }, cost: { shadow: 10, venom: 5 } },
   runic: { name: 'Runic Clarity', tier: 'greater', el: 'arcane', on: 'armor', fx: { power: 2, haste: 1 }, cost: { arcane: 10, frost: 5 } },
   plague: { name: 'Plaguebloom', tier: 'greater', el: 'venom', on: 'armor', fx: { main: 3 }, cost: { venom: 10, blood: 5 } },
   tempest: { name: 'Tempest Step', tier: 'greater', el: 'thunder', on: 'armor', fx: { speed: 2, crit: 0.5 }, cost: { thunder: 10, shadow: 5 } },
-  crimson: { name: 'Crimson Fury', tier: 'greater', el: 'blood', on: 'weapon', fx: { main: 3, cdmg: 2 }, cost: { blood: 10, fire: 5 } },
-  dragonstorm: { name: 'Heart of the Dragonstorm', tier: 'legendary', el: 'fire', on: 'weapon', fx: { main: 6, cdmg: 5, crit: 1.5 }, cost: { fire: 20, thunder: 12, starheart: 3 } },
+  crimson: { name: 'Crimson Fury', tier: 'greater', el: 'blood', on: 'weapon', fx: { main: 3, cdmg: 10 }, cost: { blood: 10, fire: 5 } },
+  dragonstorm: { name: 'Heart of the Dragonstorm', tier: 'legendary', el: 'fire', on: 'weapon', fx: { main: 6, cdmg: 25, crit: 1.5 }, cost: { fire: 20, thunder: 12, starheart: 3 } },
   firstdawn: { name: 'Aegis of the First Dawn', tier: 'legendary', el: 'holy', on: 'armor', fx: { hp: 8, armor: 2 }, cost: { holy: 20, frost: 12, starheart: 3 } },
   voidwoven: { name: 'Voidwoven Mind', tier: 'legendary', el: 'shadow', on: 'jewel', fx: { haste: 3, power: 3, main: 3 }, cost: { shadow: 20, arcane: 12, voidheart: 2 } },
   eclipse: { name: 'Sanguine Eclipse', tier: 'legendary', el: 'blood', on: 'weapon', fx: { main: 5, hp: 5, crit: 1.5 }, cost: { blood: 20, shadow: 12, voidheart: 2, starheart: 2 } },
@@ -5069,7 +5073,7 @@ const STABLE_BUFF = {
   ram:      { k: 'armor', v: 1,   text: '+1 Armour: 1% less damage taken' },
   raptor:   { k: 'speed', v: 1.5, text: '+1.5% Attack and Cast Speed' },
   warhorse: { k: 'hp',    v: 3,   text: '+3% health' },
-  sabercat: { k: 'cdmg',  v: 2,   text: '+2% Crit Damage' },
+  sabercat: { k: 'cdmg',  v: 10,  text: '+10% Crit Damage' },
   gryphon:  { k: 'xp',    v: 5,   text: '+5% XP from bosses' },
   drake:    { k: 'power', v: 1.5, text: '+1.5% Attack and Spell Power' },
   // the boss mounts: rarer, so a little stronger
@@ -5078,7 +5082,7 @@ const STABLE_BUFF = {
   frostmane:    { k: 'armor', v: 1.5, text: '+1.5 Armour: 1.5% less damage taken' },
   stormwing:    { k: 'haste', v: 1.5, text: '+1.5% Haste: skills recharge faster' },
   cinderwing:   { k: 'power', v: 2.5, text: '+2.5% Attack and Spell Power' },
-  moonsaber:    { k: 'cdmg',  v: 3,   text: '+3% Crit Damage' },
+  moonsaber:    { k: 'cdmg',  v: 15,  text: '+15% Crit Damage' },
 };
 const STALLS = [{}, { gold: 300 }, { ach: 'quest', n: 10, text: 'Finish 10 daily quests' }, { gold: 1500 }, { ach: 'boss', n: 100, text: 'Beat 100 bosses' }, { ach: 'raid', n: 10, text: 'Clear 10 raids' }];
 const stallsBought = d => (Array.isArray(d && d.stalls) ? d.stalls.filter(i => STALLS[i] && STALLS[i].gold) : []);
