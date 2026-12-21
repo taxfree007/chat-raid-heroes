@@ -985,3 +985,6 @@ body.tab-stable .page, body.tab-stable #arrangehint { display: none !important; 
 .stmounts .emptymsg { grid-column: 1 / -1; text-align: center; color: var(--text3); }
 .stablectl { max-width: 560px; margin: 16px auto 0; text-align: center; }
 .stablehint { margin: 0 0 6px; color: var(--text2); }
+
+/* a boss mount not owned yet: where it drops */
+.mtile .drop { color: #ff9a6a; }

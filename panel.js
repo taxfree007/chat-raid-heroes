@@ -452,8 +452,8 @@ let channel = String(CFG.channel || '').toLowerCase().replace(/^#/, '');
 
 const SAMPLE = {
   // Thunk's stable shows every kind of stall in ?preview: four mounts in, one shut for gold, one for a raid, four mounts free
-  thunk: { name: 'Thunk', gold: 23, mounts: ['pony', 'wolf', 'ram', 'raptor', 'warhorse', 'sabercat', 'gryphon', 'drake'], mount: 'gryphon',
-    stable: ['drake', 'gryphon', 'sabercat', '', 'warhorse', ''], stalls: [1], ach: { quest: 12, boss: 140 }, race: 'orc', cls: 'warrior', level: 14, xp: 180, kills: 31, raids: 3, look: { hair: 3, hairColor: 7, mark: 2 }, gear: {
+  thunk: { name: 'Thunk', gold: 23, mounts: ['pony', 'wolf', 'ram', 'raptor', 'warhorse', 'sabercat', 'gryphon', 'drake', 'deathcharger', 'cinderwing'], mount: 'gryphon',
+    stable: ['cinderwing', 'gryphon', 'sabercat', '', 'deathcharger', ''], mountDrops: { deathcharger: { at: 0, boss: 'malgrim', season: 1 }, cinderwing: { at: 0, boss: 'ignaroth', season: 1 } }, stalls: [1], ach: { quest: 12, boss: 140 }, race: 'orc', cls: 'warrior', level: 14, xp: 180, kills: 31, raids: 3, look: { hair: 3, hairColor: 7, mark: 2 }, gear: {
     weapon: { name: "Gorvax's Kingsblade", slot: 'weapon', type: 'sword', rarity: 'legendary', power: 44, icon: '⚔️', style: 0, tint: 0, fx: 'fire', stats: { sta: 33, str: 67, crit: 8, cdmg: 18, speed: 9 } },
     head: { name: 'Emberforged Dreadhorn Helm', slot: 'head', type: 'plate', rarity: 'epic', power: 29, icon: '🪖', style: 1, tint: 0, stats: { sta: 37, str: 30, armor: 4 } },
     chest: { name: 'Battle Tabard of the Empty Throne', slot: 'chest', type: 'plate', rarity: 'rare', power: 21, icon: '🥋', style: 1, tint: 0, stats: { sta: 27, str: 21, armor: 3 } },
@@ -945,6 +945,7 @@ function drawSkills(login, h, count) {
 const mountsOf = login => { const c = chars[login]; return Array.isArray(c && c.mounts) ? c.mounts.filter(k => A.MOUNTS[k]) : []; };
 const rideOf = login => { const c = chars[login], id = c && c.mount; return id && A.MOUNTS[id] && mountsOf(login).includes(id) ? A.MOUNTS[id] : null; };
 const mountPrice = M => Math.max(1, Math.round(M.cost * mountCost / 100));
+const mountDropPct = 1;   // the game's CFG.mountDrop: the chance in % a boss mount drops
 let mPick = '', mKey = '';   // the mount tapped here, and whose list it was
 function mountArt(M, trim) {
   const cv = document.createElement('canvas'), w = 140, h = 96; cv.width = w; cv.height = h; cv.setAttribute('aria-hidden', 'true');
@@ -961,11 +962,11 @@ function drawMounts(login, d) {
     const M = A.MOUNTS[id], has = own.includes(id), on = ride === M;
     const b = el('button', 'tile mtile' + (on ? ' on' : '') + (has ? '' : ' off') + (mPick === id ? ' sel' : '')); b.type = 'button';
     b.setAttribute('aria-pressed', mPick === id ? 'true' : 'false');
-    b.setAttribute('aria-label', `${M.name}${M.fly ? ', flies' : ''}: ${on ? 'riding it' : has ? 'owned' : fmt(mountPrice(M)) + ' gold'}`);
-    b.title = M.name + (M.fly ? ' (flies)' : '');
+    b.setAttribute('aria-label', `${M.name}${M.fly ? ', flies' : ''}: ${on ? 'riding it' : has ? 'owned' : M.drop ? 'drops from ' + M.from : fmt(mountPrice(M)) + ' gold'}`);
+    b.title = M.name + (M.fly ? ' (flies)' : '') + (M.drop ? ` · boss mount: drops from ${M.from}` : '');
     b.appendChild(mountArt(M, trim));
     b.appendChild(el('b', '', M.name));
-    b.appendChild(on ? el('small', 'own', 'Riding') : has ? el('small', 'own', 'Owned') : el('small', 'cost', `🪙 ${fmt(mountPrice(M))}`));
+    b.appendChild(on ? el('small', 'own', 'Riding') : has ? el('small', 'own', 'Owned') : M.drop ? el('small', 'drop', '🏆 ' + M.from.split(' ')[0]) : el('small', 'cost', `🪙 ${fmt(mountPrice(M))}`));
     b.addEventListener('click', () => { mPick = mPick === id ? '' : id; drawMounts(login, d); const again = $('mounts').children[A.MOUNT_IDS.indexOf(id)]; if (again) again.focus(); });
     box.appendChild(b);
   }
@@ -974,6 +975,7 @@ function drawMounts(login, d) {
   if (!M) text = ride ? `${who} rides the ${ride.name}. Tap a mount to change.` : own.length ? `${who} walks. Tap a mount to ride it.` : 'Bought with gold, shared by all your heroes. Tap one to see it.';
   else if (ride === M) { cmd = '!mount off'; text = `Paste this in chat as ${who} to get off the ${M.name}.`; }
   else if (has) { cmd = '!mount ' + M.keys[0]; text = `Paste this in chat as ${who} to ride the ${M.name}.`; }
+  else if (M.drop) text = `A boss mount: it can't be bought. ${M.from} drops it, ${mountDropPct}% of the times it falls, to a hero in the fight.`;
   else if (gold >= price) { cmd = '!mount buy ' + M.keys[0]; text = `${fmt(price)} gold (${who} has ${fmt(gold)}). Paste this in chat as ${who} to buy and ride it.`; }
   else text = `${fmt(price)} gold. ${who} has ${fmt(gold)}.`;
   $('mhint').textContent = text;
@@ -3416,7 +3418,8 @@ const stbSizes = {};
 function stbSize(M) {
   if (stbSizes[M.id]) return stbSizes[M.id];
   const cv = document.createElement('canvas'); cv.width = 600; cv.height = 500; const c = cv.getContext('2d'); c.translate(300, 400);
-  A.drawMount(c, M, 'back', 0, false, 1, '#888'); A.drawMount(c, M, 'front', 0, false, 1, '#888');
+  const B = Object.assign({}, M, { aura: '' });   // measured without a boss mount's glow
+  A.drawMount(c, B, 'back', 0, false, 1, '#888'); A.drawMount(c, B, 'front', 0, false, 1, '#888');
   const px = c.getImageData(0, 0, 600, 500).data; let x0 = 600, x1 = 0, y0 = 500;
   for (let y = 0; y < 500; y += 2) for (let x = 0; x < 600; x += 2) if (px[(y * 600 + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; }
   const w = Math.max(40, x1 - x0), h = Math.max(30, 400 - y0);

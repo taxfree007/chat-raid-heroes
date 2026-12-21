@@ -13,7 +13,7 @@ const ME_KEY = 'chatRaidPanel.me', TW_KEY = 'chatRaidPanel.tw';   // as the hero
 const stored = key => { try { return localStorage.getItem(key) || ''; } catch (e) { return ''; } };
 document.documentElement.dataset.theme = Q.get('theme') || stored('chatRaidPanel.theme') || CFG.theme;
 document.documentElement.dataset.font = Q.get('font') || stored('chatRaidPanel.font') || CFG.font;
-if (Q.get('theme') || Q.get('font')) { for (const id of ['hback', 'hbest']) $(id).href += location.search; $('hrealm').href = 'index.html' + location.search + '#realm'; $('hshop').href = 'index.html' + location.search + '#shop'; $('haltar').href = 'index.html' + location.search + '#altar'; $('hench').href = 'index.html' + location.search + '#ench'; }
+if (Q.get('theme') || Q.get('font')) { for (const id of ['hback', 'hbest']) $(id).href += location.search; $('hrealm').href = 'index.html' + location.search + '#realm'; $('hshop').href = 'index.html' + location.search + '#shop'; $('haltar').href = 'index.html' + location.search + '#altar'; $('hench').href = 'index.html' + location.search + '#ench'; $('hstable').href = 'index.html' + location.search + '#stable'; }
 
 // ───────────────────────── the seasons ─────────────────────────
 const SEASONS = (Array.isArray(CFG.pastSeasons) ? CFG.pastSeasons : []).filter(S => S && S.name && S.file);   // the newest first

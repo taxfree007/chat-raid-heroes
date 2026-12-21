@@ -15,7 +15,7 @@ const R = B.rules, DIFF = R.DIFF;
   document.documentElement.dataset.theme = q.get('theme') || t || CFG.theme;
   document.documentElement.dataset.font = q.get('font') || f || CFG.font;
   const back = $('bback'); if (back && location.search) back.href = 'index.html' + location.search;
-  for (const [id, tab] of [['brealm', 'realm'], ['bshop', 'shop'], ['baltar', 'altar'], ['bench', 'ench']]) { const a = $(id); if (a && location.search) a.href = 'index.html' + location.search + '#' + tab; }
+  for (const [id, tab] of [['brealm', 'realm'], ['bshop', 'shop'], ['baltar', 'altar'], ['bench', 'ench'], ['bstable', 'stable']]) { const a = $(id); if (a && location.search) a.href = 'index.html' + location.search + '#' + tab; }
 }
 
 const EL = { fire: ['🔥', 'Fire'], frost: ['❄️', 'Frost'], thunder: ['⚡', 'Storm'], venom: ['🧪', 'Venom'], shadow: ['🌑', 'Shadow'], holy: ['✨', 'Holy'], arcane: ['🔮', 'Arcane'], blood: ['🩸', 'Blood'] };
@@ -231,6 +231,13 @@ function lootBoss(box, e) {
   if (e.group === 'raid' && e.last && !e.starter) raidSets(box);
   elemBoss(box, e);
   para(box, 'Now and then it also drops a special item for one of the classes that fought it' + (e.group === 'easy' ? '.' : ', more often the harder the boss.'), 'btext dim');
+  mountBoss(box, e);
+}
+// Season 1: six bosses may drop a mount of their own (MOUNTS with drop in heroart.js; the game's CFG.mountDrop, 1%)
+function mountBoss(box, e) {
+  const M = Object.values(A.MOUNTS || {}).find(m => m.drop === e.id); if (!M) return;
+  const B2 = A.STABLE_BUFF && A.STABLE_BUFF[M.id], p = para(box, '');
+  p.append('🏆 It may drop a mount of its own: the ', el('b', '', M.name), ', 1% of the times it falls, to one hero of the fight who does not have it yet. It can never be bought' + (B2 ? `, and in the stable it gives ${B2.text.replace(/:.*/, '')}.` : '.'));
 }
 // ── Season 1: the loot pools, drawn with the hero page's item art (heroart.js) ──
 // A last boss's own pieces look the same every time: game.js BOSS_LOOK picks the colour from its name and the shape

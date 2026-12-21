@@ -17,7 +17,7 @@ document.documentElement.dataset.theme = Q.get('theme') || stored('chatRaidPanel
 document.documentElement.dataset.font = Q.get('font') || stored('chatRaidPanel.font') || CFG.font;
 if (location.search) {   // a theme or font in the address goes along to the other pages
   for (const id of ['aback', 'abest', 'ahall']) $(id).href += location.search;
-  for (const [id, tab] of [['arealm', 'realm'], ['ashop', 'shop'], ['aaltar', 'altar'], ['aench', 'ench']]) $(id).href = 'index.html' + location.search + '#' + tab;
+  for (const [id, tab] of [['arealm', 'realm'], ['ashop', 'shop'], ['aaltar', 'altar'], ['aench', 'ench'], ['astable', 'stable']]) $(id).href = 'index.html' + location.search + '#' + tab;
 }
 
 // the picture in the middle of each medal

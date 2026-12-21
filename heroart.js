@@ -5010,6 +5010,9 @@ const drawSkillIcon = (() => {
 // cost: the list price in gold (the game's mountCost setting scales it). speed: how much faster the rider moves.
 // legH, bx, bh: leg length, half body length and half body height, in hero sizes. fly: how high it hovers. z: drawn this
 // much bigger, so the dearer mounts tower over the first ones.
+// Season 1 boss mounts: drop: the boss they drop from (CFG.mountDrop % each kill, to a hero of the fight whose viewer
+// lacks it), never sold (cost 0); from: that boss for the page; aura: the light around them. Season resets are
+// to keep them (d.mountDrops records when and from whom each one came).
 const MOUNTS = {
   pony:     { name: 'Shaggy Pony',      cost: 100,  kind: 'horse',   speed: 1.5, keys: ['pony'], legH: 18, bx: 24, bh: 12, c: { body: '#8a5a34', dark: '#6a4024', belly: '#b07a4e', mane: '#3a2414', hoof: '#2a1c12' } },
   wolf:     { name: 'Dire Wolf',        cost: 200,  kind: 'wolf',    speed: 1.7, keys: ['wolf'], legH: 18, bx: 26, bh: 11, c: { body: '#7a7f88', dark: '#565a62', belly: '#a9aeb6', mane: '#4a4e56', hoof: '#2a2c30' } },
@@ -5019,6 +5022,12 @@ const MOUNTS = {
   sabercat: { name: 'Frost Sabercat',   cost: 600,  kind: 'cat',     speed: 1.9, keys: ['sabercat', 'saber', 'tiger', 'cat'], z: 1.2, legH: 18, bx: 30, bh: 12, c: { body: '#e8f2fa', dark: '#9ab8d0', belly: '#ffffff', mane: '#5a7fa0', hoof: '#3a4a5a' } },
   gryphon:  { name: 'Gryphon',          cost: 800,  kind: 'gryphon', speed: 2.0, keys: ['gryphon', 'griffin'], fly: 16, wing: true, z: 1.26, legH: 18, bx: 28, bh: 13, c: { body: '#c08a4a', dark: '#8a5e30', belly: '#e0b47a', mane: '#f6f2ea', hoof: '#e8b440', wing: '#a8743e' } },
   drake:    { name: 'Ember Drake',      cost: 1000, kind: 'drake',   speed: 2.2, keys: ['drake', 'dragon'], fly: 24, wing: true, z: 1.36, legH: 20, bx: 34, bh: 15, c: { body: '#c0302a', dark: '#8a1e1a', belly: '#f0a050', mane: '#ffd24a', hoof: '#3a1410', wing: '#9a2420', glow: '#ff8a2a' } },
+  deathcharger: { name: 'Deathcharger', cost: 0, drop: 'malgrim', from: 'Malgrim the Lich-Lord', aura: '#7dff8a', kind: 'horse', speed: 2.0, keys: ['deathcharger', 'death charger', 'charger'], armor: true, z: 1.18, legH: 25, bx: 30, bh: 14, c: { body: '#d8d0bc', dark: '#8a8270', belly: '#ece6d6', mane: '#4fae6a', hoof: '#2a2e2a' } },
+  shadowfang:   { name: 'Shadowfang',   cost: 0, drop: 'umbrak', from: 'Umbrak the Night Stalker', aura: '#a070ff', kind: 'wolf', speed: 2.0, keys: ['shadowfang', 'shadow wolf'], z: 1.16, legH: 19, bx: 27, bh: 11, c: { body: '#2e2838', dark: '#18141f', belly: '#4e4460', mane: '#8a5cff', hoof: '#120e18' } },
+  frostmane:    { name: 'Frostmane Ram', cost: 0, drop: 'grumblefrost', from: 'Grumblefrost the Snow Tyrant', aura: '#9fe8ff', kind: 'ram', speed: 1.8, keys: ['frostmane', 'frost ram'], z: 1.12, legH: 17, bx: 25, bh: 14, c: { body: '#e4f6ff', dark: '#5a8ab0', belly: '#ffffff', mane: '#bfe8fa', hoof: '#2a3a4a', horn: '#8fd8f6' } },
+  stormwing:    { name: 'Stormwing Gryphon', cost: 0, drop: 'nethrax', from: 'Nethrax the Sky Tyrant', aura: '#7fd0ff', kind: 'gryphon', speed: 2.2, keys: ['stormwing', 'storm gryphon'], fly: 18, wing: true, z: 1.3, legH: 18, bx: 28, bh: 13, c: { body: '#4a6a9a', dark: '#2a3f66', belly: '#dfe8f6', mane: '#ffffff', hoof: '#ffd84a', wing: '#3a5a8a' } },
+  cinderwing:   { name: 'Cinderwing Drake', cost: 0, drop: 'ignaroth', from: 'Ignaroth the Undying Phoenix', aura: '#ff7a2a', kind: 'drake', speed: 2.3, keys: ['cinderwing', 'cinder drake'], fly: 24, wing: true, z: 1.4, legH: 20, bx: 34, bh: 15, c: { body: '#2e2428', dark: '#161012', belly: '#ff8a2a', mane: '#ffcc4a', hoof: '#120c0c', wing: '#3a1a14', glow: '#ffb02e' } },
+  moonsaber:    { name: 'Moonshadow Saber', cost: 0, drop: 'morvaen', from: 'Morvaen the Hollow Moon', aura: '#c8d0ff', kind: 'cat', speed: 2.1, keys: ['moonshadow', 'moonsaber', 'moon saber'], z: 1.24, legH: 18, bx: 30, bh: 12, c: { body: '#3a3462', dark: '#221e40', belly: '#c8c8f0', mane: '#e8e8ff', hoof: '#1a1830' } },
 };
 const MOUNT_IDS = Object.keys(MOUNTS); for (const k of MOUNT_IDS) MOUNTS[k].id = k;
 // ───────────────────────── the stable ─────────────────────────
@@ -5036,6 +5045,13 @@ const STABLE_BUFF = {
   sabercat: { k: 'cdmg',  v: 2,   text: '+2% Crit Damage' },
   gryphon:  { k: 'xp',    v: 5,   text: '+5% XP from bosses' },
   drake:    { k: 'power', v: 1.5, text: '+1.5% Attack and Spell Power' },
+  // the boss mounts: rarer, so a little stronger
+  deathcharger: { k: 'hp',    v: 5,   text: '+5% health' },
+  shadowfang:   { k: 'crit',  v: 1.5, text: '+1.5% chance to crit' },
+  frostmane:    { k: 'armor', v: 1.5, text: '+1.5 Armour: 1.5% less damage taken' },
+  stormwing:    { k: 'haste', v: 1.5, text: '+1.5% Haste: skills recharge faster' },
+  cinderwing:   { k: 'power', v: 2.5, text: '+2.5% Attack and Spell Power' },
+  moonsaber:    { k: 'cdmg',  v: 3,   text: '+3% Crit Damage' },
 };
 const STALLS = [{}, { gold: 300 }, { ach: 'quest', n: 10, text: 'Finish 10 daily quests' }, { gold: 1500 }, { ach: 'boss', n: 100, text: 'Beat 100 bosses' }, { ach: 'raid', n: 10, text: 'Clear 10 raids' }];
 const stallsBought = d => (Array.isArray(d && d.stalls) ? d.stalls.filter(i => STALLS[i] && STALLS[i].gold) : []);
@@ -5052,7 +5068,16 @@ const mountRaise = (M, d) => (M.legH + 2 * M.bh - 2) * (M.z || 1) - 16 * RACES[d
 // Painted like the bosses: shaded bodies, muscled legs, faces with a glint in the eye. M.z: the dearer mounts are bigger.
 function drawMount(M, layer, t, mv, seed, trim) {
   ctx.save(); const z = M.z || 1; ctx.scale(z, z);
-  try { mountArt(M, layer, t, mv, seed, trim); } finally { ctx.restore(); }
+  try { if (M.aura && layer === 'back') mountAura(M, t, seed); mountArt(M, layer, t, mv, seed, trim); } finally { ctx.restore(); }
+}
+// a boss mount's own light: a soft glow that breathes around it, and motes drifting up off it
+function mountAura(M, t, seed) {
+  const cy = -(M.legH + M.bh), r = (M.bx + M.legH) * 1.3, p = 0.75 + Math.sin(t * 2.2 + seed) * 0.25;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= 0.34 * p;
+  const g = ctx.createRadialGradient(0, cy, 2, 0, cy, r); g.addColorStop(0, M.aura); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(-r, cy - r, 2 * r, 2 * r);
+  ctx.globalAlpha /= 0.34 * p; ctx.fillStyle = M.aura;
+  for (let k = 0; k < 7; k++) { const f = (t * 0.4 + k / 7 + seed * 0.13) % 1, x = Math.sin(k * 2.1 + seed) * M.bx * 1.1, y = cy + M.bh - f * (M.bh * 2.4 + M.legH); ctx.globalAlpha = 0.8 * Math.sin(f * Math.PI); ctx.beginPath(); ctx.arc(x, y, 1.4, 0, Math.PI * 2); ctx.fill(); }
+  ctx.restore();
 }
 // How far the saddle has moved up (negative) or down from where it sits at rest, in the caller's units: the rider
 // is drawn this much lower so they ride the mount's stride instead of floating still above a bounding back.
