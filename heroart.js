@@ -5050,11 +5050,11 @@ const MOUNTS = {
   gryphon:  { name: 'Gryphon',          cost: 800,  kind: 'gryphon', speed: 2.0, keys: ['gryphon', 'griffin'], fly: 16, wing: true, z: 1.26, legH: 18, bx: 28, bh: 13, c: { body: '#c08a4a', dark: '#8a5e30', belly: '#e0b47a', mane: '#f6f2ea', hoof: '#e8b440', wing: '#a8743e' } },
   drake:    { name: 'Ember Drake',      cost: 1000, kind: 'drake',   speed: 2.2, keys: ['drake', 'dragon'], fly: 24, wing: true, z: 1.36, legH: 20, bx: 34, bh: 15, c: { body: '#c0302a', dark: '#8a1e1a', belly: '#f0a050', mane: '#ffd24a', hoof: '#3a1410', wing: '#9a2420', glow: '#ff8a2a' } },
   deathcharger: { name: 'Deathcharger', cost: 0, drop: 'malgrim', from: 'Malgrim the Lich-Lord', aura: '#7dff8a', kind: 'skel', speed: 2.0, keys: ['deathcharger', 'death charger', 'charger'], z: 1.18, legH: 25, bx: 30, bh: 14, c: { body: '#e8e1cc', dark: '#9a917a', belly: '#f2ecdc', mane: '#7dff8a', hoof: '#3a4044' } },
-  shadowfang:   { name: 'Shadowfang',   cost: 0, drop: 'umbrak', from: 'Umbrak the Night Stalker', aura: '#a070ff', kind: 'wolf', speed: 2.0, keys: ['shadowfang', 'shadow wolf'], z: 1.16, legH: 19, bx: 27, bh: 11, c: { body: '#2e2838', dark: '#18141f', belly: '#4e4460', mane: '#8a5cff', hoof: '#120e18' } },
-  frostmane:    { name: 'Frostmane Ram', cost: 0, drop: 'grumblefrost', from: 'Grumblefrost the Snow Tyrant', aura: '#9fe8ff', kind: 'ram', speed: 1.8, keys: ['frostmane', 'frost ram'], z: 1.12, legH: 17, bx: 25, bh: 14, c: { body: '#e4f6ff', dark: '#5a8ab0', belly: '#ffffff', mane: '#bfe8fa', hoof: '#2a3a4a', horn: '#8fd8f6' } },
-  stormwing:    { name: 'Stormwing Gryphon', cost: 0, drop: 'nethrax', from: 'Nethrax the Sky Tyrant', aura: '#7fd0ff', kind: 'gryphon', speed: 2.2, keys: ['stormwing', 'storm gryphon'], fly: 18, wing: true, z: 1.3, legH: 18, bx: 28, bh: 13, c: { body: '#4a6a9a', dark: '#2a3f66', belly: '#dfe8f6', mane: '#ffffff', hoof: '#ffd84a', wing: '#3a5a8a' } },
+  shadowfang:   { name: 'Shadowfang',   cost: 0, drop: 'umbrak', from: 'Umbrak the Night Stalker', aura: '#a070ff', kind: 'wolf', magic: 'shadow', speed: 2.0, keys: ['shadowfang', 'shadow wolf'], z: 1.16, legH: 19, bx: 27, bh: 11, c: { body: '#2e2838', dark: '#18141f', belly: '#4e4460', mane: '#8a5cff', hoof: '#120e18' } },
+  frostmane:    { name: 'Frostmane Ram', cost: 0, drop: 'grumblefrost', from: 'Grumblefrost the Snow Tyrant', aura: '#9fe8ff', kind: 'ram', magic: 'frost', speed: 1.8, keys: ['frostmane', 'frost ram'], z: 1.12, legH: 17, bx: 25, bh: 14, c: { body: '#e4f6ff', dark: '#5a8ab0', belly: '#ffffff', mane: '#bfe8fa', hoof: '#6fb4dc', horn: '#8fd8f6' } },
+  stormwing:    { name: 'Stormwing Gryphon', cost: 0, drop: 'nethrax', from: 'Nethrax the Sky Tyrant', aura: '#7fd0ff', kind: 'gryphon', magic: 'storm', speed: 2.2, keys: ['stormwing', 'storm gryphon'], fly: 18, wing: true, z: 1.3, legH: 18, bx: 28, bh: 13, c: { body: '#4a6a9a', dark: '#2a3f66', belly: '#dfe8f6', mane: '#ffffff', hoof: '#ffd84a', wing: '#3a5a8a' } },
   cinderwing:   { name: 'Cinderwing Drake', cost: 0, drop: 'ignaroth', from: 'Ignaroth the Undying Phoenix', aura: '#ff7a2a', kind: 'drake', lava: true, speed: 2.3, keys: ['cinderwing', 'cinder drake'], fly: 24, wing: true, z: 1.4, legH: 20, bx: 34, bh: 15, c: { body: '#2e2428', dark: '#161012', belly: '#5a221a', mane: '#ff9a3a', hoof: '#120c0c', wing: '#3a1a14', glow: '#ffb02e' } },
-  moonsaber:    { name: 'Moonshadow Saber', cost: 0, drop: 'morvaen', from: 'Morvaen the Hollow Moon', aura: '#c8d0ff', kind: 'cat', speed: 2.1, keys: ['moonshadow', 'moonsaber', 'moon saber'], z: 1.24, legH: 18, bx: 30, bh: 12, c: { body: '#3a3462', dark: '#221e40', belly: '#c8c8f0', mane: '#e8e8ff', hoof: '#1a1830' } },
+  moonsaber:    { name: 'Moonshadow Saber', cost: 0, drop: 'morvaen', from: 'Morvaen the Hollow Moon', aura: '#c8d0ff', kind: 'cat', magic: 'moon', speed: 2.1, keys: ['moonshadow', 'moonsaber', 'moon saber'], z: 1.24, legH: 18, bx: 30, bh: 12, c: { body: '#3a3462', dark: '#221e40', belly: '#c8c8f0', mane: '#e8e8ff', hoof: '#1a1830' } },
 };
 const MOUNT_IDS = Object.keys(MOUNTS); for (const k of MOUNT_IDS) MOUNTS[k].id = k;
 // ───────────────────────── the stable ─────────────────────────
@@ -5206,6 +5206,22 @@ function mountArt(M, layer, t, mv, seed, trim) {
     ctx.strokeStyle = '#ffd86a'; ctx.lineWidth = w * 0.75; ctx.stroke(); ctx.restore();
   };
   const spike = (pts, col) => { shape(pts); ctx.fillStyle = col; ctx.fill(); rim(col, 0.5); };   // a spike, quill or fin: one tone and a rim
+  // the boss mounts' magic (M.magic): Shadowfang's shadow, Frostmane's frost, Stormwing's storm, Moonshadow's moon
+  const mg = M.magic, hsh = v => frac(Math.sin(v) * 43758.5453);
+  const zap = p => frac(t * 0.7 + p * 0.37) < 0.18;   // the storm's lightning: a flicker now and then
+  const bolt = (x1, y1, x2, y2, p, w = 1) => {   // a jagged fork of lightning, a new shape each flicker
+    const k2 = Math.floor(t * 14 + p * 7), len = Math.hypot(x2 - x1, y2 - y1) || 1, nx = -(y2 - y1) / len, ny = (x2 - x1) / len;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.beginPath(); ctx.moveTo(x1, y1);
+    for (let i = 1; i < 6; i++) { const u = i / 6, o = (hsh(k2 * 12.9 + i * 78.2 + p) - 0.5) * len * 0.3; ctx.lineTo(x1 + (x2 - x1) * u + nx * o, y1 + (y2 - y1) * u + ny * o); }
+    ctx.lineTo(x2, y2); glowOn('#7fd0ff', 6); ctx.strokeStyle = 'rgba(120,200,255,.85)'; ctx.lineWidth = w * 2.4; ctx.stroke(); glowOff();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = w * 0.9; ctx.stroke(); ctx.restore();
+  };
+  const ice = (x, y, h, a, w) => {   // a shard of ice from its root at x, y, h long, pointing at angle a (0 = straight up)
+    ctx.save(); ctx.translate(x, y); ctx.rotate(a); shape([-w, 0, -w * 0.7, -h * 0.65, 0, -h, w * 0.7, -h * 0.65, w, 0]);
+    at(lg(['#ffffff', '#bfeaff', '#4a98cc'], -w, -h, w, 0), 0, 0); ctx.strokeStyle = 'rgba(30,80,130,.85)'; ctx.lineWidth = 0.6; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-w * 0.2, -h * 0.9); ctx.lineTo(-w * 0.35, -h * 0.1); hiLine(0.5, 0.8); ctx.restore();
+  };
+  const flake = (x, y, r) => { ctx.beginPath(); for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3 + 0.3; ctx.moveTo(x - Math.cos(a) * r, y - Math.sin(a) * r); ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } ctx.stroke(); };   // a snowflake
 
   // ── legs: thigh, shin and a foot of its kind; swinging when it walks, folded up in flight. Lit down the front, darker
   // behind; the far legs are the darker colour
@@ -5268,6 +5284,13 @@ function mountArt(M, layer, t, mv, seed, trim) {
       for (let i = 0; i < 7; i++) {   // the long flight feathers, fanned from the hand of the wing
         const u = i / 6, x = -20 + u * 16, y = -40 + u * 30, ang = -2.15 - u * 0.9 - f * 0.08, len = 24 - u * 8;
         leaf(x, y, len, ang, 4, i % 2 ? fW : fL, fr); ctx.save(); ctx.globalAlpha *= 0.4; ctx.strokeStyle = fr; ctx.lineWidth = 0.7; seg(x, y, x + Math.cos(ang) * len * 0.9, y + Math.sin(ang) * len * 0.9); ctx.restore();
+      }
+      if (mg === 'storm') {
+        const tip = i => { const u = i / 6, x = -20 + u * 16, y = -40 + u * 30, ang = -2.15 - u * 0.9 - f * 0.08, len = 24 - u * 8; return [x, y, x + Math.cos(ang) * len, y + Math.sin(ang) * len]; };
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= far ? 0.35 : 0.85; glowOn('#7fd0ff', 4); ctx.strokeStyle = '#a8e4ff'; ctx.lineWidth = 1.5;
+        for (let i = 0; i < 7; i++) { const [x, y, ex, ey] = tip(i); seg(x + (ex - x) * 0.62, y + (ey - y) * 0.62, ex, ey); }
+        glowOff(); ctx.restore();
+        if (!far && zap(2)) { const a = tip(0), b = tip(3), d = tip(6); bolt(a[2], a[3], b[2], b[3], 2); bolt(b[2], b[3], d[2], d[3], 3); }
       }
       ctx.beginPath(); ctx.moveTo(2, 4); ctx.quadraticCurveTo(-4, -30, -22, -44); ctx.quadraticCurveTo(-22, -24, -8, 2); ctx.closePath(); at(lg(lit3(C2, 0.2, -0.2), -20, -40, -2, 0), 0, 0); rim(C2, 0.7);   // the arm and its small feathers
       ctx.beginPath(); ctx.moveTo(1, 0); ctx.quadraticCurveTo(-5, -28, -21, -42); hiLine(0.6, 0.35);
@@ -5390,6 +5413,28 @@ function mountArt(M, layer, t, mv, seed, trim) {
         ctx.globalAlpha = a0 * (1 - q); glowOn('#ff7a1a', 5); ctx.fillStyle = i % 3 ? '#ffb02e' : '#fff0b0'; circle(x, y, 1.9 * (1 - q) + 0.5); glowOff(); }
       ctx.restore();
     }
+    if (mg === 'shadow') {   // shadow smoke curling off it, back along its path, and a pool of dark mist where it stands
+      ctx.save(); ctx.globalAlpha *= 0.6; const pg = ctx.createRadialGradient(0, -1, 2, 0, -1, bx * 1.4); pg.addColorStop(0, 'rgba(70,24,130,.9)'); pg.addColorStop(1, 'rgba(20,0,40,0)'); ctx.fillStyle = pg; ctx.beginPath(); ctx.ellipse(0, -1, bx * 1.4, 6, 0, 0, TAU); ctx.fill(); ctx.restore();
+      const back = mv ? 70 : 16, rise = mv ? 16 : 30;
+      for (let i = 0; i < 9; i++) { const q = frac(t * 0.3 + i / 9 + seed * 0.17), x = -bx * 0.7 + frac(i * 0.618) * bx * 0.9 - q * back, y = by + bh * 0.3 - q * rise + Math.sin(i * 2.3 + t * 1.5) * 4; ctx.fillStyle = `rgba(38,16,66,${0.5 * (1 - q) * Math.min(1, q * 4)})`; circle(x, y, 3.5 + q * 10); }
+      for (let i = 0; i < 4; i++) { const q = frac(t * 0.45 + i / 4 + seed * 0.21); ctx.save(); ctx.globalAlpha *= 1 - q; lick(-bx * 0.6 + i * bx * 0.4 - q * back * 0.5, top + 2, 8 + i % 2 * 4, -1.57 - (mv ? 0.9 : 0.25), 3, i * 1.7 + seed, '#7a4cff', '#e6dcff'); ctx.restore(); }   // violet wisps rising
+    } else if (mg === 'frost') {   // snow drifting down round it
+      ctx.save(); ctx.strokeStyle = '#eef9ff'; ctx.lineWidth = 0.8; const a0 = ctx.globalAlpha;
+      for (let i = 0; i < 8; i++) { const q = frac(t * 0.22 + i / 8 + seed * 0.11), x = -bx * 1.3 + frac(i * 0.37 + seed * 0.07) * bx * 2.8 + Math.sin(t * 1.3 + i) * 3, y = -(L + bh) * 2.3 + q * (L + bh) * 2.3; ctx.globalAlpha = a0 * Math.sin(q * Math.PI) * 0.9; flake(x, y, 1.6 + (i % 3) * 0.6); }
+      ctx.restore();
+    } else if (mg === 'storm') {   // the storm cloud it rides on, lit from inside when the lightning flickers
+      const lit = zap(0);
+      const puffs = (n, y0, r0, dr) => { ctx.beginPath(); for (let i = 0; i < n; i++) { const x = -bx * 1.1 + i * bx * 2.2 / (n - 1), y = y0 + Math.sin(i * 1.7 + t * 1.2) * 1.2 + (i % 2) * 1.5, r = r0 + ((i * 7) % 3) * dr - Math.abs(i - (n - 1) / 2) * 0.6; ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, TAU); } };
+      ctx.save(); ctx.globalAlpha *= 0.9;   // one soft mass, lit from above; a lighter row of puffs on its top
+      puffs(9, 5, 6, 2); ctx.fillStyle = lg(lit ? ['#e8f6ff', '#7a90b0', '#343c50'] : ['#7a8498', '#4a5266', '#262b38'], 0, -6, 0, 14); ctx.fill();
+      puffs(7, 1, 4.5, 1.5); ctx.globalAlpha *= 0.7; ctx.fillStyle = lg(lit ? ['#ffffff', '#b8d4f0', 'rgba(120,150,190,0)'] : ['#b4bccb', '#7e889c', 'rgba(80,90,110,0)'], 0, -5, 0, 6); ctx.fill();
+      ctx.restore();
+      if (lit) bolt(-bx * 0.2 + hsh(Math.floor(t * 0.7)) * bx * 0.6, 8, -bx * 0.3 + hsh(Math.floor(t * 0.7) + 3) * bx * 0.8, 30, 9, 1.1);
+    } else if (mg === 'moon') {   // starlight left behind where it treads
+      ctx.save(); const a0 = ctx.globalAlpha;
+      for (let i = 0; i < 9; i++) { const q = frac(t * 0.5 + i / 9 + seed * 0.19), x = -bx * 0.6 + frac(i * 0.618) * bx * 1.2 - q * (mv ? 60 : 8), y = -2 - frac(i * 0.37) * 10 - q * 8; ctx.globalAlpha = a0 * (1 - q); glowOn('#c8d0ff', 5); spark(x, y, 1.2 + (1 - q) * 1.6, i % 3 ? '#dfe4ff' : '#ffffff'); glowOff(); }
+      ctx.restore();
+    }
     if (biped) leg(-bx * 0.1 + 3, Math.PI, false, lw, -1); else { leg(bx * 0.55 + 3, Math.PI, false, lw, 1); leg(-bx * 0.55 + 3, 0, false, lw, -1); }
     ctx.save(); ctx.translate(-bx * 0.9, by - bh * 0.3); ctx.rotate(tw);   // the tail
     if (k === 'horse') {
@@ -5404,6 +5449,7 @@ function mountArt(M, layer, t, mv, seed, trim) {
       ctx.beginPath(); ctx.moveTo(2, -3); ctx.quadraticCurveTo(-10, -8, -24, -2); ctx.quadraticCurveTo(-28, 1, -24, 4); ctx.quadraticCurveTo(-10, 7, 2, 3); ctx.closePath(); at(lg([sh(c.body, 0.22), c.body, c.dark], -12, -7, -8, 6), 0, 0); rim(c.body, 0.7);
       ctx.beginPath(); ctx.moveTo(-18, -4); ctx.quadraticCurveTo(-29, 0, -18, 4); ctx.quadraticCurveTo(-21, 0, -18, -4); at(lg([sh(c.belly, 0.3), c.belly, sh(c.belly, -0.15)], -24, -4, -20, 4), 0, 0);
       ctx.beginPath(); ctx.moveTo(-6, -5.6); ctx.quadraticCurveTo(-14, -6.4, -22, -3); hiLine(0.6, 0.3);
+      if (mg === 'shadow') for (let i = 0; i < 3; i++) lick(-23, 0, 12 + i * 3, Math.PI + (i - 1) * 0.35 - 0.2, 3.6, i * 1.9 + seed, '#7a4cff', '#e6dcff');   // its tip trails off into shadow fire
     } else if (k === 'ram') { m2ball(-2, 0, 5, c.belly, 0.5, -0.2); m2ball(-3.5, 1.5, 3, c.mane, 0.35, -0.25); }
     else if (k === 'raptor') {   // long and stiff, banded, with quills at the end
       const p = along(4, 0, -16, -5, -34, -7 + Math.sin(t * 2 + seed) * 2, 5);
@@ -5415,6 +5461,8 @@ function mountArt(M, layer, t, mv, seed, trim) {
       limb(p, lerpW(7, 5, 3), lg(lit3(tc, 0.22, -0.3), -18, -12, -10, 6), tc);
       if (k === 'cat') { ctx.strokeStyle = c.mane; ctx.lineWidth = 1.8; for (let i = 2; i < 7; i++) { const x = p[i * 2], y = p[i * 2 + 1], a = Math.atan2(y - p[i * 2 - 1], x - p[i * 2 - 2]) + Math.PI / 2, w = 2.6 - i * 0.15; seg(x - Math.cos(a) * w, y - Math.sin(a) * w, x + Math.cos(a) * w, y + Math.sin(a) * w); } }   // bands round it
       else for (let i = 0; i < 4; i++) leaf(p[12], p[13], 7, -1.9 + i * 0.4, 2, i % 2 ? c.dark : sh(c.dark, -0.25), c.dark);
+      if (mg === 'storm' && zap(1)) bolt(p[12], p[13], p[12] - 9, p[13] + 13, 1, 0.8);
+      if (mg === 'moon') { lick(p[12], p[13], 11, -1.9 + Math.sin(t * 2 + seed) * 0.2, 3.2, seed, '#aab6ff', '#ffffff'); ctx.save(); glowOn('#c8d0ff', 5); spark(p[12], p[13] - 1, 2.2 + Math.sin(t * 3 + seed) * 0.5, '#ffffff'); glowOff(); ctx.restore(); }   // a tip of moonlight
     } else if (k === 'drake') {   // heavy, spiked, and a spade at the end
       const p = along(4, 0, -20, 4, -36, -8 + Math.sin(t * 1.6 + seed) * 3, 6);
       for (let i = 1; i < 6; i++) { const x = p[i * 2], y = p[i * 2 + 1], w = 14 - i * 1.8; spike([x - 2.5, y - w * 0.4, x, y - w * 0.4 - 4.5, x + 2, y - w * 0.4], c.mane); }
@@ -5476,6 +5524,24 @@ function mountArt(M, layer, t, mv, seed, trim) {
       lava(pts, 1.15, i); lava([pts[4], pts[5], pts[4] + (i % 2 ? 6 : -6), pts[5] + 4.5, pts[4] + (i % 2 ? 8 : -9), pts[5] + 9], 0.8, i + 3);
     }
   }
+  if (mg === 'shadow') {   // claw scars of violet light on its flank, pulsing
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= 0.6 + 0.3 * Math.sin(t * 2 + seed); glowOn('#a070ff', 5); ctx.strokeStyle = '#a27aff'; ctx.lineWidth = 1.5;
+    for (let i = 0; i < 3; i++) { const x = -bx * 0.62 + i * 4.5; ctx.beginPath(); ctx.moveTo(x, top + 3); ctx.quadraticCurveTo(x - 5, by, x - 1, by + bh * 0.55); ctx.stroke(); }
+    glowOff(); ctx.restore();
+  }
+  if (mg === 'storm') {   // a lightning mark on its flank
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= 0.65 + 0.35 * Math.sin(t * 3 + seed); glowOn('#7fd0ff', 6);
+    const x = -bx * 0.8, y = by - bh * 0.45; shape([x + 2, y, x - 3, y + 7, x + 0.5, y + 7, x - 2, y + 14, x + 5, y + 5, x + 1.5, y + 5, x + 4, y]); ctx.fillStyle = '#bfeaff'; ctx.fill(); glowOff(); ctx.restore();
+    if (zap(5)) bolt(-bx * 0.8, by - bh * 0.2, -bx * 0.1, by + bh * 0.4, 5, 0.6);
+  }
+  if (mg === 'moon') {   // the night sky in its coat: twinkling stars, and its stripes shining silver
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; const a0 = ctx.globalAlpha;
+    const ng = ctx.createRadialGradient(-bx * 0.2, by - bh * 0.3, 1, -bx * 0.2, by - bh * 0.3, bx); ng.addColorStop(0, 'rgba(120,110,220,.35)'); ng.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = ng; ctx.fillRect(-bx * 1.2, top - 4, bx * 2.4, bh * 2.4);
+    for (let i = 0; i < 16; i++) { const x = -bx + frac(i * 0.618 + 0.2) * bx * 2, y = top + 1 + frac(i * 0.377 + 0.5) * bh * 1.8, w2 = 0.5 + 0.5 * Math.sin(t * 3 + i * 1.9 + seed); ctx.globalAlpha = a0 * (0.35 + 0.65 * w2); if (i % 4 === 0) spark(x, y, 1.5 + w2, '#ffffff'); else { ctx.fillStyle = '#dfe4ff'; circle(x, y, 0.55 + 0.35 * w2); } }
+    ctx.globalAlpha = a0 * (0.4 + 0.2 * Math.sin(t * 2 + seed)); glowOn('#c8d0ff', 5); ctx.strokeStyle = '#c8d0ff'; ctx.lineWidth = 1.4;
+    for (const x of [-bx * 0.75, -bx * 0.5, -bx * 0.25, bx * 0.35, bx * 0.6]) { ctx.beginPath(); ctx.moveTo(x, top); ctx.quadraticCurveTo(x - 5, by - 2, x + 1, by + bh * 0.3); ctx.stroke(); }
+    glowOff(); ctx.restore();
+  }
   ctx.beginPath(); ctx.rect(-bx * 1.1, by, bx * 2.3, bh * 1.2); at(lg(['rgba(0,0,0,0)', 'rgba(0,0,0,.3)'], 0, bh * 0.3, 0, bh), 0, by);   // shadow underneath
   ctx.save(); ctx.globalAlpha *= 0.18; ctx.fillStyle = '#ffffff'; oval(-bx * 0.2, top + bh * 0.3, bx * 0.7, bh * 0.26); ctx.restore();   // sheen along the back
   ctx.restore();
@@ -5485,6 +5551,10 @@ function mountArt(M, layer, t, mv, seed, trim) {
     const wool = (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); at(m2rg([sh(c.belly, 0.6), c.belly, c.mane], r), x, y); rim(c.mane, 0.55); ctx.strokeStyle = sh(c.mane, -0.2); ctx.lineWidth = 0.8; ctx.beginPath(); ctx.arc(x, y + 0.5, r * 0.45, 0.6, 3.4); ctx.stroke(); };
     for (let i = 0; i < 9; i++) { const u = i / 8; wool(-bx * 0.95 + u * bx * 1.75, top + 3 + Math.sin(u * Math.PI) * -1.5 + (i % 2) * 2.5, 6.2 - Math.abs(u - 0.5) * 2); }
     for (let i = 0; i < 6; i++) wool(-bx * 0.85 + i * bx * 0.35, by + bh * 0.25 + (i % 2) * 3, 5);
+    if (mg === 'frost') {
+      for (const [x, h, a] of [[-bx * 0.98, 8, -0.75], [-bx * 0.82, 12, -0.4], [-bx * 0.64, 8, -0.1]]) ice(x, top + 3, h, a, 2.6);
+      for (let i = 0; i < 6; i++) ice(-bx * 0.72 + i * bx * 0.27, by + bh * 0.88, 4 + (i % 3) * 2, Math.PI + (i % 2 ? 0.08 : -0.05), 1.3);
+    }
   }
   ctx.restore();
   if (biped) leg(-bx * 0.1, 0, true, lw, -1); else { leg(bx * 0.55, 0, true, lw, 1); leg(-bx * 0.55, Math.PI, true, lw, -1); }
@@ -5537,6 +5607,7 @@ function mountArt(M, layer, t, mv, seed, trim) {
     else { ctx.beginPath(); ctx.moveTo(hx - 6, hy - 8); ctx.quadraticCurveTo(hx + 2, hy - 7, hx + 1, hy - 1); ctx.quadraticCurveTo(hx - 2, hy - 4, hx - 6, hy - 4); at(lg(lit3(c.mane, 0.3), -5, -8, 1, -1), hx, hy); rim(c.mane, 0.5); }   // the forelock
   } else if (k === 'wolf') {
     const hx = bx + 6, hy = top - 4 + bob;
+    if (mg === 'shadow') for (let i = 0; i < 6; i++) { const u = i / 5, [x, y] = qb(bx * 0.2, top + 3, bx * 0.7, top - 6, hx - 4, hy - 6, u); lick(x, y + 1, 10 + (i % 2) * 4, -2.1 - u * 0.25 + (run ? -0.5 : 0), 3.2, i * 1.3 + seed, '#7a4cff', '#e6dcff'); }   // a mane of shadow fire
     ctx.beginPath(); ctx.moveTo(bx * 0.28, top + 3); ctx.quadraticCurveTo(bx * 0.7, top - 6, hx - 4, hy - 6); ctx.lineTo(hx + 3, hy + 7); ctx.quadraticCurveTo(bx * 0.97, by + 2, bx * 0.85, by + 5); ctx.lineTo(bx * 0.5, by); ctx.closePath();
     at(lg(lit3(c.mane, 0.24, -0.28), bx * 0.4, -bh - 10, bx * 1.05, bh * 0.4), 0, by); ctx.beginPath(); ctx.moveTo(bx * 0.28, top + 3); ctx.quadraticCurveTo(bx * 0.7, top - 6, hx - 4, hy - 6); ctx.moveTo(hx + 3, hy + 7); ctx.quadraticCurveTo(bx * 0.97, by + 2, bx * 0.85, by + 5); m2fade(c.mane, 0.8, 0, by, bx * 0.34, 0, bx * 0.6, 0);
     const rf = lg(lit3(sh(c.mane, -0.08), 0.15, -0.2), bx * 0.85, -bh * 0.6, bx * 1.2, bh * 0.6);
@@ -5551,7 +5622,8 @@ function mountArt(M, layer, t, mv, seed, trim) {
     const ear = (x, col) => { ctx.beginPath(); ctx.moveTo(x - 3.5, hy - 5); ctx.quadraticCurveTo(x - 2.5, hy - 14, x + 0.5, hy - 17); ctx.quadraticCurveTo(x + 3.5, hy - 11, x + 3.5, hy - 5); ctx.closePath(); at(lg(lit3(col, 0.22), -3.5, -12, 3.5, -5), x, hy); rim(col, 0.6); };
     ear(hx + 2.5, c.dark); ear(hx - 2.5, c.body); ctx.fillStyle = '#3a2a2a'; oval(hx - 2, hy - 9.5, 1.2, 3.5);
     ctx.strokeStyle = sh(c.dark, -0.35); ctx.lineWidth = 1.3; seg(hx + 0.5, hy - 6.2, hx + 7, hy - 5.3);
-    eye(hx + 4, hy - 2.9, 2.2, '#ffd24a');
+    if (mg === 'shadow') { eye(hx + 4, hy - 2.9, 2.2, '#c8a8ff'); lick(hx + 3, hy - 3, 11, Math.PI + 0.12, 1.5, seed + 3, '#a070ff', '#ffffff'); }   // eyes of violet light, trailing
+    else eye(hx + 4, hy - 2.9, 2.2, '#ffd24a');
   } else if (k === 'ram') {
     const hx = bx + 5, hy = top - 2 + bob;
     const wool = (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); at(m2rg([sh(c.belly, 0.6), c.belly, c.mane], r), x, y); rim(c.mane, 0.55); ctx.strokeStyle = sh(c.mane, -0.2); ctx.lineWidth = 0.8; ctx.beginPath(); ctx.arc(x, y + 0.5, r * 0.45, 0.6, 3.4); ctx.stroke(); };
@@ -5563,11 +5635,17 @@ function mountArt(M, layer, t, mv, seed, trim) {
     ctx.fillStyle = dark; oval(12, 0, 1.6, 1.1); ctx.strokeStyle = ink; ctx.lineWidth = 0.9; seg(9, 4.5, 13, 3); shape([3, 5.5, 8, 5.5, 5, 10]); at(lg(lit3(c.belly, 0.2, -0.2), 3, 5.5, 8, 10), 0, 0); rim(c.mane, 0.5);   // nostril, mouth, a beard
     ctx.restore();
     ctx.beginPath(); ctx.ellipse(hx - 6, hy + 1, 5, 2, 0.5, 0, TAU); at(lg(lit3(sh(c.dark, -0.1), 0.25), -3, -2, 3, 2), hx - 6, hy + 1); rim(c.dark, 0.6);   // a floppy ear
-    { const ex = hx + 4, ey = hy - 0.5, r = 2.3; ctx.fillStyle = dark; circle(ex, ey, r + 0.35); ctx.beginPath(); ctx.arc(ex, ey, r, 0, TAU); at(m2rg(['#fff0a0', '#e0b040', '#9a6a10'], r), ex, ey); ctx.fillStyle = dark; ctx.beginPath(); ctx.ellipse(ex + r * 0.05, ey, r * 0.66, r * 0.2, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#ffffff'; circle(ex + r * 0.3, ey - r * 0.4, r * 0.32); }   // a goat's eye
+    { const ex = hx + 4, ey = hy - 0.5, r = 2.3; ctx.fillStyle = dark; circle(ex, ey, r + 0.35); ctx.beginPath(); ctx.arc(ex, ey, r, 0, TAU); if (mg === 'frost') { glowOn('#9fe8ff', 5); at(m2rg(['#ffffff', '#7fe0ff', '#2a7aa8'], r), ex, ey); glowOff(); } else at(m2rg(['#fff0a0', '#e0b040', '#9a6a10'], r), ex, ey); ctx.fillStyle = dark; ctx.beginPath(); ctx.ellipse(ex + r * 0.05, ey, r * 0.66, r * 0.2, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#ffffff'; circle(ex + r * 0.3, ey - r * 0.4, r * 0.32); }   // a goat's eye
     wool(hx, hy - 7, 4.5);
     const pts = [], ws = []; for (let i = 0; i <= 12; i++) { const s = i / 12, a = -1.4 - s * 4.3, r = 8.5 - s * 6; pts.push(hx - 4 + Math.cos(a) * r, hy + 1 + Math.sin(a) * r); ws.push(6 - s * 4.2); }
     limb(pts, ws, lg(lit3(c.horn, 0.38, -0.38), -12, -9, 2, 6), c.horn, hx - 4, hy + 1);
     ctx.strokeStyle = sh(c.horn, -0.45); ctx.lineWidth = 0.8; for (let i = 1; i < 12; i++) { const x = pts[i * 2], y = pts[i * 2 + 1], a = -1.4 - i / 12 * 4.3, w = ws[i] / 2; seg(x - Math.cos(a) * w, y - Math.sin(a) * w, x + Math.cos(a) * w, y + Math.sin(a) * w); }   // ridges on the horn
+    if (mg === 'frost') {   // its horn is ice: a shine through it, shards growing off it, and its breath freezing in the air
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= 0.7; glowOn('#bfeaff', 4); ctx.beginPath(); ctx.moveTo(pts[0], pts[1]); for (let i = 1; i <= 12; i++) ctx.lineTo(pts[i * 2] - 0.6, pts[i * 2 + 1] - 0.6); ctx.strokeStyle = '#e8f8ff'; ctx.lineWidth = 1; ctx.stroke(); glowOff(); ctx.restore();
+      for (const i of [3, 7]) { const a = -1.4 - i / 12 * 4.3; ice(pts[i * 2] + Math.cos(a) * ws[i] * 0.4, pts[i * 2 + 1] + Math.sin(a) * ws[i] * 0.4, 7 - i * 0.4, a + Math.PI / 2, 1.6); }
+      ice(hx + 1, hy - 9, 7, 0.25, 1.8);   // and a crown of ice between its horns
+      for (let i = 0; i < 4; i++) { const q = frac(t * 0.5 + i / 4 + seed * 0.3); const al = (1 - q) * Math.min(1, q * 5), bx2 = hx + 17 + q * 11, by2 = hy + 9 - q * 4; ctx.fillStyle = `rgba(236,250,255,${0.35 * al})`; circle(bx2, by2, 0.8 + q * 2.2); ctx.save(); ctx.globalAlpha *= al; spark(bx2 + 1.5, by2 - 1.5, 1.3, '#ffffff'); ctx.restore(); }
+    }
   } else if (k === 'raptor') {
     const hx = bx + 12, hy = top - 16 + bob * 1.4;
     const p = along(bx * 0.55, by - 2, bx + 4, top - 2, hx - 2, hy + 2, 5);
@@ -5604,7 +5682,10 @@ function mountArt(M, layer, t, mv, seed, trim) {
     shape([hx + 12, hy - 0.5, hx + 15, hy - 0.5, hx + 13.5, hy + 1.8]); at(lg(lit3('#5a6a7a', 0.3), 0, -0.5, 3, 1.8), hx + 12, hy); rim('#5a6a7a', 0.4);
     ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 0.6; for (const d of [-1.5, 0.5, 2.5]) seg(hx + 12, hy + 3 + d * 0.5, hx + 21, hy + 1 + d * 1.6);
     ctx.strokeStyle = sh(c.dark, -0.4); ctx.lineWidth = 1.3; seg(hx + 0.6, hy - 6.2, hx + 7, hy - 5.3);
-    eye(hx + 4.5, hy - 2.5, 2.25, '#7ad8ff', true);
+    eye(hx + 4.5, hy - 2.5, 2.25, mg === 'moon' ? '#d8dcff' : '#7ad8ff', true);
+    if (mg === 'moon') {   // a crescent moon shining on its brow
+      ctx.save(); glowOn('#c8d0ff', 7); ctx.beginPath(); ctx.arc(hx + 1, hy - 7, 3.6, 0, TAU); ctx.moveTo(hx + 5.4, hy - 8); ctx.arc(hx + 2.4, hy - 8, 3, 0, TAU, true); ctx.fillStyle = '#ffffff'; ctx.fill('evenodd'); glowOff(); ctx.restore();
+    }
     for (let i = 0; i < 4; i++) { const p = frac(t * 0.35 + i / 4 + seed * 0.13); ctx.save(); ctx.globalAlpha *= Math.sin(p * Math.PI) * 0.8; spark(-bx + frac(i * 0.37 + seed) * bx * 2.2, by - p * 34 + 6, 1.8, '#e8f8ff'); ctx.restore(); }   // frost drifting off it
   } else if (k === 'gryphon') {
     const hx = bx + 6, hy = top - 10 + Math.sin(t * 2 + seed);
@@ -5621,7 +5702,8 @@ function mountArt(M, layer, t, mv, seed, trim) {
     shape([hx + 7, hy + 2, hx + 13, hy + 2.5, hx + 9, hy + 5]); ctx.fillStyle = sh(c.hoof, -0.25); ctx.fill(); rim(c.hoof, 0.5);
     ctx.fillStyle = dark; circle(hx + 10.5, hy - 2.5, 0.8);
     ctx.strokeStyle = sh(c.mane, -0.5); ctx.lineWidth = 1.5; seg(hx - 1.4, hy - 6.4, hx + 6, hy - 4.8);
-    eye(hx + 3, hy - 2.3, 2.2, '#ffb020');
+    eye(hx + 3, hy - 2.3, 2.2, mg === 'storm' ? '#bff0ff' : '#ffb020');
+    if (mg === 'storm') { if (zap(4)) bolt(hx - 6, hy - 4, hx - 17, hy - 15, 4, 0.7); if (zap(6)) bolt(hx + 18, hy + 2, hx + 27, hy + 9, 6, 0.6); }   // sparks off its crest and its beak
   } else if (k === 'drake') {
     const hx = bx + 22, hy = top - 15 + Math.sin(t * 2 + seed) * 1.5;
     const horn = (dx, fill, rc) => limb(along(hx - 6 + dx, hy - 5, hx - 14 + dx, hy - 9, hx - 20 + dx, hy - 15, 4), [4.2, 3.4, 2.6, 1.8, 0.8], fill, rc, hx, hy);
