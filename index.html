@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Chat Raid — Heroes</title>
-<link rel="stylesheet" href="panel.css?v=20261221h">
+<link rel="stylesheet" href="panel.css?v=20261221i">
 </head>
 <body>
 <div id="logo" class="logo" role="img" aria-label="Chat Raiders"></div>
@@ -32,6 +32,7 @@
   <button type="button" data-tab="shop"><span class="ico">🪙 </span>Shop</button>
   <button type="button" data-tab="altar"><span class="ico">🔥 </span>Sacrifice</button>
   <button type="button" data-tab="ench"><span class="ico">✨ </span>Enchant</button>
+  <button type="button" data-tab="stable"><span class="ico">🐴 </span>Stable</button>
   <a href="bestiary.html"><span class="ico">📖 </span>Wiki</a>
   <a href="achievements.html"><span class="ico">🎖️ </span>Achievements</a>
   <a id="hall" href="hall.html"><span class="ico">🏆 </span>Hall<span class="long"> of Fame</span></a>
@@ -293,6 +294,38 @@
   </div>
 </main>
 
+<main id="stable" class="stable" aria-label="Stable">
+  <div class="stablestage">
+    <canvas id="stablecv" width="960" height="360" aria-hidden="true"></canvas>
+    <p id="stablesay" class="stablesay" role="status" aria-live="polite"></p>
+  </div>
+  <div id="stablenone" class="note hidden">Find your hero on the Hero tab first, or log in with Twitch.</div>
+  <div id="stablebody">
+    <p id="stablewho" class="stablewho"></p>
+    <div id="stablebuffs" class="stablebuffs" aria-live="polite"></div>
+    <section aria-labelledby="stallsh">
+      <h2 id="stallsh" class="barnsign">The Stalls</h2>
+      <div id="stalls" class="stalls" role="group" aria-label="Stalls"></div>
+    </section>
+    <section aria-labelledby="stmountsh">
+      <h2 id="stmountsh" class="barnsign">Your Mounts</h2>
+      <div id="stmounts" class="stmounts" role="group" aria-label="Your mounts"></div>
+    </section>
+    <div class="stablectl">
+      <p id="stablehint" class="stablehint"></p>
+      <div id="stablepick" class="pick hidden">
+        <label class="cmdlabel" for="stablecmd">Paste this in chat:</label>
+        <div class="cmd">
+          <input id="stablecmd" readonly spellcheck="false">
+          <button id="stablecopy" type="button">Copy</button>
+          <button id="stablesend" type="button" class="hidden">Send</button>
+        </div>
+      </div>
+      <p id="stablemsg" class="playmsg" role="status" aria-live="polite"></p>
+    </div>
+  </div>
+</main>
+
 <div id="arrangehint" class="arrangehint hidden" role="status"><div class="seg" role="group" aria-label="How the boxes are placed"><button id="modecols" type="button" aria-pressed="true" title="The boxes stay in the two side columns">Columns</button><button id="modefree" type="button" aria-pressed="false">Free</button></div><span class="hcols">Drag a box by its title bar, or use ▲ ▼ and ⇄.</span><span class="hfree">Drag a box by its title bar to anywhere on the page.</span><span><b>Hide</b> takes it off your page. Only this browser keeps the layout.</span><button id="arrangedone" type="button">Done</button></div>
 
 <div id="play" class="play hidden" role="region" aria-label="Play from this page">
@@ -438,13 +471,13 @@
 
 <!-- Twitch's helper has to be the first script of a panel extension; outside Twitch it does nothing -->
 <script src="https://extension-files.twitch.tv/helper/v1/twitch-ext.min.js"></script>
-<script src="config.js?v=20261221h"></script>
-<script src="legacy.js?v=20261221h"></script>
-<script src="heroart.js?v=20261221h"></script>
-<script src="dummy.js?v=20261221h"></script>
-<script src="duel.js?v=20261221h"></script>
-<script src="tabs.js?v=20261221h"></script>
-<script src="panel.js?v=20261221h"></script>
+<script src="config.js?v=20261221i"></script>
+<script src="legacy.js?v=20261221i"></script>
+<script src="heroart.js?v=20261221i"></script>
+<script src="dummy.js?v=20261221i"></script>
+<script src="duel.js?v=20261221i"></script>
+<script src="tabs.js?v=20261221i"></script>
+<script src="panel.js?v=20261221i"></script>
 </body>
 </html>
 

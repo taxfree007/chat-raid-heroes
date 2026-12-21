@@ -391,8 +391,9 @@ function fillTip(box, lines) {   // writes those lines into an element
     box.appendChild(row);
   }
 }
-// noPet = what the hero would have without its pet and its special item: a boss is sized by that, so both are a real advantage.
-function statsOf(d, noPet) {
+// noPet = what the hero would have without its pet, its special item and its stable: a boss is sized by that, so all three are a real advantage.
+// owner: the viewer's record, when d is one of their other heroes (the stable is the viewer's, like the gold).
+function statsOf(d, noPet, owner) {
   const K = CLASSES[d.cls], L = 1 + 0.06 * (d.level - 1);
   let sta = K.hp / 10 / STAT_K * L, main = K.dmg / STAT_K * L, staGear = 0, crit = BASE_CRIT, haste = 0, cdmg = 0, armor = 0, speed = 0, hit = 0, power = 0;
   const en = {}, over = {};   // the enchants: Minor and Greater ones (under the caps), Legendary ones (past them)
@@ -402,11 +403,13 @@ function statsOf(d, noPet) {
   const set = noPet ? null : setOf(d), T = (set && set.n >= 2 && RAID_SETS[set.id].two) || {};   // a raid set's 2-piece bonus: not in the boss's sizing either
   crit += T.crit || 0; haste += T.haste || 0; speed += T.speed || 0; armor += T.armor || 0;
   crit += en.crit || 0; haste += en.haste || 0; cdmg += en.cdmg || 0; armor += en.armor || 0; speed += en.speed || 0; hit += en.hit || 0; power += en.power || 0;
+  const stb = noPet ? {} : stableBuffs(owner || d);   // the mounts in the stable (under the caps)
+  crit += stb.crit || 0; haste += stb.haste || 0; cdmg += stb.cdmg || 0; armor += stb.armor || 0; speed += stb.speed || 0; power += stb.power || 0;
   crit = pct1(Math.min(CRIT_CAP, crit + up('crit'))); haste = pct1(Math.min(HASTE_CAP, haste + up('haste') + (spec ? spec.haste : 0))); cdmg = pct1(Math.min(CDMG_CAP, cdmg)); armor = pct1(Math.min(ARMOR_CAP + (T.armorCap || 0), armor)); speed = pct1(Math.min(SPEED_CAP, speed)); hit = pct1(Math.min(HIT_CAP, hit));
   const spellPow = K.stat === 'int'; power = pct1(Math.min(POWER_CAP * SPELL_K, power));
   crit = pct1(crit + (over.crit || 0)); haste = pct1(haste + (over.haste || 0)); cdmg = pct1(cdmg + (over.cdmg || 0)); armor = pct1(armor + (over.armor || 0)); speed = pct1(speed + (over.speed || 0)); power = pct1(power + (over.power || 0));
   main *= 1 + ((en.main || 0) + (over.main || 0)) / 100; const hpUp = 1 + ((en.hp || 0) + (over.hp || 0)) / 100;
-  return { sta: Math.round(sta), main: Math.round(main), gearShare: sta > 0 ? staGear / sta : 0, stat: K.stat, pet, spec, set, hp: Math.round(sta * STAT_K * 10 * (1 + up('hp') / 100) * (1 + (T.hp || 0) / 100) * hpUp), dmg: Math.round(main * STAT_K), spell: spellPow ? 1 + power / 100 : 1, attack: spellPow ? 1 : 1 + power / 100, powerPct: power, powerName: powerName(K.stat), critPct: crit, crit: crit / 100, hastePct: haste, haste: haste / 100, speedPct: speed, speed: speed / 100, speedName: speedName(K.stat),
+  return { sta: Math.round(sta), main: Math.round(main), gearShare: sta > 0 ? staGear / sta : 0, stat: K.stat, pet, spec, set, hp: Math.round(sta * STAT_K * 10 * (1 + up('hp') / 100) * (1 + (T.hp || 0) / 100) * (1 + (stb.hp || 0) / 100) * hpUp), dmg: Math.round(main * STAT_K), spell: spellPow ? 1 + power / 100 : 1, attack: spellPow ? 1 : 1 + power / 100, powerPct: power, powerName: powerName(K.stat), critPct: crit, crit: crit / 100, hastePct: haste, haste: haste / 100, speedPct: speed, speed: speed / 100, speedName: speedName(K.stat),
     critMult: CRIT_MULT + cdmg / 100, critDmgPct: pct1(CRIT_MULT * 100 + cdmg), armorPct: armor, armor: armor / 100, hitPct: hit };   // critMult: what a critical hit multiplies damage by
 }
 const heroHeight = d => { const L = lookOf(d); return 46 * RACES[d.race].h * HEIGHTS[L.height][1] + RACES[d.race].head * 2 * HEAD_SIZES[L.head][1]; };
@@ -5018,6 +5021,31 @@ const MOUNTS = {
   drake:    { name: 'Ember Drake',      cost: 1000, kind: 'drake',   speed: 2.2, keys: ['drake', 'dragon'], fly: 24, wing: true, z: 1.36, legH: 20, bx: 34, bh: 15, c: { body: '#c0302a', dark: '#8a1e1a', belly: '#f0a050', mane: '#ffd24a', hoof: '#3a1410', wing: '#9a2420', glow: '#ff8a2a' } },
 };
 const MOUNT_IDS = Object.keys(MOUNTS); for (const k of MOUNT_IDS) MOUNTS[k].id = k;
+// ───────────────────────── the stable ─────────────────────────
+// Season 1. A viewer keeps mounts they own in the stable's stalls, and each mount in a stall gives its buff (STABLE_BUFF)
+// to whichever of their heroes is in play. A mount can be ridden and stand in a stall at once. Stall 1 is open to
+// everyone; the others open with gold (gold: bought with !stable buy, the cheapest first) or with an achievement (ach,
+// n: a count of the viewer's achievements, as the shop's keys). d.stable: the mount in each stall ('' = empty);
+// d.stalls: the numbers of the gold stalls bought. k: the stat it adds to, under the caps (hp, xp and gold: in %).
+const STABLE_BUFF = {
+  pony:     { k: 'gold',  v: 5,   text: '+5% gold from fights' },
+  wolf:     { k: 'crit',  v: 1,   text: '+1% chance to crit' },
+  ram:      { k: 'armor', v: 1,   text: '+1 Armour: 1% less damage taken' },
+  raptor:   { k: 'speed', v: 1.5, text: '+1.5% Attack and Cast Speed' },
+  warhorse: { k: 'hp',    v: 3,   text: '+3% health' },
+  sabercat: { k: 'cdmg',  v: 2,   text: '+2% Crit Damage' },
+  gryphon:  { k: 'xp',    v: 5,   text: '+5% XP from bosses' },
+  drake:    { k: 'power', v: 1.5, text: '+1.5% Attack and Spell Power' },
+};
+const STALLS = [{}, { gold: 300 }, { ach: 'quest', n: 10, text: 'Finish 10 daily quests' }, { gold: 1500 }, { ach: 'boss', n: 100, text: 'Beat 100 bosses' }, { ach: 'raid', n: 1, text: 'Clear a raid' }];
+const stallsBought = d => (Array.isArray(d && d.stalls) ? d.stalls.filter(i => STALLS[i] && STALLS[i].gold) : []);
+const stallOpen = (d, i) => { const S = STALLS[i]; return !!S && (S.gold ? stallsBought(d).includes(i) : S.ach ? shopKeyHas(d, S) : true); };
+const stallNextBuy = d => STALLS.findIndex((S, i) => S.gold && !stallsBought(d).includes(i));   // the gold stall !stable buy opens (-1: all bought)
+const stableOf = d => {   // the mount in each stall: owned, one stall each, open stalls only
+  const own = Array.isArray(d && d.mounts) ? d.mounts : [], st = Array.isArray(d && d.stable) ? d.stable : [], seen = new Set();
+  return STALLS.map((S, i) => { const id = st[i]; if (!id || !MOUNTS[id] || !own.includes(id) || seen.has(id) || !stallOpen(d, i)) return ''; seen.add(id); return id; });
+};
+const stableBuffs = d => { const o = {}; for (const id of stableOf(d)) if (id && STABLE_BUFF[id]) { const B = STABLE_BUFF[id]; o[B.k] = (o[B.k] || 0) + B.v; } return o; };
 const mountRaise = (M, d) => (M.legH + 2 * M.bh - 2) * (M.z || 1) - 16 * RACES[d.race].h * ([1, 0.9, 1.1, 0.82, 1.18][lookOf(d).height] || 1);   // the hero's hips on its back
 // A mount, in the hero's own drawing space: facing right, feet at 0,0, in hero sizes. layer 'back' is what is behind the
 // rider (far legs, tail, far wing), 'front' covers the rider's legs (body, near legs, saddle, neck and head).
@@ -5573,7 +5601,7 @@ function tipAura(cv, tip, it, ts) {
   return true;
 }
 
-window.ChatRaidArt = { paintHero, tipAura, LEGACY, legacyOf, legacyT, legacyMark, sealTag, founderT, shownPet, gildOn, FOX_PET, FOX_ITEM, FOUNDER_LOOKS, ACH, ACH_BY, ROMAN, TITLES, TITLE_FRAMES, drawTitle, titleKey, achValue, achStep, achTitles, wornTitle, RAID_SETS, SET_SLOTS, SET_HIT, SET_COLOR, SET_AT, SET_PROC, raidSetFor, setPieceName, setCount, setOf, skillSlots, beats, sellPrice, buyPrice, SHOP_SEASON, SHOP_FREE, SHOP_KEYS, DAY_MS, seasonDay, dayKey, streamDay, shopTier, shopNextTier, tierTop, backOdds, shopKeyCount, shopKeyHas, MBOX, boxOdds, boxDay, goldOf, ITEM_SLOTS, slotsFor, SLOT_WEIGHT, HASTE_CAP, HIT_CAP, MISS, RINGS, CLOAKS, SKILLS, SKILL_UNLOCKS, skillStat, skillList, activeSkills, autoSkills, drawSkillIcon,
+window.ChatRaidArt = { STABLE_BUFF, STALLS, stallsBought, stallOpen, stallNextBuy, stableOf, stableBuffs, paintHero, tipAura, LEGACY, legacyOf, legacyT, legacyMark, sealTag, founderT, shownPet, gildOn, FOX_PET, FOX_ITEM, FOUNDER_LOOKS, ACH, ACH_BY, ROMAN, TITLES, TITLE_FRAMES, drawTitle, titleKey, achValue, achStep, achTitles, wornTitle, RAID_SETS, SET_SLOTS, SET_HIT, SET_COLOR, SET_AT, SET_PROC, raidSetFor, setPieceName, setCount, setOf, skillSlots, beats, sellPrice, buyPrice, SHOP_SEASON, SHOP_FREE, SHOP_KEYS, DAY_MS, seasonDay, dayKey, streamDay, shopTier, shopNextTier, tierTop, backOdds, shopKeyCount, shopKeyHas, MBOX, boxOdds, boxDay, goldOf, ITEM_SLOTS, slotsFor, SLOT_WEIGHT, HASTE_CAP, HIT_CAP, MISS, RINGS, CLOAKS, SKILLS, SKILL_UNLOCKS, skillStat, skillList, activeSkills, autoSkills, drawSkillIcon,
   RACES, RACE_KEYS, CLASSES, CLASS_KEYS, SLOTS, SLOT_NAMES, ICONS, RARITY, RARITY_KEYS, MAX_LEVEL, xpNeed, typeLabel, gearPower, itemLevel, heroItemLevel, itemKey, allItems, ownedCopy, itemsFor, itemReq, itemLines, fillTip, STATS, rollStats, itemStats, STAT_K, pct1, mainStat, statLine, statsOf, heroHeight, shade,
   starterName, BODIES, HAIR_STYLES, HAIR_COLORS, BEARDS, EYES, MARKS, DYES, BUILDS, HEIGHTS, FACES, FEATURE, FEATURE_SIZES, ACCESSORIES, ACCENTS, PET_DATA, PET_KINDS, petsOf, petBuff, makePet, SPECIAL_CLASS, SPECIAL_DATA, SPECIAL_KINDS, SPECIAL_RAR, specialsOf, specialBuff, makeSpecial, drawCompanion: (c, it, t, seed, p) => { ctx = c; return drawCompanion(it, t, seed, p); }, HEAD_SIZES, JAWS, EYE_SHAPES, BROWS, NOSES, RAGS, RAG_STYLES, FEET,
   LOOK_FIELDS, defaultLook, lookOf, relook, encodeLook, decodeLook, drawHero, drawCat, drawItem, drawItemIcon, itemIcon, iconEl, itemAura, hasAura, UNIQUES, MOON_GEAR, MOON_COLOR, moonGear, MOUNTS, MOUNT_IDS, mountRaise, mountBob, mountLean, drawMount: (c, ...a) => { ctx = c; return drawMount(...a); }, drawMounted, FX, TINTS, BASE_CRIT, CRIT_CAP, CRIT_MULT, CDMG_CAP, ARMOR_CAP, SPEED_CAP, POWER_CAP, SPELL_K, ALTAR_RARITIES, altarOK, ELEMENTALS, ENCH_TIERS, ENCH_ON, ENCHANTS, ENCH_START, enchOf, enchFits, enchParts, enchColor, EFFECTS, EFFECT_KIND, effectOf, WEAPON_NAMES, ARMOR_NAMES, TRINKETS };

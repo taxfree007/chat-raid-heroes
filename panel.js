@@ -398,7 +398,7 @@ const arrange = (() => {
 // pages of their own. The boxes keep their places from Arrange; a tab only shows some of them (CSS: body.tab-realm).
 // The Realm tab is kept in the address (#realm), so a link can open it.
 let tab = 'hero', altSaid = 0;   // altSaid: when the altar last sent a command (its own messages show under it)
-const PAGE_TABS = ['hero', 'realm', 'shop', 'altar', 'ench'];
+const PAGE_TABS = ['hero', 'realm', 'shop', 'altar', 'ench', 'stable'];
 function setTab(t) {
   tab = PAGE_TABS.includes(t) ? t : 'hero';
   for (const k of PAGE_TABS) document.body.classList.toggle('tab-' + k, tab === k);
@@ -410,6 +410,7 @@ function setTab(t) {
   if (tab === 'shop') setTimeout(() => { hideHover(); drawShop(); });
   if (tab === 'altar') setTimeout(() => { hideHover(); drawAltar(); });   // (after the page's code has all been read)
   if (tab === 'ench') setTimeout(() => { hideHover(); drawEnch(); });
+  if (tab === 'stable') setTimeout(() => { hideHover(); drawStable(); });
 }
 for (const b of document.querySelectorAll('#navtabs [data-tab]')) b.addEventListener('click', () => setTab(b.dataset.tab));   // the page stays where it was (tabs.js does the same between pages)
 addEventListener('hashchange', () => setTab(location.hash.slice(1)));
@@ -601,7 +602,7 @@ async function load(fresh) {
   loaded = true;
   drawStats(); drawTrials(); drawDrops(); drawLog(); drawShop(); drawQuests();
   if (screen !== 'builder') render();
-  freshItemMenu(); freshShopMenu(); duelLoaded(); altarLoaded(); enchLoaded();
+  freshItemMenu(); freshShopMenu(); duelLoaded(); altarLoaded(); enchLoaded(); if (tab === 'stable') drawStable();
 }
 
 function findHero(text) {
@@ -711,7 +712,7 @@ function showHero(login, slot, focus) {
   const list = heroesOf(login); if (!list.length) return showRoster();
   const h = list.find(x => x.n === slot) || list.find(x => x.on), d = h.d, inPlay = list.find(x => x.on);
   current = login; curSlot = h.n; shown = d; shownRide = rideOf(login);
-  const K = A.CLASSES[d.cls], st = A.statsOf(d);
+  const K = A.CLASSES[d.cls], st = A.statsOf(d, false, chars[login]);   // the stable is the viewer's: it counts for every hero of theirs
 
   // every hero this viewer has; the one in play is marked Selected, and only one can be
   $('hcount').textContent = `${d.name}'s heroes · ${list.length} of ${Math.max(maxHeroes, list.length)}`;
@@ -3391,11 +3392,202 @@ function encSay() {
   if (el2.textContent !== s) el2.textContent = s;
 }
 setInterval(() => { if (tab === 'altar') altSay(); else if (tab === 'ench') encSay(); }, 6000);
+// ───────────────────────── the Stable tab ─────────────────────────
+// Six stalls (A.STALLS): a mount the viewer owns, put in a stall with !stable, gives the hero in play its buff
+// (A.STABLE_BUFF). Stall 1 is open; two open for gold (!stable buy, the cheaper first) and three with achievements.
+// The page only writes the command: tap a stall, a mount, or both.
+const STB = { W: 960, H: 360, floor: 318, x0: 30, sw: 150, top: 70 };
+const stb = { login: '', stall: -1, mount: '' };
+let stbBack = null, stbFront = null, stbSaid = 0;
+const stbBuffText = id => A.STABLE_BUFF[id].text;
+// How big to draw a mount in a stall: each one is measured once (the drake's wings make it twice as wide as the ram),
+// then drawn about as wide as its stall (the wide ones reach behind the posts). { s: scale, dx: to centre it }
+const stbSizes = {};
+function stbSize(M) {
+  if (stbSizes[M.id]) return stbSizes[M.id];
+  const cv = document.createElement('canvas'); cv.width = 600; cv.height = 500; const c = cv.getContext('2d'); c.translate(300, 400);
+  A.drawMount(c, M, 'back', 0, false, 1, '#888'); A.drawMount(c, M, 'front', 0, false, 1, '#888');
+  const px = c.getImageData(0, 0, 600, 500).data; let x0 = 600, x1 = 0, y0 = 500;
+  for (let y = 0; y < 500; y += 2) for (let x = 0; x < 600; x += 2) if (px[(y * 600 + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; }
+  const w = Math.max(40, x1 - x0), h = Math.max(30, 400 - y0), s = Math.min(1.45, 176 / w, 190 / h);
+  return (stbSizes[M.id] = { s, dx: -((x0 + x1) / 2 - 300) * s });
+}
+function stbBuild() {
+  const { W, H, floor, x0, sw, top } = STB, R = seeded(57), TAU = Math.PI * 2;
+  stbBack = document.createElement('canvas'); stbBack.width = W; stbBack.height = H;
+  let c = stbBack.getContext('2d'), g = c.createLinearGradient(0, 0, 0, floor);
+  g.addColorStop(0, '#1e1209'); g.addColorStop(1, '#4a2e18'); c.fillStyle = g; c.fillRect(0, 0, W, floor);
+  for (let x = 0; x < W; x += 24) { c.fillStyle = `rgba(255,200,140,${(R() * 0.06).toFixed(3)})`; c.fillRect(x + 2, 0, 22, floor); c.fillStyle = 'rgba(0,0,0,.32)'; c.fillRect(x, 0, 2, floor); }
+  for (let i = 0; i < 46; i++) { c.fillStyle = 'rgba(20,10,4,.4)'; c.beginPath(); c.ellipse(R() * W, 40 + R() * (floor - 40), 2 + R() * 3, 1 + R() * 1.5, 0, 0, TAU); c.fill(); }
+  // the loft: a dark beam and hay hanging over its edge
+  c.fillStyle = '#1a0e06'; c.fillRect(0, 0, W, 24); c.fillStyle = '#3a2210'; c.fillRect(0, 24, W, 7);
+  for (let x = 0; x < W; x += 2) { const l = 3 + R() * (R() < 0.15 ? 22 : 9); c.strokeStyle = ['#c9a24a', '#a8822e', '#e0bf6a'][x % 3]; c.lineWidth = 1; c.beginPath(); c.moveTo(x, 30); c.lineTo(x + R() * 6 - 3, 30 + l); c.stroke(); }
+  // inside the stalls: a darker back, a manger and a tack hook
+  for (let i = 0; i < 6; i++) {
+    const x = x0 + i * sw; g = c.createLinearGradient(0, top, 0, floor); g.addColorStop(0, 'rgba(0,0,0,.45)'); g.addColorStop(1, 'rgba(0,0,0,.15)'); c.fillStyle = g; c.fillRect(x + 8, top + 16, sw - 16, floor - top - 16);
+    c.fillStyle = '#3a2412'; c.fillRect(x + 14, top + 66, 40, 16); c.fillStyle = '#d8b45a'; for (let k = 0; k < 14; k++) c.fillRect(x + 16 + R() * 36, top + 60 + R() * 6, 2, 6 + R() * 4);
+    c.strokeStyle = '#8a8a90'; c.lineWidth = 2; c.beginPath(); c.arc(x + sw - 26, top + 40, 5, 0, Math.PI); c.stroke();
+    c.strokeStyle = '#6a4024'; c.lineWidth = 3; c.beginPath(); c.moveTo(x + sw - 31, top + 40); c.quadraticCurveTo(x + sw - 36, top + 70, x + sw - 24, top + 86); c.stroke();
+  }
+  // the floor: straw
+  g = c.createLinearGradient(0, floor, 0, H); g.addColorStop(0, '#6a4a22'); g.addColorStop(1, '#2e1e0c'); c.fillStyle = g; c.fillRect(0, floor, W, H - floor);
+  c.lineWidth = 1; for (let i = 0; i < 1100; i++) { const x = R() * W, y = floor - 4 + R() * (H - floor + 4), a = R() * Math.PI; c.strokeStyle = ['#d8b45a', '#b8923e', '#8a6a2a'][i % 3]; c.globalAlpha = 0.55; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * 9, y + Math.sin(a) * 2); c.stroke(); }
+  c.globalAlpha = 1;
+  // in front of the mounts: the posts between the stalls and the beam over them, with a brass number on each stall
+  stbFront = document.createElement('canvas'); stbFront.width = W; stbFront.height = H; c = stbFront.getContext('2d');
+  c.fillStyle = '#5a3418'; c.fillRect(x0 - 14, top, 6 * sw + 28, 17); c.fillStyle = 'rgba(255,210,150,.2)'; c.fillRect(x0 - 14, top, 6 * sw + 28, 3); c.fillStyle = 'rgba(0,0,0,.4)'; c.fillRect(x0 - 14, top + 14, 6 * sw + 28, 3);
+  for (let i = 0; i <= 6; i++) {
+    const x = x0 + i * sw; g = c.createLinearGradient(x - 9, 0, x + 9, 0); g.addColorStop(0, '#2a1608'); g.addColorStop(0.4, '#7a4a22'); g.addColorStop(1, '#2a1608');
+    c.fillStyle = g; c.fillRect(x - 9, top - 2, 18, floor - top + 8); c.fillStyle = '#1a0e06'; c.fillRect(x - 11, floor + 2, 22, 6);
+    c.fillStyle = '#9a9aa2'; for (const y of [top + 40, floor - 30]) { c.beginPath(); c.arc(x, y, 2, 0, TAU); c.fill(); }
+  }
+  c.textAlign = 'center'; c.font = 'bold 12px Georgia, serif';
+  for (let i = 0; i < 6; i++) {
+    const cx = x0 + i * sw + sw / 2; g = c.createLinearGradient(0, top + 1, 0, top + 16); g.addColorStop(0, '#f0c860'); g.addColorStop(1, '#9a6a1a');
+    c.fillStyle = g; c.fillRect(cx - 13, top + 1, 26, 15); c.fillStyle = '#3a2208'; c.fillText(String(i + 1), cx, top + 13);
+  }
+}
+// the half door of an open stall, with a slate on it: the buff of the mount inside, or Empty
+function stbGate(c, x, sw, floor, text, on) {
+  const gx = x + 10, gw = sw - 20, gy = floor - 34;
+  const g = c.createLinearGradient(0, gy, 0, floor); g.addColorStop(0, '#7a4a24'); g.addColorStop(1, '#4a2a12'); c.fillStyle = g; c.fillRect(gx, gy, gw, 34);
+  c.fillStyle = 'rgba(0,0,0,.28)'; for (let k = gx + 16; k < gx + gw; k += 16) c.fillRect(k, gy, 2, 34);
+  c.fillStyle = '#8a5a2e'; c.fillRect(gx - 2, gy - 6, gw + 4, 8); c.fillStyle = 'rgba(255,220,170,.25)'; c.fillRect(gx - 2, gy - 6, gw + 4, 2);
+  c.strokeStyle = '#3a2010'; c.lineWidth = 5; c.beginPath(); c.moveTo(gx + 6, floor - 4); c.lineTo(gx + gw - 6, gy + 6); c.stroke();
+  c.fillStyle = '#26221e'; c.fillRect(gx + 10, gy + 6, gw - 20, 21); c.strokeStyle = '#8a6a3a'; c.lineWidth = 2; c.strokeRect(gx + 10, gy + 6, gw - 20, 21);
+  c.textAlign = 'center'; c.font = (text.length > 15 ? '11px' : '12px') + ' "Segoe Print", "Comic Sans MS", cursive'; c.fillStyle = on ? '#b8ffbf' : '#b8b0a4';
+  c.fillText(text, gx + gw / 2, gy + 21, gw - 26);
+}
+// a shut stall: boarded across, a padlock, and a note with what opens it
+function stbShut(c, x, sw, top, floor, S, t) {
+  const cx = x + sw / 2;
+  c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(x + 8, top + 16, sw - 16, floor - top - 16);
+  for (const [a, b] of [[top + 40, floor - 20], [floor - 20, top + 40]]) {
+    c.save(); c.translate(cx, (top + floor) / 2 + 8); c.rotate(Math.atan2(b - a, sw - 20)); c.fillStyle = '#6a4222'; c.fillRect(-(sw - 4) / 2, -9, sw - 4, 18);
+    c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(-(sw - 4) / 2, 6, sw - 4, 3); c.fillStyle = '#b4b4bc'; c.beginPath(); c.arc(-(sw - 24) / 2, 0, 2, 0, Math.PI * 2); c.arc((sw - 24) / 2, 0, 2, 0, Math.PI * 2); c.fill(); c.restore();
+  }
+  const ly = (top + floor) / 2 + 2, sw2 = Math.sin(t * 1.6 + x) * 0.06;
+  c.save(); c.translate(cx, ly - 12); c.rotate(sw2);
+  c.strokeStyle = '#a8a8b0'; c.lineWidth = 4; c.beginPath(); c.arc(0, 8, 9, Math.PI, 0); c.stroke();
+  const g = c.createLinearGradient(0, 8, 0, 30); g.addColorStop(0, '#e8c050'); g.addColorStop(1, '#8a5a12'); c.fillStyle = g; c.fillRect(-13, 8, 26, 22);
+  c.fillStyle = '#2a1a06'; c.beginPath(); c.arc(0, 17, 3, 0, Math.PI * 2); c.fill(); c.fillRect(-1.5, 17, 3, 7); c.restore();
+  const note = S.gold ? `🪙 ${S.gold}` : S.text, ny = floor - 46;
+  c.save(); c.translate(cx, ny); c.rotate(-0.04); c.fillStyle = '#e8dcbc'; c.fillRect(-sw / 2 + 16, 0, sw - 32, 34);
+  c.fillStyle = '#c03a2a'; c.beginPath(); c.arc(0, 4, 3, 0, Math.PI * 2); c.fill();
+  c.fillStyle = '#3a2410'; c.textAlign = 'center'; c.font = 'bold 12px Georgia, serif';
+  const words = note.split(' '), half = Math.ceil(words.length / 2);
+  if (S.gold || note.length < 15) c.fillText(note, 0, 24, sw - 40); else { c.fillText(words.slice(0, half).join(' '), 0, 17, sw - 40); c.fillText(words.slice(half).join(' '), 0, 30, sw - 40); }
+  c.restore();
+}
+function stbTick(ts) {
+  const cv = $('stablecv'); if (!cv || !cv.offsetParent) return;
+  if (!stbBack) stbBuild();
+  const c = cv.getContext('2d'), t = ts / 1000, { W, H, floor, x0, sw, top } = STB, TAU = Math.PI * 2;
+  const d = stb.login && chars[stb.login], st = d ? A.stableOf(d) : [], trim = d ? A.CLASSES[d.cls].color : '#c9a27a';
+  c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(stbBack, 0, 0);
+  for (let i = 0; i < 6; i++) {
+    const x = x0 + i * sw, cx = x + sw / 2, S = A.STALLS[i], open = d ? A.stallOpen(d, i) : i === 0, M = st[i] && A.MOUNTS[st[i]];
+    if (stb.stall === i) { c.save(); c.globalCompositeOperation = 'lighter'; const g = c.createRadialGradient(cx, floor, 4, cx, floor - 40, 120); g.addColorStop(0, 'rgba(255,200,90,.35)'); g.addColorStop(1, 'rgba(255,160,40,0)'); c.fillStyle = g; c.fillRect(x, top, sw, H - top); c.restore(); }
+    if (!open) { stbShut(c, x, sw, top, floor, S, t); continue; }
+    if (M) {
+      // its buff, rising off it as little green lights
+      c.save(); c.globalCompositeOperation = 'lighter';
+      for (let k = 0; k < 5; k++) { const p = (t * 0.35 + k / 5 + i * 0.13) % 1, px = cx + Math.sin(k * 2.3 + i + t) * 40, py = floor - 50 - p * 150; c.fillStyle = `rgba(125,255,138,${(0.5 * Math.sin(p * Math.PI)).toFixed(3)})`; c.beginPath(); c.arc(px, py, 2.2, 0, TAU); c.fill(); }
+      c.restore();
+      const { s, dx } = stbSize(M), dir = i >= 3 ? -1 : 1;   // the ones on the right face the middle
+      c.save(); c.translate(cx + dir * dx, floor - 2); c.scale(dir * s, s);
+      A.drawMount(c, M, 'back', t, false, i + 1, trim); A.drawMount(c, M, 'front', t, false, i + 1, trim); c.restore();
+    } else {   // a bale of hay
+      c.fillStyle = '#b8902e'; c.fillRect(cx - 30, floor - 64, 60, 30); c.fillStyle = 'rgba(255,230,150,.25)'; c.fillRect(cx - 30, floor - 64, 60, 4);
+      c.strokeStyle = '#6a4a12'; c.lineWidth = 2; for (const dx of [-14, 14]) { c.beginPath(); c.moveTo(cx + dx, floor - 64); c.lineTo(cx + dx, floor - 34); c.stroke(); }
+    }
+    stbGate(c, x, sw, floor, M ? A.STABLE_BUFF[M.id].text.replace(/:.*/, '').replace(/ from (fights|bosses)/, '') : 'Empty', !!M);
+  }
+  c.drawImage(stbFront, 0, 0);
+  // the lanterns, hung from the beam, and their light
+  for (const [k, x] of [x0 + sw, x0 + 3 * sw, x0 + 5 * sw].entries()) {
+    const fl = 0.86 + Math.sin(t * 8 + k * 2) * 0.06 + Math.sin(t * 21 + k) * 0.05, y = top + 44;
+    c.save(); c.globalCompositeOperation = 'lighter'; const g = c.createRadialGradient(x, y, 4, x, y, 190 * fl); g.addColorStop(0, 'rgba(255,170,70,.3)'); g.addColorStop(1, 'rgba(255,120,30,0)'); c.fillStyle = g; c.fillRect(x - 200, 0, 400, H); c.restore();
+    c.strokeStyle = '#2a2a30'; c.lineWidth = 2; c.beginPath(); c.moveTo(x, top + 17); c.lineTo(x, y - 14); c.stroke();
+    c.fillStyle = '#2a2a30'; c.fillRect(x - 10, y - 14, 20, 5); c.fillRect(x - 8, y + 14, 16, 4);
+    c.fillStyle = 'rgba(255,200,110,.85)'; c.fillRect(x - 8, y - 9, 16, 23); c.fillStyle = '#fff3c0'; c.beginPath(); c.ellipse(x, y + 4 - fl * 2, 3.5 * fl, 7 * fl, 0, 0, TAU); c.fill();
+  }
+  if (stb.stall >= 0) { const x = x0 + stb.stall * sw; c.strokeStyle = `rgba(255,215,90,${(0.65 + Math.sin(t * 4) * 0.25).toFixed(3)})`; c.lineWidth = 3; c.strokeRect(x + 10, top + 19, sw - 20, floor - top - 18); }
+}
+const STB_SAY = ['"Fresh straw every stream. Your mounts want for nothing."', '"A rested mount makes a stronger hero. Each one here lends you something."', '"Room for six. The far stalls open for heroes who have earned them."', '"Ride it and keep it here both? Of course. It comes home every night."'];
+function drawStable() {
+  const login = altWho(), c = login && chars[login];
+  $('stablenone').classList.toggle('hidden', !!c); $('stablebody').classList.toggle('hidden', !c);
+  if (!c) { stb.login = ''; $('stablesay').textContent = ''; return; }
+  if (stb.login !== login) Object.assign(stb, { login, stall: -1, mount: '' });
+  if (!$('stablesay').textContent || Date.now() - stbSaid > 9000) { $('stablesay').textContent = STB_SAY[Math.floor(Date.now() / 9000) % STB_SAY.length]; stbSaid = Date.now(); }
+  const own = mountsOf(login), st = A.stableOf(c), gold = A.goldOf(c), nb = A.stallNextBuy(c), trim = A.CLASSES[c.cls].color;
+  if (stb.mount && !own.includes(stb.mount)) stb.mount = '';
+  const who = $('stablewho'); who.textContent = '';
+  who.append(el('b', '', c.name), `'s stable · 🪙 ${fmt(gold)} gold`);
+  const bf = $('stablebuffs'); bf.textContent = '';
+  const on = st.filter(Boolean);
+  if (on.length) for (const id of on) bf.appendChild(el('span', '', stbBuffText(id)));
+  else bf.appendChild(el('span', 'none', 'No buffs yet: put a mount in a stall'));
+  const box = $('stalls'); box.textContent = '';
+  A.STALLS.forEach((S, i) => {
+    const open = A.stallOpen(c, i), id = st[i], M = id && A.MOUNTS[id];
+    const b = el('button', 'stall' + (open ? (M ? '' : ' empty') : ' shut') + (stb.stall === i ? ' sel' : '')); b.type = 'button';
+    b.setAttribute('aria-pressed', stb.stall === i ? 'true' : 'false');
+    b.appendChild(el('span', 'no', 'Stall ' + (i + 1)));
+    if (!open) {
+      b.appendChild(el('b', '', '🔒 Shut'));
+      if (S.gold) b.appendChild(el('small', 'cost', `🪙 ${fmt(S.gold)}` + (i !== nb && nb >= 0 ? ` · after stall ${nb + 1}` : '')));
+      else b.appendChild(el('small', 'prog', `${S.text} (${fmt(Math.min(S.n, A.shopKeyCount(c, S)))}/${fmt(S.n)})`));
+    } else if (M) { b.appendChild(el('b', '', M.name)); b.appendChild(el('small', 'buff', stbBuffText(id))); }
+    else { b.appendChild(el('b', '', 'Empty')); b.appendChild(el('small', '', own.length ? 'Tap a mount below' : 'No mount to put here yet')); }
+    b.addEventListener('click', () => stbStall(i));
+    box.appendChild(b);
+  });
+  const mb = $('stmounts'); mb.textContent = '';
+  if (!own.length) mb.appendChild(el('p', 'emptymsg', 'No mounts yet. Buy one in the Mounts box on the Hero tab, or with !mount buy in chat.'));
+  for (const id of A.MOUNT_IDS) {
+    if (!own.includes(id)) continue;
+    const M = A.MOUNTS[id], at = st.indexOf(id), b = el('button', 'tile' + (stb.mount === id ? ' sel' : '') + (at >= 0 ? ' on' : '')); b.type = 'button';
+    b.setAttribute('aria-pressed', stb.mount === id ? 'true' : 'false');
+    b.appendChild(mountArt(M, trim)); b.appendChild(el('b', '', M.name)); b.appendChild(el('small', 'buff', stbBuffText(id)));
+    b.appendChild(el('small', 'where', at >= 0 ? `In stall ${at + 1}` : ' '));
+    b.addEventListener('click', () => { stb.mount = stb.mount === id ? '' : id; $('stablemsg').textContent = ''; drawStable(); });
+    mb.appendChild(b);
+  }
+  // what the chosen stall and mount make
+  const i = stb.stall, S = i >= 0 ? A.STALLS[i] : null, n = i + 1, M = stb.mount && A.MOUNTS[stb.mount], inIt = S ? st[i] : '';
+  let cmd = '', text = '';
+  if (S && !A.stallOpen(c, i)) {
+    if (!S.gold) text = `Stall ${n} opens by itself when you ${S.text.toLowerCase()}: ${fmt(Math.min(S.n, A.shopKeyCount(c, S)))} of ${fmt(S.n)} so far.`;
+    else if (i !== nb) text = `Stall ${n} opens for ${fmt(S.gold)} gold, once stall ${nb + 1} is bought.`;
+    else if (gold >= S.gold) { cmd = '!stable buy'; text = `Open stall ${n} for ${fmt(S.gold)} gold. ${c.name} has ${fmt(gold)}.`; }
+    else text = `Stall ${n} opens for ${fmt(S.gold)} gold. ${c.name} has ${fmt(gold)}.`;
+  } else if (M) {
+    const at = st.indexOf(M.id), key = M.keys[0], buff = stbBuffText(M.id);
+    if (S && at === i) { cmd = '!stable out ' + key; text = `The ${M.name} is in stall ${n}. Take it out?`; }
+    else if (S) { cmd = `!stable ${key} ${n}`; text = `Put the ${M.name} in stall ${n}${inIt ? ` (the ${A.MOUNTS[inIt].name} comes out)` : ''}: ${buff}.`; }
+    else if (at >= 0) { cmd = '!stable out ' + key; text = `The ${M.name} is in stall ${at + 1}: ${buff}. Take it out?`; }
+    else { const free = st.findIndex((x, k) => !x && A.stallOpen(c, k)); if (free < 0) text = `Every open stall is taken. Tap a stall to put the ${M.name} in it instead.`; else { cmd = '!stable ' + key; text = `Put the ${M.name} in stall ${free + 1}: ${buff}.`; } }
+  } else if (S && inIt) { const I = A.MOUNTS[inIt]; cmd = '!stable out ' + I.keys[0]; text = `The ${I.name} gives ${stbBuffText(inIt)}. Take it out, or tap another mount to swap.`; }
+  else if (S) text = own.length ? `Stall ${n} is empty. Tap one of your mounts to put it here.` : `Stall ${n} is empty. Buy a mount first.`;
+  else text = own.length ? 'Each mount in a stall gives its buff to your hero in play, even while you ride it. Tap a stall or a mount.' : 'Buy a mount first: the Mounts box on the Hero tab sells them.';
+  $('stablehint').textContent = text;
+  $('stablepick').classList.toggle('hidden', !cmd);
+  $('stablesend').classList.toggle('hidden', !(auth && login === me));
+  if (cmd && $('stablecmd').value !== cmd) { $('stablecmd').value = cmd; $('stablecopy').textContent = 'Copy'; $('stablesend').textContent = 'Send'; }
+}
+function stbStall(i) { stb.stall = stb.stall === i ? -1 : i; $('stablemsg').textContent = ''; drawStable(); const b = $('stalls').children[i]; if (b && document.activeElement && document.activeElement.closest && document.activeElement.closest('#stalls')) b.focus(); }
+$('stablecv').addEventListener('click', e => { const r = e.currentTarget.getBoundingClientRect(), x = (e.clientX - r.left) * STB.W / r.width, i = Math.floor((x - STB.x0) / STB.sw); if (i >= 0 && i < 6) stbStall(i); });
+$('stablecopy').addEventListener('click', () => copyCommand('stablecmd', 'stablecopy'));
+$('stablesend').addEventListener('click', () => sendBox('stablecmd', 'stablesend'));
+setInterval(() => { if (tab === 'stable' && Date.now() - stbSaid > 9000) { stbSaid = 0; $('stablesay').textContent = STB_SAY[Math.floor(Date.now() / 9000) % STB_SAY.length]; stbSaid = Date.now(); } }, 3000);
 // ───────────────────────── animated portraits ─────────────────────────
 function paintAll(ts) {
   if (tab === 'shop') { shopScene(ts); boxArt(ts); }
   if (tab === 'altar') altTick(ts);
   if (tab === 'ench') encTick(ts);
+  if (tab === 'stable') stbTick(ts);
   if (hov) { const c = hovArt.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 176, 176); A.drawItemIcon(c, hov.it, hov.cls, 176, 176, ts / 1000, A.tipAura(hovFx, hovTip, hov.it, ts)); }
   if (itOpen && itOpen.item && $('itmenu').open) {
     const c = $('itmart').getContext('2d'), h = heroesOf(itOpen.login).find(x => x.n === itOpen.n);
