@@ -5064,7 +5064,7 @@ const MOUNT_IDS = Object.keys(MOUNTS); for (const k of MOUNT_IDS) MOUNTS[k].id =
 // n: a count of the viewer's achievements, as the shop's keys). d.stable: the mount in each stall ('' = empty);
 // d.stalls: the numbers of the gold stalls bought. k: the stat it adds to, under the caps (hp, xp and gold: in %).
 const STABLE_BUFF = {
-  pony:     { k: 'gold',  v: 5,   text: '+5% gold from fights' },
+  pony:     { k: 'haste', v: 1,   text: '+1% Haste: skills recharge faster' },   // was +5% gold: a stat like every other mount's
   wolf:     { k: 'crit',  v: 1,   text: '+1% chance to crit' },
   ram:      { k: 'armor', v: 1,   text: '+1 Armour: 1% less damage taken' },
   raptor:   { k: 'speed', v: 1.5, text: '+1.5% Attack and Cast Speed' },
