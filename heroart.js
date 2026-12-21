@@ -295,7 +295,7 @@ const sellPrice = it => ((it && RARITY[it.rarity] && RARITY[it.rarity].gold) || 
 const SHOP_MARKUP = 5;   // an item in the shop costs this many times what selling it gives
 const buyPrice = it => sellPrice(it) * SHOP_MARKUP;
 // The shop grows with the season (Season 1). SHOP_SEASON: from day `day` of the season on, the chances in % of each
-// rarity. Day 1 is the day the season started (the game's seasonStart). The counter has SHOP_FREE places that every
+// rarity. The season's days are the days a stream was on (streamDay): day 1 is the first stream of the season. The counter has SHOP_FREE places that every
 // viewer can buy from; the back room has one more place for each of SHOP_KEYS, open to a viewer who has that key: a
 // count of their achievements (ACH below, all their heroes together) at n or more. The back room never sells Uncommon.
 const SHOP_SEASON = [
@@ -311,7 +311,11 @@ const SHOP_KEYS = [
   { ach: 'raid',  n: 1,   name: 'The Vault',          icon: '👑', text: 'Clear a raid' },
 ];
 const DAY_MS = 86400000;
-const seasonDay = (at, now) => (at > 0 ? Math.max(1, Math.floor(((now || Date.now()) - at) / DAY_MS) + 1) : 1);
+const seasonDay = (at, now) => (at > 0 ? Math.max(1, Math.floor(((now || Date.now()) - at) / DAY_MS) + 1) : 1);   // calendar days (old saves only)
+// Season 1: only days with a stream count. days: the local dates ('2026-12-21') a stream started on (the game's
+// store.streamDays); the season's day is how many of them there have been since it started, and day 1 before the first.
+const dayKey = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const streamDay = (at, days) => { const from = dayKey(at > 0 ? at : 0); return Math.max(1, (Array.isArray(days) ? days : []).filter(k => typeof k === 'string' && k >= from).length); };
 const shopTier = day => SHOP_SEASON.filter(s => day >= s.day).pop() || SHOP_SEASON[0];
 const shopNextTier = day => SHOP_SEASON.find(s => s.day > day) || null;
 const tierTop = T => RARITY_KEYS.filter(k => T.odds[k]).pop();   // the best rarity it sells
@@ -5569,7 +5573,7 @@ function tipAura(cv, tip, it, ts) {
   return true;
 }
 
-window.ChatRaidArt = { paintHero, tipAura, LEGACY, legacyOf, legacyT, legacyMark, sealTag, founderT, shownPet, gildOn, FOX_PET, FOX_ITEM, FOUNDER_LOOKS, ACH, ACH_BY, ROMAN, TITLES, TITLE_FRAMES, drawTitle, titleKey, achValue, achStep, achTitles, wornTitle, RAID_SETS, SET_SLOTS, SET_HIT, SET_COLOR, SET_AT, SET_PROC, raidSetFor, setPieceName, setCount, setOf, skillSlots, beats, sellPrice, buyPrice, SHOP_SEASON, SHOP_FREE, SHOP_KEYS, DAY_MS, seasonDay, shopTier, shopNextTier, tierTop, backOdds, shopKeyCount, shopKeyHas, MBOX, boxOdds, boxDay, goldOf, ITEM_SLOTS, slotsFor, SLOT_WEIGHT, HASTE_CAP, HIT_CAP, MISS, RINGS, CLOAKS, SKILLS, SKILL_UNLOCKS, skillStat, skillList, activeSkills, autoSkills, drawSkillIcon,
+window.ChatRaidArt = { paintHero, tipAura, LEGACY, legacyOf, legacyT, legacyMark, sealTag, founderT, shownPet, gildOn, FOX_PET, FOX_ITEM, FOUNDER_LOOKS, ACH, ACH_BY, ROMAN, TITLES, TITLE_FRAMES, drawTitle, titleKey, achValue, achStep, achTitles, wornTitle, RAID_SETS, SET_SLOTS, SET_HIT, SET_COLOR, SET_AT, SET_PROC, raidSetFor, setPieceName, setCount, setOf, skillSlots, beats, sellPrice, buyPrice, SHOP_SEASON, SHOP_FREE, SHOP_KEYS, DAY_MS, seasonDay, dayKey, streamDay, shopTier, shopNextTier, tierTop, backOdds, shopKeyCount, shopKeyHas, MBOX, boxOdds, boxDay, goldOf, ITEM_SLOTS, slotsFor, SLOT_WEIGHT, HASTE_CAP, HIT_CAP, MISS, RINGS, CLOAKS, SKILLS, SKILL_UNLOCKS, skillStat, skillList, activeSkills, autoSkills, drawSkillIcon,
   RACES, RACE_KEYS, CLASSES, CLASS_KEYS, SLOTS, SLOT_NAMES, ICONS, RARITY, RARITY_KEYS, MAX_LEVEL, xpNeed, typeLabel, gearPower, itemLevel, heroItemLevel, itemKey, allItems, ownedCopy, itemsFor, itemReq, itemLines, fillTip, STATS, rollStats, itemStats, STAT_K, pct1, mainStat, statLine, statsOf, heroHeight, shade,
   starterName, BODIES, HAIR_STYLES, HAIR_COLORS, BEARDS, EYES, MARKS, DYES, BUILDS, HEIGHTS, FACES, FEATURE, FEATURE_SIZES, ACCESSORIES, ACCENTS, PET_DATA, PET_KINDS, petsOf, petBuff, makePet, SPECIAL_CLASS, SPECIAL_DATA, SPECIAL_KINDS, SPECIAL_RAR, specialsOf, specialBuff, makeSpecial, drawCompanion: (c, it, t, seed, p) => { ctx = c; return drawCompanion(it, t, seed, p); }, HEAD_SIZES, JAWS, EYE_SHAPES, BROWS, NOSES, RAGS, RAG_STYLES, FEET,
   LOOK_FIELDS, defaultLook, lookOf, relook, encodeLook, decodeLook, drawHero, drawCat, drawItem, drawItemIcon, itemIcon, iconEl, itemAura, hasAura, UNIQUES, MOON_GEAR, MOON_COLOR, moonGear, MOUNTS, MOUNT_IDS, mountRaise, mountBob, mountLean, drawMount: (c, ...a) => { ctx = c; return drawMount(...a); }, drawMounted, FX, TINTS, BASE_CRIT, CRIT_CAP, CRIT_MULT, CDMG_CAP, ARMOR_CAP, SPEED_CAP, POWER_CAP, SPELL_K, ALTAR_RARITIES, altarOK, ELEMENTALS, ENCH_TIERS, ENCH_ON, ENCHANTS, ENCH_START, enchOf, enchFits, enchParts, enchColor, EFFECTS, EFFECT_KIND, effectOf, WEAPON_NAMES, ARMOR_NAMES, TRINKETS };

@@ -583,9 +583,9 @@ async function load(fresh) {
       duels = has ? (Array.isArray(local.duels) ? local.duels : []) : sampleDuels();
       ench = has && local.ench && typeof local.ench === 'object' ? local.ench : null;
       setShop(has ? local.shop && Object.assign({ minutes: 30 }, local.shop) : { at: Date.now() - 11 * 60000, minutes: 30, items: SAMPLE_SHOP });
-      setSeason(has ? local.seasonAt > 0 && { at: local.seasonAt } : { at: Date.now() - 4.4 * A.DAY_MS });   // the samples: day 5, the box is up
+      setSeason(has ? local.seasonAt > 0 && { at: local.seasonAt, days: local.streamDays } : { at: Date.now() - 4.4 * A.DAY_MS });   // the samples: day 5, the box is up
       setBox(has ? local.seasonAt > 0 && { opens: local.seasonAt + (A.MBOX.day - 1) * A.DAY_MS, hours: A.MBOX.hours, min: A.MBOX.min, extend: A.MBOX.extend, at: Date.now(),
-        day: local.box && local.box.day > 0 ? local.box.day : A.seasonDay(local.seasonAt), next: local.box ? 0 : boxNextAt(local.seasonAt, local.boxLast),
+        day: local.box && local.box.day > 0 ? local.box.day : seasonNowDay(), next: !local.box && local.seasonAt > 0 && A.boxDay(local.seasonAt, local.boxLast) >= seasonNowDay(),
         n: local.box ? local.box.n : 0, left: local.box ? local.box.left : 0, bids: local.box && local.box.bids ? local.box.bids.length : 0,
         top: local.box && local.box.bids && local.box.bids.length ? local.box.bids.slice().sort((p, q) => q.gold - p.gold || p.t - q.t)[0] : null, last: local.boxLast || null, wins: local.boxWins || [] }
         : { opens: Date.now() - 4.4 * A.DAY_MS, hours: 3, min: 10, extend: 2, at: Date.now(), day: 5, next: 0, n: 6, left: 84 * 60000, bids: 3, top: { name: 'Mirela', login: 'mirela', gold: 42 },
@@ -1118,20 +1118,20 @@ setInterval(drawQuests, 30000);
 const buying = new Map();   // items whose !buy went out from this page (id → when)
 const isBuying = it => Date.now() - (buying.get(it.id) || 0) < SELL_WAIT;
 let shOpen = null;   // the item in the open shop window
-let season = null;   // the season, as the game last reported it: { at: when it started, day }
+let season = null;   // the season, as the game last reported it: { at: when it started, day: its days with a stream so far }
 let mbox = null;     // the Mystery Box, as the game last reported it (boxData in game.js): { opens, hours, min, extend, at, n, left, bids, top, last }
 function setShop(s) { shop = s && s.at > 0 && s.minutes > 0 && Array.isArray(s.items) ? Object.assign({}, s, { items: s.items.filter(x => x && typeof x === 'object' && x.id && (x.sold || (A.RARITY[x.rarity] && Array.isArray(x.classes) && x.name)) ) }) : null; }
 function setSeason(s) { season = s && s.at > 0 ? s : null; }
 function setBox(b) { mbox = b && b.opens > 0 && b.at > 0 ? b : null; }
-const seasonNowDay = () => A.seasonDay(season ? season.at : 0, Date.now());
-// today's box is done (one a day): when the next one opens, from the save itself (the game sends it as box.next)
-const boxNextAt = (at, last) => { const d = A.boxDay(at, last); return at > 0 && d >= A.seasonDay(at, Date.now()) ? at + d * A.DAY_MS : 0; };
+// Only days with a stream count (A.streamDay): the game says which day it is. A save from before that counted the calendar.
+const seasonNowDay = () => (season && Array.isArray(season.days) ? A.streamDay(season.at, season.days) : A.seasonDay(season ? season.at : 0, Date.now()));
+const streamsTo = day => { const n = day - seasonNowDay(); return n <= 1 ? 'next stream' : `in ${n} streams`; };   // how far off a day of the season is
 // the odds bar over the sign: the running box's odds (it keeps those of the day it opened), else the next box's
 function drawOdds(day, label) {
   const box = $('mboxodds'); box.textContent = '';
   const odds = A.boxOdds(day), keys = Object.keys(odds).filter(k => odds[k] > 0 && A.RARITY[k]);
   const head = el('div', 'ohead'); head.appendChild(el('b', '', label));
-  head.appendChild(el('span', '', day >= A.MBOX.full ? 'The best odds of the season' : `Day ${day} of the season · better every day`)); box.appendChild(head);
+  head.appendChild(el('span', '', day >= A.MBOX.full ? 'The best odds of the season' : `Day ${day} of the season · better every stream`)); box.appendChild(head);
   const bar = el('div', 'obar'); bar.setAttribute('role', 'img');
   bar.setAttribute('aria-label', keys.map(k => `${A.RARITY[k].name} ${odds[k]}%`).join(', '));
   for (const k of keys) {
@@ -1248,10 +1248,10 @@ function drawSeason() {
   });
   if (mbox) steps.push({ day: A.MBOX.day, text: '🎁 Mystery Box', color: '#d9a6ff' });
   steps.sort((p, q) => p.day - q.day);
-  const now = el('div', 'sday'); now.appendChild(el('small', '', 'Season')); now.appendChild(el('b', '', `Day ${day}`)); box.appendChild(now);
+  const now = el('div', 'sday'); now.appendChild(el('small', '', 'Season')); now.appendChild(el('b', '', `Day ${day}`)); now.title = 'Only days with a stream on count'; box.appendChild(now);
   for (const s of steps) {
     const c = el('div', 'sstep' + (day >= s.day ? ' on' : '')); c.setAttribute('role', 'listitem');
-    c.appendChild(el('small', '', day >= s.day ? `Day ${s.day}` : `Day ${s.day} · in ${hm(season.at + (s.day - 1) * A.DAY_MS - Date.now())}`));
+    c.appendChild(el('small', '', day >= s.day ? `Day ${s.day}` : `Day ${s.day} · ${streamsTo(s.day)}`));
     c.appendChild(el('b', '', s.text)).style.color = s.color;
     box.appendChild(c);
   }
@@ -1268,12 +1268,12 @@ function drawBox() {
   $('mbox').classList.toggle('locked', !open);
   st.textContent = '';
   const line = (text, cls) => st.appendChild(el('p', cls || '', text));
-  const today = seasonNowDay(), next = !live && mbox.next > now;
+  const today = seasonNowDay(), next = !live && (mbox.next === true || mbox.next > now);   // true: the next box comes with the next stream (a number: an old save's time)
   if (!open) drawOdds(A.MBOX.day, 'First box odds');
   else if (live) drawOdds(mbox.day > 0 ? mbox.day : today, mbox.day > 0 && mbox.day < today ? `Box ${mbox.n} odds` : "Today's odds");
-  else drawOdds(next ? today + 1 : today, next ? "Tomorrow's odds" : "Today's odds");
+  else drawOdds(next ? today + 1 : today, next ? 'Next stream\'s odds' : "Today's odds");
   if (!open) line(`Opens on day ${A.MBOX.day} of the season, in ${hm(mbox.opens - now)}.`, 'big');
-  else if (next) line(`Today's box is opened. The next one comes in ${hm(mbox.next - now)}.`, 'big');
+  else if (next) line("Today's box is opened. The next one comes with the next stream.", 'big');
   else if (!live) line(mbox.n > 0 || mbox.last ? "Today's box comes as soon as the stream is on." : 'The first box comes as soon as the stream is on.', 'big');
   else {
     const p = el('p', 'big');
@@ -3148,7 +3148,7 @@ function shopTalk() {
   if (!shop.items.some(x => !x.sold)) return 'Cleaned me out! New wares are on the way.';
   const lines = SHOP_TALK.slice();
   if (!d) lines.push('Find your hero first, or log in with Twitch, and let\'s talk gold.', 'Find your hero first, or log in with Twitch, and let\'s talk gold.');
-  if (next) { const R = A.RARITY[A.tierTop(next)]; lines.push(`${R.name} wares arrive in ${hm(season.at + (next.day - 1) * A.DAY_MS - Date.now())}. Patience!`); }
+  if (next) { const R = A.RARITY[A.tierTop(next)]; lines.push(`${R.name} wares arrive ${next.day - day <= 1 ? 'with the next stream' : `in ${next.day - day} streams`}. Patience!`); }
   if (d && A.goldOf(d) < 5) lines.push('Empty purse? Sell me your spare gear on the Hero tab.');
   return lines[Math.floor(Date.now() / 14000) % lines.length];
 }
