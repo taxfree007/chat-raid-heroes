@@ -162,7 +162,7 @@ button.danger:disabled { opacity: .4; cursor: not-allowed; background: #6e1a1a; 
 .col { display: flex; flex-direction: column; gap: 5px; }
 .dollm { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; }
 #colM .slot { border-width: 2px; }
-#portrait { width: 150px; height: 190px; justify-self: center; max-width: 100%;
+#portrait { width: 220px; height: auto; aspect-ratio: 440 / 380; justify-self: center; max-width: 100%;   /* wide enough for a pet on one side and a big weapon on the other */
   background: radial-gradient(ellipse at 50% 75%, rgba(255,255,255,.10), rgba(0,0,0,0) 65%); }
 .slot { position: relative; width: 50px; height: 50px; border: 2px solid var(--edge3); border-radius: 8px; background: var(--well);
   box-shadow: inset 0 0 12px rgba(255,255,255,.08); text-align: center; }

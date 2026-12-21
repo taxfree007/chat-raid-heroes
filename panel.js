@@ -98,7 +98,7 @@ const arrange = (() => {
       if (p.y !== y) { p.y = y; holders[id].style.top = y + 'px'; moved = true; }
       y += hh ? hh + 8 : 0;
     }
-    if (moved) save();
+    if (moved) { save(); fitFree(); }
   }
   const nameOf = id => BOXES.find(b => b[0] === id)[1];
   const sideOK = () => wide.matches && !narrowOnly;   // side columns stand beside the page (not under it)
@@ -255,12 +255,23 @@ const arrange = (() => {
       state.pos[id] = { x, y: Math.ceil((y + 10) / SNAP) * SNAP }; put(id, state.pos[id]); known.push(id);
     }
     for (const id of order) layer.appendChild(holders[id]);   // the saved stacking order: the last one moved is on top
-    settle();
+    settle(); fitFree();
   }
+  // The free boxes float over the page, so the page itself has no height of its own: it is made as tall as the lowest
+  // box reaches, so the whole of every box can be scrolled into view above the play bar (body.playing pads under it).
+  const fitRo = typeof ResizeObserver === 'function' ? new ResizeObserver(() => fitFree()) : null;
+  function fitFree() {
+    if (!freeOn()) { page.style.minHeight = ''; return; }
+    let low = 0;
+    for (const h of layer.children) if (h.offsetParent !== null) low = Math.max(low, h.offsetTop + h.offsetHeight);
+    const want = low ? low + layer.offsetTop + 16 + 'px' : '';
+    if (page.style.minHeight !== want) page.style.minHeight = want;
+  }
+  if (fitRo) for (const id in holders) fitRo.observe(holders[id]);
   function render() {
     const free = freeOn();
     document.body.classList.toggle('free', free);
-    if (free) placeFree(); else placeCols();
+    if (free) placeFree(); else { placeCols(); fitFree(); }
     const off = new Set(state && Array.isArray(state.off) ? state.off : []), min = new Set(state && Array.isArray(state.min) ? state.min : []);
     for (const id in holders) { holders[id].classList.toggle('off', off.has(id)); eye(holders[id]); holders[id].classList.toggle('min', !!holders[id].mini && min.has(id)); miniLabel(holders[id]); }
     $('layreset').classList.toggle('hidden', !state || !!state.def);
@@ -347,7 +358,7 @@ const arrange = (() => {
         state.pos[h.dataset.box] = Object.assign(state.pos[h.dataset.box] || {}, { x: parseFloat(h.style.left) - page.clientWidth / 2, y: parseFloat(h.style.top) });
         autoMid.delete(h.dataset.box);   // placed by hand now
       } else { gap.replaceWith(h); h.removeAttribute('style'); }
-      save();
+      save(); if (free) fitFree();
     };
     addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
   }
