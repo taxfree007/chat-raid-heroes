@@ -451,7 +451,9 @@ let tw = null, me = '', meName = '', twId = '', loaded = false, offered = false;
 let channel = String(CFG.channel || '').toLowerCase().replace(/^#/, '');
 
 const SAMPLE = {
-  thunk: { name: 'Thunk', gold: 23, mounts: ['pony', 'gryphon'], mount: 'gryphon', race: 'orc', cls: 'warrior', level: 14, xp: 180, kills: 31, raids: 3, look: { hair: 3, hairColor: 7, mark: 2 }, gear: {
+  // Thunk's stable shows every kind of stall in ?preview: four mounts in, one shut for gold, one for a raid, four mounts free
+  thunk: { name: 'Thunk', gold: 23, mounts: ['pony', 'wolf', 'ram', 'raptor', 'warhorse', 'sabercat', 'gryphon', 'drake'], mount: 'gryphon',
+    stable: ['drake', 'gryphon', 'sabercat', '', 'warhorse', ''], stalls: [1], ach: { quest: 12, boss: 140 }, race: 'orc', cls: 'warrior', level: 14, xp: 180, kills: 31, raids: 3, look: { hair: 3, hairColor: 7, mark: 2 }, gear: {
     weapon: { name: "Gorvax's Kingsblade", slot: 'weapon', type: 'sword', rarity: 'legendary', power: 44, icon: '⚔️', style: 0, tint: 0, fx: 'fire', stats: { sta: 33, str: 67, crit: 8, cdmg: 18, speed: 9 } },
     head: { name: 'Emberforged Dreadhorn Helm', slot: 'head', type: 'plate', rarity: 'epic', power: 29, icon: '🪖', style: 1, tint: 0, stats: { sta: 37, str: 30, armor: 4 } },
     chest: { name: 'Battle Tabard of the Empty Throne', slot: 'chest', type: 'plate', rarity: 'rare', power: 21, icon: '🥋', style: 1, tint: 0, stats: { sta: 27, str: 21, armor: 3 } },
