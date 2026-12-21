@@ -5037,7 +5037,7 @@ const STABLE_BUFF = {
   gryphon:  { k: 'xp',    v: 5,   text: '+5% XP from bosses' },
   drake:    { k: 'power', v: 1.5, text: '+1.5% Attack and Spell Power' },
 };
-const STALLS = [{}, { gold: 300 }, { ach: 'quest', n: 10, text: 'Finish 10 daily quests' }, { gold: 1500 }, { ach: 'boss', n: 100, text: 'Beat 100 bosses' }, { ach: 'raid', n: 1, text: 'Clear a raid' }];
+const STALLS = [{}, { gold: 300 }, { ach: 'quest', n: 10, text: 'Finish 10 daily quests' }, { gold: 1500 }, { ach: 'boss', n: 100, text: 'Beat 100 bosses' }, { ach: 'raid', n: 10, text: 'Clear 10 raids' }];
 const stallsBought = d => (Array.isArray(d && d.stalls) ? d.stalls.filter(i => STALLS[i] && STALLS[i].gold) : []);
 const stallOpen = (d, i) => { const S = STALLS[i]; return !!S && (S.gold ? stallsBought(d).includes(i) : S.ach ? shopKeyHas(d, S) : true); };
 const stallNextBuy = d => STALLS.findIndex((S, i) => S.gold && !stallsBought(d).includes(i));   // the gold stall !stable buy opens (-1: all bought)
