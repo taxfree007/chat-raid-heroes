@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Chat Raid — Heroes</title>
-<link rel="stylesheet" href="panel.css?v=20261221r">
+<link rel="stylesheet" href="panel.css?v=20261221s">
 </head>
 <body>
 <div id="logo" class="logo" role="img" aria-label="Chat Raiders"></div>
@@ -141,19 +141,6 @@
         <input id="skcmd" readonly spellcheck="false" aria-label="Chat command that sets these skills">
         <button id="skcopy" type="button">Copy</button>
         <button id="sksend" type="button" class="send hidden">Send</button>
-      </div>
-    </div>
-  </section>
-  <section id="mountbox" class="card herobox hidden" aria-label="Mounts">
-    <h2 id="mtitle">Mounts</h2>
-    <p class="dim mempty">The mounts of the hero you open show here.</p>
-    <div id="mounts" class="mounts"></div>
-    <p id="mhint" class="dim"></p>
-    <div id="mpick" class="pick hidden">
-      <div class="cmd">
-        <input id="mcmd" readonly spellcheck="false" aria-label="Chat command for this mount">
-        <button id="mcopy" type="button">Copy</button>
-        <button id="msend" type="button" class="send hidden">Send</button>
       </div>
     </div>
   </section>
@@ -308,8 +295,8 @@
       <div id="stalls" class="stalls" role="group" aria-label="Stalls"></div>
     </section>
     <section aria-labelledby="stmountsh">
-      <h2 id="stmountsh" class="barnsign">Your Mounts</h2>
-      <div id="stmounts" class="stmounts" role="group" aria-label="Your mounts"></div>
+      <h2 id="stmountsh" class="barnsign">Mounts</h2>
+      <div id="stmounts" class="stmounts" role="group" aria-label="Every mount: yours, and the ones to buy or win"></div>
     </section>
     <div class="stablectl">
       <p id="stablehint" class="stablehint"></p>
@@ -319,6 +306,14 @@
           <input id="stablecmd" readonly spellcheck="false">
           <button id="stablecopy" type="button">Copy</button>
           <button id="stablesend" type="button" class="hidden">Send</button>
+        </div>
+      </div>
+      <div id="stableride" class="pick hidden">
+        <label class="cmdlabel" for="ridecmd" id="ridelabel">To ride it:</label>
+        <div class="cmd">
+          <input id="ridecmd" readonly spellcheck="false">
+          <button id="ridecopy" type="button">Copy</button>
+          <button id="ridesend" type="button" class="hidden">Send</button>
         </div>
       </div>
       <p id="stablemsg" class="playmsg" role="status" aria-live="polite"></p>
@@ -471,13 +466,13 @@
 
 <!-- Twitch's helper has to be the first script of a panel extension; outside Twitch it does nothing -->
 <script src="https://extension-files.twitch.tv/helper/v1/twitch-ext.min.js"></script>
-<script src="config.js?v=20261221r"></script>
-<script src="legacy.js?v=20261221r"></script>
-<script src="heroart.js?v=20261221r"></script>
-<script src="dummy.js?v=20261221r"></script>
-<script src="duel.js?v=20261221r"></script>
-<script src="tabs.js?v=20261221r"></script>
-<script src="panel.js?v=20261221r"></script>
+<script src="config.js?v=20261221s"></script>
+<script src="legacy.js?v=20261221s"></script>
+<script src="heroart.js?v=20261221s"></script>
+<script src="dummy.js?v=20261221s"></script>
+<script src="duel.js?v=20261221s"></script>
+<script src="tabs.js?v=20261221s"></script>
+<script src="panel.js?v=20261221s"></script>
 </body>
 </html>
 

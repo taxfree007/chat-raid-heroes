@@ -240,7 +240,6 @@ button.slot:hover, button.slot:focus-visible { background: var(--tile3); filter:
 
 
 /* skills: two square slots; a tap opens the skill menu for that slot */
-.mounts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-top: 6px; }
 .httl { margin: 2px 0 4px; font-size: 13px; text-align: center; }
 /* the seal of a past season played (legacy.js): the beta's is old gold */
 .hseal { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 2px 0 6px; }
@@ -266,15 +265,6 @@ button.slot:hover, button.slot:focus-visible { background: var(--tile3); filter:
 @keyframes tfshine { to { background-position: 0 0, 300% 0; } }
 @keyframes tfglow { 0%, 100% { box-shadow: 0 0 4px rgba(199,125,255,.5); } 50% { box-shadow: 0 0 10px rgba(199,125,255,.9); } }
 @media (prefers-reduced-motion: reduce) { .tf4 { animation: none; } }
-.mtile { position: relative; color: inherit; padding: 3px 1px 4px; }
-.mtile canvas { width: 100%; max-width: 70px; height: auto; }
-.mtile.off canvas { opacity: .4; filter: grayscale(.7); }
-.mtile.sel { border-color: var(--text2); }
-.mtile b { font-size: 11px; overflow-wrap: anywhere; }
-.mtile small { font-size: 10.5px; }
-.mtile small.own { color: #7dff8a; }
-.mtile small.cost { color: #ffd95a; }
-.mtile .tag { position: absolute; top: 2px; left: 2px; padding: 0 5px; border-radius: 7px; background: #2f7d3a; color: #fff; font-size: 10px; font-weight: 700; }
 .skslots { display: flex; justify-content: center; gap: 14px; margin-top: 6px; }
 .skslot { display: flex; flex-direction: column; align-items: center; flex: 0 1 132px; min-width: 0; padding: 4px 2px 4px; background: none; border: none; border-radius: 8px;
   color: inherit; text-align: center; line-height: 1.25; }
@@ -982,9 +972,14 @@ body.tab-stable .page, body.tab-stable #arrangehint { display: none !important; 
 .stmounts .tile canvas { width: 112px; height: 77px; }
 .stmounts .tile .buff { color: #9dffa8; }
 .stmounts .tile .where { color: #e8c88a; }
+.stmounts .tile.off { border-style: dashed; }   /* not yours yet: to buy, or to win from a boss */
+.stmounts .tile.off canvas { opacity: .45; filter: grayscale(.7); }
+.stmounts .tile.off.sel canvas { opacity: .8; filter: none; }
+.stmounts .tile .cost { color: #ffd95a; }
+.stmounts .tile .drop { color: #ff9a6a; }
+#stableride { margin-top: 6px; }
 .stmounts .emptymsg { grid-column: 1 / -1; text-align: center; color: var(--text3); }
 .stablectl { max-width: 560px; margin: 16px auto 0; text-align: center; }
 .stablehint { margin: 0 0 6px; color: var(--text2); }
 
 /* a boss mount not owned yet: where it drops */
-.mtile .drop { color: #ff9a6a; }

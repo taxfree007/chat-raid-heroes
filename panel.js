@@ -76,7 +76,7 @@ function setTheme(id, keep) {
 // others. Every other box folds down to its title: tap the title or the − button (kept per browser).
 const LAYOUT_KEY = 'chatRaidPanel.layout';
 const BOXES = [['topbar', 'Search and settings', 'move'], ['heroes', 'Heroes', true], ['mainbox', 'Hero sheet', true],
-  ['skillbox', 'Skills'], ['mountbox', 'Mounts'], ['top', 'Top players'], ['trialrec', 'Strength trial records'], ['drops', 'Latest drops'], ['battlelog', 'Battle log'],
+  ['skillbox', 'Skills'], ['top', 'Top players'], ['trialrec', 'Strength trial records'], ['drops', 'Latest drops'], ['battlelog', 'Battle log'],
   ['quests', 'Daily quests'], ['stmade', 'Heroes created'], ['stnow', 'This session']];
 const arrange = (() => {
   const cols = { L: $('tops'), R: $('side'), M: document.querySelector('.wrap') }, holders = {}, home = {}, page = document.querySelector('.page');
@@ -768,9 +768,8 @@ function showHero(login, slot, focus) {
     const row = el('div'); row.appendChild(el('span', '', k)); row.appendChild(el('b', '', v)); stats.appendChild(row);
   }
   drawSkills(login, h, list.length);
-  drawMounts(login, d);
   const own = !!auth && login === me, foe = !!auth && !!chars[me] && login !== me;   // logged in: your own commands can be sent from here
-  $('psend').classList.toggle('hidden', !own); $('sksend').classList.toggle('hidden', !own); $('msend').classList.toggle('hidden', !own);
+  $('psend').classList.toggle('hidden', !own); $('sksend').classList.toggle('hidden', !own);
   $('psend').textContent = 'Send';
   $('joinbtn').classList.toggle('hidden', !(own && h.on));   // the hero in play can walk onto the stream from here
   $('duel').textContent = foe ? `Duel ${d.name}` : 'Duels';
@@ -946,41 +945,11 @@ const mountsOf = login => { const c = chars[login]; return Array.isArray(c && c.
 const rideOf = login => { const c = chars[login], id = c && c.mount; return id && A.MOUNTS[id] && mountsOf(login).includes(id) ? A.MOUNTS[id] : null; };
 const mountPrice = M => Math.max(1, Math.round(M.cost * mountCost / 100));
 const mountDropPct = 1;   // the game's CFG.mountDrop: the chance in % a boss mount drops
-let mPick = '', mKey = '';   // the mount tapped here, and whose list it was
 function mountArt(M, trim) {
   const cv = document.createElement('canvas'), w = 140, h = 96; cv.width = w; cv.height = h; cv.setAttribute('aria-hidden', 'true');
   const ctx = cv.getContext('2d'), s = Math.min(0.8, 0.88 / (M.z || 1)); ctx.translate(w / 2 - 2, h - 6); ctx.scale(s, s);   // the big ones a little smaller, to fit
   A.drawMount(ctx, M, 'back', 0, false, 1, trim); A.drawMount(ctx, M, 'front', 0, false, 1, trim);
   return cv;
-}
-function drawMounts(login, d) {
-  if (mKey !== login) { mKey = login; mPick = ''; }
-  const own = mountsOf(login), ride = rideOf(login), c = chars[login], who = c.name, gold = A.goldOf(c), trim = A.CLASSES[d.cls].color;
-  const box = $('mounts'); box.textContent = '';
-  $('mtitle').textContent = `${who}'s mounts`;
-  for (const id of A.MOUNT_IDS) {
-    const M = A.MOUNTS[id], has = own.includes(id), on = ride === M;
-    const b = el('button', 'tile mtile' + (on ? ' on' : '') + (has ? '' : ' off') + (mPick === id ? ' sel' : '')); b.type = 'button';
-    b.setAttribute('aria-pressed', mPick === id ? 'true' : 'false');
-    b.setAttribute('aria-label', `${M.name}${M.fly ? ', flies' : ''}: ${on ? 'riding it' : has ? 'owned' : M.drop ? 'drops from ' + M.from : fmt(mountPrice(M)) + ' gold'}`);
-    b.title = M.name + (M.fly ? ' (flies)' : '') + (M.drop ? ` · boss mount: drops from ${M.from}` : '');
-    b.appendChild(mountArt(M, trim));
-    b.appendChild(el('b', '', M.name));
-    b.appendChild(on ? el('small', 'own', 'Riding') : has ? el('small', 'own', 'Owned') : M.drop ? el('small', 'drop', '🏆 ' + M.from.split(' ')[0]) : el('small', 'cost', `🪙 ${fmt(mountPrice(M))}`));
-    b.addEventListener('click', () => { mPick = mPick === id ? '' : id; drawMounts(login, d); const again = $('mounts').children[A.MOUNT_IDS.indexOf(id)]; if (again) again.focus(); });
-    box.appendChild(b);
-  }
-  const M = mPick && A.MOUNTS[mPick], has = M && own.includes(mPick), price = M ? mountPrice(M) : 0;
-  let cmd = '', text;
-  if (!M) text = ride ? `${who} rides the ${ride.name}. Tap a mount to change.` : own.length ? `${who} walks. Tap a mount to ride it.` : 'Bought with gold, shared by all your heroes. Tap one to see it.';
-  else if (ride === M) { cmd = '!mount off'; text = `Paste this in chat as ${who} to get off the ${M.name}.`; }
-  else if (has) { cmd = '!mount ' + M.keys[0]; text = `Paste this in chat as ${who} to ride the ${M.name}.`; }
-  else if (M.drop) text = `A boss mount: it can't be bought. ${M.from} drops it, ${mountDropPct}% of the times it falls, to a hero in the fight.`;
-  else if (gold >= price) { cmd = '!mount buy ' + M.keys[0]; text = `${fmt(price)} gold (${who} has ${fmt(gold)}). Paste this in chat as ${who} to buy and ride it.`; }
-  else text = `${fmt(price)} gold. ${who} has ${fmt(gold)}.`;
-  $('mhint').textContent = text;
-  $('mpick').classList.toggle('hidden', !cmd);
-  if (cmd && $('mcmd').value !== cmd) { $('mcmd').value = cmd; $('mcopy').textContent = 'Copy'; $('msend').textContent = 'Send'; }
 }
 const titleTag = T => el('span', 'tf tf' + T.tier, T.name);   // a viewer's title in its frame (the same four as on stream)
 // The skill menu: all seven skills of the class, to read and to put in the slot that was tapped.
@@ -3581,7 +3550,6 @@ function drawStable() {
   if (stb.login !== login) Object.assign(stb, { login, stall: -1, mount: '' });
   if (!$('stablesay').textContent || Date.now() - stbSaid > 9000) { $('stablesay').textContent = STB_SAY[Math.floor(Date.now() / 9000) % STB_SAY.length]; stbSaid = Date.now(); }
   const own = mountsOf(login), st = A.stableOf(c), gold = A.goldOf(c), nb = A.stallNextBuy(c), trim = A.CLASSES[c.cls].color;
-  if (stb.mount && !own.includes(stb.mount)) stb.mount = '';
   const who = $('stablewho'); who.textContent = '';
   who.append(el('b', '', c.name), `'s stable · 🪙 ${fmt(gold)} gold`);
   const bf = $('stablebuffs'); bf.textContent = '';
@@ -3604,20 +3572,27 @@ function drawStable() {
     box.appendChild(b);
   });
   const mb = $('stmounts'); mb.textContent = '';
-  if (!own.length) mb.appendChild(el('p', 'emptymsg', 'No mounts yet. Buy one in the Mounts box on the Hero tab, or with !mount buy in chat.'));
-  for (const id of A.MOUNT_IDS) {
-    if (!own.includes(id)) continue;
-    const M = A.MOUNTS[id], at = st.indexOf(id), b = el('button', 'tile' + (stb.mount === id ? ' sel' : '') + (at >= 0 ? ' on' : '')); b.type = 'button';
+  const ride = rideOf(login);
+  for (const id of A.MOUNT_IDS) {   // every mount: yours to stable and ride, the others to buy with gold or win from a boss
+    const M = A.MOUNTS[id], has = own.includes(id), at = st.indexOf(id), b = el('button', 'tile' + (stb.mount === id ? ' sel' : '') + (at >= 0 ? ' on' : '') + (has ? '' : ' off')); b.type = 'button';
     b.setAttribute('aria-pressed', stb.mount === id ? 'true' : 'false');
+    b.setAttribute('aria-label', `${M.name}${M.fly ? ', flies' : ''}: ${stbBuffText(id)}. ${has ? (at >= 0 ? `In stall ${at + 1}` : 'Yours') + (ride === M ? ', riding it' : '') : M.drop ? 'Drops from ' + M.from : fmt(mountPrice(M)) + ' gold'}`);
+    b.title = M.name + (M.fly ? ' (flies)' : '') + (M.drop ? ` · boss mount: drops from ${M.from}` : '');
     b.appendChild(mountArt(M, trim)); b.appendChild(el('b', '', M.name)); b.appendChild(el('small', 'buff', stbBuffText(id)));
-    b.appendChild(el('small', 'where', at >= 0 ? `In stall ${at + 1}` : ' '));
+    b.appendChild(has ? el('small', 'where', [at >= 0 ? `In stall ${at + 1}` : '', ride === M ? 'Riding' : ''].filter(Boolean).join(' · ') || 'Yours')
+      : M.drop ? el('small', 'drop', '🏆 ' + M.from.split(' ')[0]) : el('small', 'cost', `🪙 ${fmt(mountPrice(M))}`));
     b.addEventListener('click', () => { stb.mount = stb.mount === id ? '' : id; $('stablemsg').textContent = ''; drawStable(); });
     mb.appendChild(b);
   }
   // what the chosen stall and mount make
   const i = stb.stall, S = i >= 0 ? A.STALLS[i] : null, n = i + 1, M = stb.mount && A.MOUNTS[stb.mount], inIt = S ? st[i] : '';
   let cmd = '', text = '';
-  if (S && !A.stallOpen(c, i)) {
+  if (M && !own.includes(M.id)) {   // a mount not yours yet: buy it, or where it drops
+    const price = mountPrice(M), buff = stbBuffText(M.id);
+    if (M.drop) text = `The ${M.name} can't be bought: ${M.from} drops it, ${mountDropPct}% of the times it falls, to a hero in the fight who doesn't have it yet. In a stall it gives ${buff}.`;
+    else if (gold >= price) { cmd = '!mount buy ' + M.keys[0]; text = `Buy the ${M.name} for ${fmt(price)} gold (${c.name} has ${fmt(gold)}). Your heroes ride it, and in a stall it gives ${buff}.`; }
+    else text = `The ${M.name} costs ${fmt(price)} gold. ${c.name} has ${fmt(gold)}. In a stall it gives ${buff}.`;
+  } else if (S && !A.stallOpen(c, i)) {
     if (!S.gold) text = `Stall ${n} opens by itself when you ${S.text.toLowerCase()}: ${fmt(Math.min(S.n, A.shopKeyCount(c, S)))} of ${fmt(S.n)} so far.`;
     else if (i !== nb) text = `Stall ${n} opens for ${fmt(S.gold)} gold, once stall ${nb + 1} is bought.`;
     else if (gold >= S.gold) { cmd = '!stable buy'; text = `Open stall ${n} for ${fmt(S.gold)} gold. ${c.name} has ${fmt(gold)}.`; }
@@ -3629,12 +3604,17 @@ function drawStable() {
     else if (at >= 0) { cmd = '!stable out ' + key; text = `The ${M.name} is in stall ${at + 1}: ${buff}. Take it out?`; }
     else { const free = st.findIndex((x, k) => !x && A.stallOpen(c, k)); if (free < 0) text = `Every open stall is taken. Tap a stall to put the ${M.name} in it instead.`; else { cmd = '!stable ' + key; text = `Put the ${M.name} in stall ${free + 1}: ${buff}.`; } }
   } else if (S && inIt) { const I = A.MOUNTS[inIt]; cmd = '!stable out ' + I.keys[0]; text = `The ${I.name} gives ${stbBuffText(inIt)}. Take it out, or tap another mount to swap.`; }
-  else if (S) text = own.length ? `Stall ${n} is empty. Tap one of your mounts to put it here.` : `Stall ${n} is empty. Buy a mount first.`;
-  else text = own.length ? 'Each mount in a stall gives its buff to your hero in play, even while you ride it. Tap a stall or a mount.' : 'Buy a mount first: the Mounts box on the Hero tab sells them.';
+  else if (S) text = own.length ? `Stall ${n} is empty. Tap one of your mounts to put it here.` : `Stall ${n} is empty. Buy a mount first: tap one below.`;
+  else text = own.length ? 'Each mount in a stall gives its buff to your hero in play, even while you ride it. Tap a stall or a mount: the ones you don\'t have yet are for sale here.' : 'No mounts yet: tap one below to buy it. Each mount in a stall gives its buff to your hero in play.';
   $('stablehint').textContent = text;
   $('stablepick').classList.toggle('hidden', !cmd);
   $('stablesend').classList.toggle('hidden', !(auth && login === me));
   if (cmd && $('stablecmd').value !== cmd) { $('stablecmd').value = cmd; $('stablecopy').textContent = 'Copy'; $('stablesend').textContent = 'Send'; }
+  // riding: a mount of yours, chosen, can be ridden (or got off) too
+  const RM = M && own.includes(M.id) ? M : null, rcmd = RM ? (ride === RM ? '!mount off' : '!mount ' + RM.keys[0]) : '';
+  $('stableride').classList.toggle('hidden', !rcmd); $('ridesend').classList.toggle('hidden', !(auth && login === me));
+  if (RM) $('ridelabel').textContent = ride === RM ? `${c.name} rides the ${RM.name}. To get off:` : `To ride the ${RM.name}:`;
+  if (rcmd && $('ridecmd').value !== rcmd) { $('ridecmd').value = rcmd; $('ridecopy').textContent = 'Copy'; $('ridesend').textContent = 'Send'; }
 }
 function stbStall(i) { stb.stall = stb.stall === i ? -1 : i; $('stablemsg').textContent = ''; drawStable(); const b = $('stalls').children[i]; if (b && document.activeElement && document.activeElement.closest && document.activeElement.closest('#stalls')) b.focus(); }
 $('stablecv').addEventListener('click', e => { const r = e.currentTarget.getBoundingClientRect(), i = stbHit((e.clientX - r.left) * STB.W / r.width, (e.clientY - r.top) * STB.H / r.height); if (i >= 0) stbStall(i); });
@@ -3694,7 +3674,7 @@ $('breset').addEventListener('click', () => { const d = baseHero(); if (d) { B.r
 $('bcopy').addEventListener('click', () => copyCommand('bcmd', 'bcopy'));
 $('pcopy').addEventListener('click', () => copyCommand('pcmd', 'pcopy'));
 $('skcopy').addEventListener('click', () => copyCommand('skcmd', 'skcopy'));
-$('mcopy').addEventListener('click', () => copyCommand('mcmd', 'mcopy'));
+$('ridecopy').addEventListener('click', () => copyCommand('ridecmd', 'ridecopy'));
 $('skmclose').addEventListener('click', () => $('skmenu').close());
 $('itmclose').addEventListener('click', () => $('itmenu').close());
 $('itmenu').addEventListener('click', e => { if (e.target === $('itmenu')) $('itmenu').close(); });   // a tap outside the sheet
@@ -3735,7 +3715,7 @@ $('bsend').addEventListener('click', () => say($('bcmd').value, () => {
 }));
 $('psend').addEventListener('click', () => sendBox('pcmd', 'psend'));
 $('sksend').addEventListener('click', () => sendBox('skcmd', 'sksend'));
-$('msend').addEventListener('click', () => sendBox('mcmd', 'msend'));
+$('ridesend').addEventListener('click', () => sendBox('ridecmd', 'ridesend'));
 $('joinbtn').addEventListener('click', () => say(ACTS.join));
 $('duel').addEventListener('click', () => openDuel(current));
 $('duelclose').addEventListener('click', () => $('duelmenu').close());
