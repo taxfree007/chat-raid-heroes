@@ -5022,11 +5022,11 @@ const MOUNTS = {
   sabercat: { name: 'Frost Sabercat',   cost: 600,  kind: 'cat',     speed: 1.9, keys: ['sabercat', 'saber', 'tiger', 'cat'], z: 1.2, legH: 18, bx: 30, bh: 12, c: { body: '#e8f2fa', dark: '#9ab8d0', belly: '#ffffff', mane: '#5a7fa0', hoof: '#3a4a5a' } },
   gryphon:  { name: 'Gryphon',          cost: 800,  kind: 'gryphon', speed: 2.0, keys: ['gryphon', 'griffin'], fly: 16, wing: true, z: 1.26, legH: 18, bx: 28, bh: 13, c: { body: '#c08a4a', dark: '#8a5e30', belly: '#e0b47a', mane: '#f6f2ea', hoof: '#e8b440', wing: '#a8743e' } },
   drake:    { name: 'Ember Drake',      cost: 1000, kind: 'drake',   speed: 2.2, keys: ['drake', 'dragon'], fly: 24, wing: true, z: 1.36, legH: 20, bx: 34, bh: 15, c: { body: '#c0302a', dark: '#8a1e1a', belly: '#f0a050', mane: '#ffd24a', hoof: '#3a1410', wing: '#9a2420', glow: '#ff8a2a' } },
-  deathcharger: { name: 'Deathcharger', cost: 0, drop: 'malgrim', from: 'Malgrim the Lich-Lord', aura: '#7dff8a', kind: 'horse', speed: 2.0, keys: ['deathcharger', 'death charger', 'charger'], armor: true, z: 1.18, legH: 25, bx: 30, bh: 14, c: { body: '#d8d0bc', dark: '#8a8270', belly: '#ece6d6', mane: '#4fae6a', hoof: '#2a2e2a' } },
+  deathcharger: { name: 'Deathcharger', cost: 0, drop: 'malgrim', from: 'Malgrim the Lich-Lord', aura: '#7dff8a', kind: 'skel', speed: 2.0, keys: ['deathcharger', 'death charger', 'charger'], z: 1.18, legH: 25, bx: 30, bh: 14, c: { body: '#e8e1cc', dark: '#9a917a', belly: '#f2ecdc', mane: '#7dff8a', hoof: '#3a4044' } },
   shadowfang:   { name: 'Shadowfang',   cost: 0, drop: 'umbrak', from: 'Umbrak the Night Stalker', aura: '#a070ff', kind: 'wolf', speed: 2.0, keys: ['shadowfang', 'shadow wolf'], z: 1.16, legH: 19, bx: 27, bh: 11, c: { body: '#2e2838', dark: '#18141f', belly: '#4e4460', mane: '#8a5cff', hoof: '#120e18' } },
   frostmane:    { name: 'Frostmane Ram', cost: 0, drop: 'grumblefrost', from: 'Grumblefrost the Snow Tyrant', aura: '#9fe8ff', kind: 'ram', speed: 1.8, keys: ['frostmane', 'frost ram'], z: 1.12, legH: 17, bx: 25, bh: 14, c: { body: '#e4f6ff', dark: '#5a8ab0', belly: '#ffffff', mane: '#bfe8fa', hoof: '#2a3a4a', horn: '#8fd8f6' } },
   stormwing:    { name: 'Stormwing Gryphon', cost: 0, drop: 'nethrax', from: 'Nethrax the Sky Tyrant', aura: '#7fd0ff', kind: 'gryphon', speed: 2.2, keys: ['stormwing', 'storm gryphon'], fly: 18, wing: true, z: 1.3, legH: 18, bx: 28, bh: 13, c: { body: '#4a6a9a', dark: '#2a3f66', belly: '#dfe8f6', mane: '#ffffff', hoof: '#ffd84a', wing: '#3a5a8a' } },
-  cinderwing:   { name: 'Cinderwing Drake', cost: 0, drop: 'ignaroth', from: 'Ignaroth the Undying Phoenix', aura: '#ff7a2a', kind: 'drake', speed: 2.3, keys: ['cinderwing', 'cinder drake'], fly: 24, wing: true, z: 1.4, legH: 20, bx: 34, bh: 15, c: { body: '#2e2428', dark: '#161012', belly: '#ff8a2a', mane: '#ffcc4a', hoof: '#120c0c', wing: '#3a1a14', glow: '#ffb02e' } },
+  cinderwing:   { name: 'Cinderwing Drake', cost: 0, drop: 'ignaroth', from: 'Ignaroth the Undying Phoenix', aura: '#ff7a2a', kind: 'drake', lava: true, speed: 2.3, keys: ['cinderwing', 'cinder drake'], fly: 24, wing: true, z: 1.4, legH: 20, bx: 34, bh: 15, c: { body: '#2e2428', dark: '#161012', belly: '#5a221a', mane: '#ff9a3a', hoof: '#120c0c', wing: '#3a1a14', glow: '#ffb02e' } },
   moonsaber:    { name: 'Moonshadow Saber', cost: 0, drop: 'morvaen', from: 'Morvaen the Hollow Moon', aura: '#c8d0ff', kind: 'cat', speed: 2.1, keys: ['moonshadow', 'moonsaber', 'moon saber'], z: 1.24, legH: 18, bx: 30, bh: 12, c: { body: '#3a3462', dark: '#221e40', belly: '#c8c8f0', mane: '#e8e8ff', hoof: '#1a1830' } },
 };
 const MOUNT_IDS = Object.keys(MOUNTS); for (const k of MOUNT_IDS) MOUNTS[k].id = k;
@@ -5164,6 +5164,19 @@ function mountArt(M, layer, t, mv, seed, trim) {
     for (const q of list) { leafPath(q[0], q[1], q[2], q[3], q[4]); at(q[5], q[6] || 0, q[7] || 0); }
   };
   const spark = (x, y, r, col) => { ctx.fillStyle = col; shape([x, y - r, x + r * 0.28, y - r * 0.28, x + r, y, x + r * 0.28, y + r * 0.28, x, y + r, x - r * 0.28, y + r * 0.28, x - r, y, x - r * 0.28, y - r * 0.28]); ctx.fill(); };
+  const lick = (x, y, len, ang, w, p, col = '#ff7a1a', core = '#fff0b0') => {   // a lick of flame from x, y, flickering
+    const fl = 0.72 + 0.28 * Math.sin(t * 7 + p * 1.7), a = ang + Math.sin(t * 3 + p) * 0.18;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha *= 0.6; leafPath(x, y, len * fl, a, w); ctx.fillStyle = col; ctx.fill();
+    ctx.globalAlpha *= 0.9; leafPath(x, y, len * fl * 0.55, a, w * 0.45); ctx.fillStyle = core; ctx.fill();
+    ctx.restore();
+  };
+  const lava = (pts, w, p = 0) => {   // a glowing crack of molten fire through [x0, y0, x1, y1, ...], pulsing
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= 0.75 + 0.25 * Math.sin(t * 2.2 + seed + p);
+    ctx.beginPath(); ctx.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
+    glowOn('#ff6a10', w * 4); ctx.strokeStyle = '#e8400c'; ctx.lineWidth = w * 2; ctx.stroke(); glowOff();
+    ctx.strokeStyle = '#ffd86a'; ctx.lineWidth = w * 0.75; ctx.stroke(); ctx.restore();
+  };
   const spike = (pts, col) => { shape(pts); ctx.fillStyle = col; ctx.fill(); rim(col, 0.5); };   // a spike, quill or fin: one tone and a rim
 
   // ── legs: thigh, shin and a foot of its kind; swinging when it walks, folded up in flight. Lit down the front, darker
@@ -5209,6 +5222,15 @@ function mountArt(M, layer, t, mv, seed, trim) {
       ctx.lineTo(...tips[0]); ctx.quadraticCurveTo(-32, -38, ...tips[1]); ctx.quadraticCurveTo(-38, -22, ...tips[2]); ctx.quadraticCurveTo(-34, -8, ...tips[3]); ctx.quadraticCurveTo(-16, 0, 0, 6); ctx.closePath();
       at(lg([sh(W, 0.24), W, sh(W, -0.2)], -40, -44, -4, 2), 0, 0); rim(W, 0.8);
       if (!far && c.glow) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= 0.18 + 0.1 * Math.sin(t * 3 + seed); ctx.strokeStyle = c.glow; ctx.lineWidth = 0.9; for (const [x, y] of tips) { ctx.beginPath(); ctx.moveTo(wr[0], wr[1]); ctx.quadraticCurveTo((wr[0] + x) / 2 + 3, (wr[1] + y) / 2 + 4, x, y); ctx.stroke(); } ctx.restore(); }   // embers glowing in its veins
+      if (M.lava) {
+        ctx.save(); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(wr[0], wr[1]); ctx.lineTo(...tips[0]); ctx.quadraticCurveTo(-32, -38, ...tips[1]); ctx.quadraticCurveTo(-38, -22, ...tips[2]); ctx.quadraticCurveTo(-34, -8, ...tips[3]); ctx.quadraticCurveTo(-16, 0, 0, 6); ctx.closePath(); ctx.clip();
+        ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= (far ? 0.4 : 0.75) * (0.8 + 0.2 * Math.sin(t * 2.5 + seed));
+        const wg = ctx.createRadialGradient(wr[0], wr[1], 6, wr[0], wr[1], 46); wg.addColorStop(0, 'rgba(0,0,0,0)'); wg.addColorStop(0.55, 'rgba(160,40,8,.35)'); wg.addColorStop(1, 'rgba(255,120,30,.95)'); ctx.fillStyle = wg; ctx.fillRect(-60, -60, 70, 72);
+        ctx.restore();
+        ctx.beginPath(); ctx.moveTo(...tips[0]); ctx.quadraticCurveTo(-32, -38, ...tips[1]); ctx.quadraticCurveTo(-38, -22, ...tips[2]); ctx.quadraticCurveTo(-34, -8, ...tips[3]);
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; glowOn('#ff6a10', 6); ctx.strokeStyle = far ? 'rgba(255,110,30,.5)' : '#ff8a2a'; ctx.lineWidth = 1.6; ctx.stroke(); glowOff(); ctx.restore();
+        if (!far) for (let i = 0; i < tips.length; i++) { const [x, y] = tips[i]; lick(x, y, 10 + (i % 2) * 3, Math.atan2(y - wr[1], x - wr[0]) - 0.5, 3.6, i * 1.9 + seed); }   // fire off each wingtip
+      }
       const bones = fingers => { ctx.beginPath(); if (fingers) for (const [x, y] of tips) { ctx.moveTo(wr[0], wr[1]); ctx.lineTo(x, y); } else { ctx.moveTo(0, 0); ctx.lineTo(wr[0], wr[1]); } };
       for (const [fg, bw] of [[true, 1.8], [false, 3]]) { bones(fg); ctx.strokeStyle = sh(bone, -0.45); ctx.lineWidth = bw + 1; ctx.stroke(); ctx.strokeStyle = bone; ctx.lineWidth = bw; ctx.stroke(); ctx.save(); ctx.translate(-bw * 0.2, -bw * 0.12); bones(fg); ctx.strokeStyle = sh(bone, 0.3); ctx.lineWidth = bw * 0.3; ctx.stroke(); ctx.restore(); }
       spike([wr[0] - 1, wr[1] - 1, wr[0] + 2, wr[1] - 7, wr[0] + 2.5, wr[1]], sh(c.mane, dim - 0.2));   // the claw on its wrist
@@ -5226,8 +5248,119 @@ function mountArt(M, layer, t, mv, seed, trim) {
     ctx.restore();
   };
 
+  // ── the saddle: a blanket in the rider's colour, the leather seat, a girth and a stirrup
+  const drawSaddle = (sy, bare) => {   // bare: no blanket (the skeleton, so its ribs show)
+  if (!bare) {
+  ctx.beginPath(); ctx.moveTo(-14, sy - 2); ctx.lineTo(13, sy - 2); ctx.lineTo(14, sy + bh * 0.85); ctx.lineTo(0, sy + bh + 3.5); ctx.lineTo(-14, sy + bh * 0.85); ctx.closePath();
+  at(lg(lit3(trim, 0.24, -0.38), -12, -3, 10, bh + 4), 0, sy); rim(trim, 0.75);
+  ctx.beginPath(); ctx.moveTo(-12, sy + bh * 0.7); ctx.lineTo(0, sy + bh + 1); ctx.lineTo(12, sy + bh * 0.7); ctx.strokeStyle = sh(gold, -0.4); ctx.lineWidth = 1.9; ctx.stroke(); ctx.strokeStyle = gold; ctx.lineWidth = 1.2; ctx.stroke();
+  }
+  ctx.beginPath(); ctx.rect(3, sy + bh * 0.6, 3.2, by + bh * 0.92 - sy - bh * 0.6); at(lg(['#6a4a2e', '#3a2616', '#22150a'], 0, 0, 3.2, 0), 3, 0);   // the girth
+  ctx.beginPath(); ctx.moveTo(-13, sy + 2); ctx.quadraticCurveTo(-14.5, sy - 8, -9.5, sy - 8.5); ctx.quadraticCurveTo(-5, sy - 2.5, 3, sy - 2.5); ctx.quadraticCurveTo(7.5, sy - 3, 8.5, sy - 9.5); ctx.quadraticCurveTo(13, sy - 9, 13, sy + 2); ctx.closePath();
+  at(lg(['#b8804e', '#6a4226', '#3a2414'], -12, -9, 8, 3), 0, sy); rim('#6a4226', 0.8);
+  ctx.beginPath(); ctx.moveTo(-12.6, sy); ctx.quadraticCurveTo(-13.6, sy - 7.6, -9.6, sy - 7.7); ctx.moveTo(-6, sy - 2); ctx.quadraticCurveTo(-1, sy - 1.6, 3, sy - 1.6); hiLine(0.6, 0.35);
+  m2stud(-10, sy - 6.5, 1.4, gold); m2stud(10, sy - 7.5, 1.4, gold); m2stud(-9, sy + 0.5, 1, gold); m2stud(9, sy + 0.5, 1, gold);
+  ctx.strokeStyle = '#3a2616'; ctx.lineWidth = 1.5; seg(0, sy + 1, 0.5, sy + 8 + bh * 0.4);
+  ctx.beginPath(); ctx.arc(0.5, sy + 10 + bh * 0.4, 2.4, 0, TAU); ctx.strokeStyle = '#5a554c'; ctx.lineWidth = 2.1; ctx.stroke(); ctx.strokeStyle = '#cfc8b8'; ctx.lineWidth = 1.3; ctx.stroke();
+  ctx.beginPath(); ctx.arc(0.5, sy + 10 + bh * 0.4, 2.4, Math.PI * 1.05, Math.PI * 1.6); hiLine(0.6, 0.8);   // the stirrup
+
+  };
+
+  // ── a skeleton horse (the Deathcharger): bare bones and iron shoes, a green soul-fire burning in its ribs, glowing
+  // eyes in a horse's skull, and a mane and tail of ghost flame. Drawn whole here, in both layers.
+  if (k === 'skel') {
+    const bone = c.body, boneD = c.dark, edge = sh(c.dark, -0.6), fire = M.aura || c.mane, nod = run ? Math.sin(ph * 2) * 0.06 : Math.sin(t * 1.3 + seed) * 0.03;
+    const B = (x1, y1, x2, y2, w, col = bone) => {   // one bone: a dark edge, the bone, a knob at each end, light along it
+      ctx.strokeStyle = edge; ctx.lineWidth = w + 1.5; seg(x1, y1, x2, y2);
+      for (const [x, y] of [[x1, y1], [x2, y2]]) { ctx.fillStyle = edge; circle(x, y, w * 0.8 + 0.75); }
+      ctx.strokeStyle = col; ctx.lineWidth = w; seg(x1, y1, x2, y2);
+      for (const [x, y] of [[x1, y1], [x2, y2]]) { ctx.fillStyle = col; circle(x, y, w * 0.8); }
+      ctx.save(); ctx.globalAlpha *= 0.45; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(0.5, w * 0.24); const ox = -w * 0.18, oy = -w * 0.22;
+      seg(x1 + (x2 - x1) * 0.2 + ox, y1 + (y2 - y1) * 0.2 + oy, x1 + (x2 - x1) * 0.8 + ox, y1 + (y2 - y1) * 0.8 + oy); ctx.restore();
+    };
+    const flame = (x, y, len, ang, w, p) => {   // a lick of ghost fire, flickering
+      const fl = 0.72 + 0.28 * Math.sin(t * 7 + p * 1.7), a = ang + Math.sin(t * 3 + p) * 0.18;
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha *= 0.5; leafPath(x, y, len * fl, a, w); ctx.fillStyle = fire; ctx.fill();
+      ctx.globalAlpha *= 0.9; leafPath(x, y, len * fl * 0.55, a, w * 0.45); ctx.fillStyle = '#eaffee'; ctx.fill();
+      ctx.restore();
+    };
+    const legB = (x, off, near, tuck) => {
+      const len = (L + bh * 0.6) / 2, hy = by + bh * 0.4, front = x > 0;
+      const a1 = run ? Math.sin(ph + off) * 0.5 : 0, a2 = a1 - (run ? Math.max(0, Math.sin(ph + off + 1.6)) * 0.9 * tuck : 0);
+      const kx = x + Math.sin(a1) * len + (front ? 1.5 : -2.5), ky = hy + Math.cos(a1) * len, fx = kx + Math.sin(a2) * len, fy = ky + Math.cos(a2) * len, col = near ? bone : boneD;
+      B(x, hy - 3, kx, ky, 3.8, col); B(kx, ky, fx, fy - 3, 2.6, col);
+      shape([fx - 3, fy - 3.4, fx + 2.8, fy - 3.4, fx + 3.8, fy, fx - 3.2, fy]); ctx.fillStyle = near ? c.hoof : sh(c.hoof, -0.3); ctx.fill(); rim(c.hoof, 0.5);   // an iron shoe
+      ctx.beginPath(); ctx.moveTo(fx - 2.6, fy - 3); ctx.lineTo(fx + 2.4, fy - 3); hiLine(0.5, 0.35);
+    };
+    const spine = along(-bx * 0.95, top + 6, 0, top - 3, bx * 0.62, top, 9);
+    if (layer === 'back') {
+      legB(bx * 0.55 + 3, Math.PI, false, 1); legB(-bx * 0.55 + 3, 0, false, -1);
+      ctx.save(); ctx.globalAlpha *= 0.8; for (let i = 0; i < 7; i++) { const x = -bx * 0.22 + i * bx * 0.15 + 3; ctx.strokeStyle = sh(boneD, -0.35); ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(x, top + 3); ctx.quadraticCurveTo(x + 8, by, x - 1, by + bh * 0.8); ctx.stroke(); } ctx.restore();   // the far ribs
+      ctx.save(); ctx.translate(-bx * 0.94, top + 6); ctx.rotate(tw);   // the tail: bones curling down, wrapped in ghost fire
+      const tp = along(0, 0, -11, 2, -12, 17 + Math.sin(t * 2 + seed) * 2, 5);
+      for (let i = 0; i < 4; i++) flame(tp[i * 2 + 2], tp[i * 2 + 3], 13 + i * 3, 1.75 + i * 0.12 + (run ? 0.7 : 0), 3.4, i + seed);
+      for (let i = 0; i < 5; i++) B(tp[i * 2], tp[i * 2 + 1], tp[i * 2 + 2], tp[i * 2 + 3], 2.4 - i * 0.32, boneD);
+      ctx.restore();
+      return;
+    }
+    // the soul-fire in its chest, behind the bones
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= 0.8 + 0.2 * Math.sin(t * 3 + seed);
+    const g = ctx.createRadialGradient(bx * 0.15, by + 2, 1, bx * 0.15, by + 2, bh * 1.6); g.addColorStop(0, '#f4fff4'); g.addColorStop(0.25, fire); g.addColorStop(0.6, 'rgba(60,200,90,.35)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(bx * 0.15, by + 2, bh * 1.6, 0, TAU); ctx.fill();
+    ctx.restore();
+    for (let i = 0; i < 5; i++) flame(-bx * 0.2 + i * bx * 0.18, by + bh * 0.55, 10 + (i % 2) * 4, -1.57 + (i - 2) * 0.12, 4, i * 2.1 + seed);   // flames licking up inside its ribs
+    // the pelvis and the shoulder blade
+    ctx.beginPath(); ctx.ellipse(-bx * 0.7, by - bh * 0.3, bx * 0.23, bh * 0.52, -0.4, 0, TAU); at(lg(lit3(bone, 0.2, -0.3), -bx * 0.2, -bh * 0.5, bx * 0.2, bh * 0.5), -bx * 0.7, by - bh * 0.3); rim(bone, 0.8);
+    ctx.fillStyle = 'rgba(20,24,20,.75)'; ctx.beginPath(); ctx.ellipse(-bx * 0.68, by - bh * 0.18, bx * 0.09, bh * 0.22, -0.4, 0, TAU); ctx.fill();
+    shape([bx * 0.38, top + 2, bx * 0.72, top - 1, bx * 0.66, by + bh * 0.35, bx * 0.5, by + bh * 0.3]); at(lg(lit3(bone, 0.2, -0.3), bx * 0.4, top, bx * 0.7, by), 0, 0); rim(bone, 0.8);
+    // the ribs, curving down to the breastbone
+    for (let i = 0; i < 7; i++) {
+      const x = -bx * 0.32 + i * bx * 0.16, y0 = top + 3, ex = x - 1.5, ey = by + bh * (0.86 - Math.abs(i - 3) * 0.04);
+      ctx.beginPath(); ctx.moveTo(x, y0); ctx.quadraticCurveTo(x + 9, by - 1, ex, ey); ctx.strokeStyle = edge; ctx.lineWidth = 3.6; ctx.stroke(); ctx.strokeStyle = bone; ctx.lineWidth = 2.3; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x + 0.6, y0 + 1); ctx.quadraticCurveTo(x + 8, by - 2, ex + 1.5, ey - 3); hiLine(0.55, 0.4);
+    }
+    B(bx * 0.82, by + bh * 0.5, -bx * 0.3, by + bh * 0.86, 2.4);   // the breastbone
+    for (let i = 0; i < 9; i++) B(spine[i * 2], spine[i * 2 + 1], spine[i * 2 + 2], spine[i * 2 + 3], 3.6);   // the spine, and a spur up off each bone
+    for (let i = 1; i < 9; i++) B(spine[i * 2], spine[i * 2 + 1] - 1, spine[i * 2] - 1.2, spine[i * 2 + 1] - 4.5, 1.6);
+    legB(bx * 0.55, 0, true, 1); legB(-bx * 0.55, Math.PI, true, -1);
+    const sy = top + bh * 0.2; drawSaddle(sy, true);
+    // the neck: a chain of bones up to the skull, with the ghost-fire mane along it
+    const hx = bx + 8, hy = top - 14 + bob, neck = along(bx * 0.58, top + 1, bx * 0.8, top - 6, hx - 5, hy + 1, 5);
+    for (let i = 0; i < 5; i++) flame(neck[i * 2] - 1, neck[i * 2 + 1] - 2, 12 - i, -2.3 + i * 0.08 + (run ? -0.4 : 0), 3.4, i * 1.3 + seed);
+    for (let i = 0; i < 5; i++) B(neck[i * 2], neck[i * 2 + 1], neck[i * 2 + 2], neck[i * 2 + 3], 4 - i * 0.2);
+    // the skull, its jaw working a little
+    ctx.save(); ctx.translate(hx + 3, hy + 1); ctx.rotate(0.55 + nod);
+    const jaw = 0.1 + Math.max(0, Math.sin(t * 1.7 + seed) - 0.6) * 0.5;
+    ctx.save(); ctx.translate(-3, 3); ctx.rotate(jaw);
+    shape([0, 0, 18.5, 0.6, 17.5, 3.2, 3, 4.6, -3.5, 3]); at(lg(lit3(boneD, 0.15, -0.3), 0, 0, 0, 4), 0, 0); rim(boneD, 0.7);
+    ctx.strokeStyle = '#f4eedc'; ctx.lineWidth = 0.9; for (let x = 7; x < 18; x += 2.2) seg(x, 0.3, x + 0.2, -1.6);   // the lower teeth
+    ctx.restore();
+    ctx.beginPath(); ctx.moveTo(-9, -5.5); ctx.quadraticCurveTo(2, -9, 12, -5.5); ctx.quadraticCurveTo(17.5, -3, 17, 1); ctx.lineTo(15.5, 2.8); ctx.lineTo(-1, 3.4); ctx.quadraticCurveTo(-8, 5.5, -10.5, 1); ctx.quadraticCurveTo(-11, -3, -9, -5.5); ctx.closePath();
+    at(lg(lit3(bone, 0.25, -0.3), -6, -9, 6, 4), 0, 0); rim(bone, 0.8);
+    ctx.beginPath(); ctx.moveTo(-6, -6.5); ctx.quadraticCurveTo(3, -8.6, 11.5, -5.4); hiLine(0.7, 0.55);
+    ctx.fillStyle = sh(boneD, -0.15); ctx.beginPath(); ctx.moveTo(2, 1.5); ctx.quadraticCurveTo(7, -1.5, 12, 0.5); ctx.quadraticCurveTo(7, 2.5, 2, 1.5); ctx.fill();   // the cheekbone's hollow
+    ctx.strokeStyle = '#f4eedc'; ctx.lineWidth = 0.9; for (let x = 6; x < 16; x += 2.2) seg(x, 3.2, x + 0.2, 4.8);   // the upper teeth
+    ctx.strokeStyle = edge; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(-4, -7.2); ctx.lineTo(-2.5, -5); ctx.lineTo(-3.5, -3.6); ctx.stroke();   // a crack
+    ctx.fillStyle = '#0c100c'; ctx.beginPath(); ctx.ellipse(-1.5, -2.4, 3.2, 2.5, 0.2, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.ellipse(14, -1.4, 1.7, 1.1, 0.3, 0, TAU); ctx.fill();   // the eye socket and the nose
+    glowOn(fire, 7); ctx.fillStyle = fire; circle(-1.1, -2.3, 1.35 + Math.sin(t * 4 + seed) * 0.15); ctx.fillStyle = '#eaffee'; circle(-0.9, -2.5, 0.55); glowOff();
+    ctx.restore();
+    flame(hx - 3, hy - 5, 13, -1.95, 3.6, 7 + seed);   // a forelock of fire
+    const r = 0.55 + nod, bitX = hx + 3 + Math.cos(r) * 11 - Math.sin(r) * 4.5, bitY = hy + 1 + Math.sin(r) * 11 + Math.cos(r) * 4.5;
+    ctx.strokeStyle = sh(trim, -0.35); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(bitX, bitY); ctx.quadraticCurveTo((bitX + 9) / 2, Math.max(bitY, sy) + 5, 9, sy - 6); ctx.stroke();   // the reins
+    return;
+  }
+
   // ───────── behind the rider ─────────
   if (layer === 'back') {
+    if (M.lava) {   // smoke and embers streaming off it: back along its path when it moves, up when it hovers
+      const back = mv ? 75 : 22, rise = mv ? 26 : 46;
+      for (let i = 0; i < 6; i++) { const q = frac(t * 0.32 + i / 6 + seed * 0.13), x = -bx * 0.7 - q * back, y = by - bh * 0.6 - q * rise + Math.sin(i * 2.1 + t) * 4; ctx.fillStyle = `rgba(46,38,38,${0.3 * (1 - q) * Math.min(1, q * 5)})`; circle(x, y, 4 + q * 11); }
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; const a0 = ctx.globalAlpha;
+      for (let i = 0; i < 16; i++) { const q = frac(t * 0.55 + i / 16 + seed * 0.29), x = -bx * 0.8 + frac(i * 0.618) * bx * 0.9 - q * back, y = by - bh * 0.2 - q * rise + Math.sin(i * 2.7 + t * 3) * 5;
+        ctx.globalAlpha = a0 * (1 - q); glowOn('#ff7a1a', 5); ctx.fillStyle = i % 3 ? '#ffb02e' : '#fff0b0'; circle(x, y, 1.9 * (1 - q) + 0.5); glowOff(); }
+      ctx.restore();
+    }
     if (biped) leg(-bx * 0.1 + 3, Math.PI, false, lw, -1); else { leg(bx * 0.55 + 3, Math.PI, false, lw, 1); leg(-bx * 0.55 + 3, 0, false, lw, -1); }
     ctx.save(); ctx.translate(-bx * 0.9, by - bh * 0.3); ctx.rotate(tw);   // the tail
     if (k === 'horse') {
@@ -5259,6 +5392,7 @@ function mountArt(M, layer, t, mv, seed, trim) {
       limb(p, lerpW(7, 14, 3), lg([lite, c.body, c.dark], -18, -12, -14, 8), c.body);
       ctx.save(); ctx.globalAlpha *= 0.85; limb(p.map((v, i) => v + (i % 2 ? 3 : 0)), lerpW(7, 6, 1.2), c.belly); ctx.restore();
       const ex = p[12], ey = p[13]; shape([ex + 1, ey, ex - 8, ey - 7, ex - 13, ey + 1, ex - 7, ey + 6]); at(lg(lit3(c.mane, 0.25, -0.3), -10, -6, -2, 5), ex, ey); rim(c.mane, 0.7);
+      if (M.lava) { lava(p.slice(0, 12).map((v, i) => v + (i % 2 ? -1.5 : 0)), 1.1, 1); for (let i = 0; i < 3; i++) lick(ex - 7, ey - 1, 15 + i * 4, -2.5 + i * 0.35, 5 - i, i * 2 + seed); }   // a seam of fire, and its tip burning
     }
     ctx.restore();
     if (M.wing) { wing(true); wing(false); }
@@ -5297,6 +5431,11 @@ function mountArt(M, layer, t, mv, seed, trim) {
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= 0.22 + 0.12 * Math.sin(t * 3 + seed);
     let fg = m2G.get('fire' + c.glow + bx + '|' + bh); if (!fg) { fg = ctx.createRadialGradient(bx * 0.75, bh * 0.3, 1, bx * 0.75, bh * 0.3, bh * 1.3); fg.addColorStop(0, c.glow); fg.addColorStop(1, 'rgba(0,0,0,0)'); m2G.set('fire' + c.glow + bx + '|' + bh, fg); }
     ctx.beginPath(); ctx.rect(-bx, top, bx * 2.2, bh * 2.2); at(fg, 0, by); ctx.restore();   // the fire in its chest
+    if (M.lava) for (let i = 0; i < 6; i++) {   // cracks of fire through its black hide, branching as they run down
+      const pts = []; let x = -bx * 0.92 + i * bx * 0.37, y = top + 1;
+      for (let j = 0; j < 5; j++) { pts.push(x, y); x += (frac(i * 0.37 + j * 0.71) - 0.5) * 9; y += bh * 0.42; }
+      lava(pts, 1.15, i); lava([pts[4], pts[5], pts[4] + (i % 2 ? 6 : -6), pts[5] + 4.5, pts[4] + (i % 2 ? 8 : -9), pts[5] + 9], 0.8, i + 3);
+    }
   }
   ctx.beginPath(); ctx.rect(-bx * 1.1, by, bx * 2.3, bh * 1.2); at(lg(['rgba(0,0,0,0)', 'rgba(0,0,0,.3)'], 0, bh * 0.3, 0, bh), 0, by);   // shadow underneath
   ctx.save(); ctx.globalAlpha *= 0.18; ctx.fillStyle = '#ffffff'; oval(-bx * 0.2, top + bh * 0.3, bx * 0.7, bh * 0.26); ctx.restore();   // sheen along the back
@@ -5323,20 +5462,7 @@ function mountArt(M, layer, t, mv, seed, trim) {
     ctx.beginPath(); ctx.moveTo(-bx * 0.95, by - bh * 0.5); ctx.quadraticCurveTo(-bx * 0.92, top - 0.6, -bx * 0.52, top + 1.2); hiLine(0.7, 0.7);
   }
 
-  // ── the saddle: a blanket in the rider's colour, the leather seat, a girth and a stirrup
-  const sy = top + bh * 0.2;
-  ctx.beginPath(); ctx.moveTo(-14, sy - 2); ctx.lineTo(13, sy - 2); ctx.lineTo(14, sy + bh * 0.85); ctx.lineTo(0, sy + bh + 3.5); ctx.lineTo(-14, sy + bh * 0.85); ctx.closePath();
-  at(lg(lit3(trim, 0.24, -0.38), -12, -3, 10, bh + 4), 0, sy); rim(trim, 0.75);
-  ctx.beginPath(); ctx.moveTo(-12, sy + bh * 0.7); ctx.lineTo(0, sy + bh + 1); ctx.lineTo(12, sy + bh * 0.7); ctx.strokeStyle = sh(gold, -0.4); ctx.lineWidth = 1.9; ctx.stroke(); ctx.strokeStyle = gold; ctx.lineWidth = 1.2; ctx.stroke();
-  ctx.beginPath(); ctx.rect(3, sy + bh * 0.6, 3.2, by + bh * 0.92 - sy - bh * 0.6); at(lg(['#6a4a2e', '#3a2616', '#22150a'], 0, 0, 3.2, 0), 3, 0);   // the girth
-  ctx.beginPath(); ctx.moveTo(-13, sy + 2); ctx.quadraticCurveTo(-14.5, sy - 8, -9.5, sy - 8.5); ctx.quadraticCurveTo(-5, sy - 2.5, 3, sy - 2.5); ctx.quadraticCurveTo(7.5, sy - 3, 8.5, sy - 9.5); ctx.quadraticCurveTo(13, sy - 9, 13, sy + 2); ctx.closePath();
-  at(lg(['#b8804e', '#6a4226', '#3a2414'], -12, -9, 8, 3), 0, sy); rim('#6a4226', 0.8);
-  ctx.beginPath(); ctx.moveTo(-12.6, sy); ctx.quadraticCurveTo(-13.6, sy - 7.6, -9.6, sy - 7.7); ctx.moveTo(-6, sy - 2); ctx.quadraticCurveTo(-1, sy - 1.6, 3, sy - 1.6); hiLine(0.6, 0.35);
-  m2stud(-10, sy - 6.5, 1.4, gold); m2stud(10, sy - 7.5, 1.4, gold); m2stud(-9, sy + 0.5, 1, gold); m2stud(9, sy + 0.5, 1, gold);
-  ctx.strokeStyle = '#3a2616'; ctx.lineWidth = 1.5; seg(0, sy + 1, 0.5, sy + 8 + bh * 0.4);
-  ctx.beginPath(); ctx.arc(0.5, sy + 10 + bh * 0.4, 2.4, 0, TAU); ctx.strokeStyle = '#5a554c'; ctx.lineWidth = 2.1; ctx.stroke(); ctx.strokeStyle = '#cfc8b8'; ctx.lineWidth = 1.3; ctx.stroke();
-  ctx.beginPath(); ctx.arc(0.5, sy + 10 + bh * 0.4, 2.4, Math.PI * 1.05, Math.PI * 1.6); hiLine(0.6, 0.8);   // the stirrup
-
+  const sy = top + bh * 0.2; drawSaddle(sy);
   // ───────── necks and heads ─────────
   if (k === 'horse') {
     const hx = bx + 8, hy = top - 14 + bob, nod = run ? Math.sin(ph * 2) * 0.06 : Math.sin(t * 1.3 + seed) * 0.03;
@@ -5463,6 +5589,7 @@ function mountArt(M, layer, t, mv, seed, trim) {
     for (let i = 1; i < 6; i++) { const x = p[i * 2], y = p[i * 2 + 1]; spike([x - 4, y - 4, x - 3, y - 10, x + 1, y - 4.5], c.mane); }   // spines down its neck
     limb(p, lerpW(6, 15, 8.5), lg([lite, c.body, c.dark], bx * 0.5, -bh - 22, bx * 1.3, bh * 0.1), null, 0, by); m2fade(c.body, 0.8, 0, by, bx * 0.58, -5, bx * 0.88, -bh * 1.0);
     limb(p.map((v, i) => v + (i % 2 ? 3 : 2.5)), lerpW(6, 7, 3), lg(lit3(c.belly, 0.15, -0.15), bx * 0.7, -bh - 16, bx * 1.3, 0), null, 0, by);
+    if (M.lava) lava(p.map((v, i) => v + (i % 2 ? -2 : -1)), 1.1, 2);
     ctx.strokeStyle = sh(c.belly, -0.3); ctx.lineWidth = 0.9; for (let i = 1; i < 6; i++) { const x = p[i * 2] + 2.5, y = p[i * 2 + 1] + 3; seg(x - 2.5, y - 1, x + 2.5, y + 1); }
     const horn = (dx, fill, rc) => limb(along(hx - 6 + dx, hy - 5, hx - 14 + dx, hy - 9, hx - 20 + dx, hy - 15, 4), [4.2, 3.4, 2.6, 1.8, 0.8], fill, rc, hx, hy);
     const fh = sh(c.mane, -0.4); horn(4, fh, fh);
