@@ -3504,7 +3504,10 @@ function stbStallArt(c, i, d, M, open, t, trim) {
   plankWall([P(xo, Tw, s), P(xo, Tw, sb), P(xo, F, sb), P(xo, F, s)], '#5a3418');
   const [ax] = P(xo, F, s), [bx, by] = P(xi, F, s), fx = Math.min(ax, bx), fw = Math.abs(bx - ax);   // its front edge
   const [, hy] = P(xo, F - 150, s), fh = by - hy;   // the space a mount stands in
-  if (stb.stall === i) { c.save(); c.globalCompositeOperation = 'lighter'; const g = c.createRadialGradient(fx + fw / 2, by, 4, fx + fw / 2, by - fh / 3, fw * 0.6); g.addColorStop(0, 'rgba(255,200,90,.38)'); g.addColorStop(1, 'rgba(255,160,40,0)'); c.fillStyle = g; c.fillRect(fx, hy, fw, fh); c.restore(); }
+  if (stb.stall === i) {   // a warm light on the chosen one: the whole circle is filled, so it fades out evenly
+    const gx = fx + fw / 2, gy = by - fh / 3, R = fw * 0.6; c.save(); c.globalCompositeOperation = 'lighter';
+    const g = c.createRadialGradient(gx, by, 4, gx, gy, R); g.addColorStop(0, 'rgba(255,200,90,.38)'); g.addColorStop(0.6, 'rgba(255,180,60,.12)'); g.addColorStop(1, 'rgba(255,160,40,0)'); c.fillStyle = g; c.fillRect(gx - R, gy - R, 2 * R, 2 * R); c.restore();
+  }
   if (open && M) {
     const Z = stbSize(M), sm = (s + sb) / 2, inner = Math.abs(xi - xo) - 30, range = Math.max(0, (inner - Z.w * Z.s0) / 2), w = stbWander(i, t);
     const [X, Y] = P((xo + xi) / 2 + w.x * range, F - 4, sm), sc = Z.s0 * sm;
