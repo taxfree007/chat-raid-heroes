@@ -3401,6 +3401,215 @@ function stbWander(i, t) {
   return { x: a + (b - a) * e, mv: f < 0.5 && Math.abs(b - a) > 0.15, dir: b >= a ? 1 : -1 };   // it faces the way it went last
 }
 const stbQuad = (c, pts, fill) => { c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (let k = 1; k < pts.length; k++) c.lineTo(pts[k][0], pts[k][1]); c.closePath(); c.fillStyle = fill; c.fill(); };
+// ── the stable's things: tack and tools on the side walls, hay, sacks and barrels between the rows of stalls ──
+// A side wall runs away from us, so a thing hung on it is drawn flat and squeezed by its depth s. Its local x runs
+// along the wall (into the barn on the left wall, out of it on the right, so nothing comes out mirrored) and its local
+// y is height, both in near-plane units, with 0,0 at the point (wall, y, s). STB_K is how deep a near-plane unit is.
+const STB_K = 700;
+function stbOnWall(c, side, s, y, fn) {
+  const [px, py] = stbP(STB.VX + side * STB.wall, y, s), k = s * s / STB_K;
+  c.save(); c.setTransform(STB.wall * k, side * (y - STB.HZ) * k, 0, s, px, py); fn(c); c.restore();
+}
+// a thing standing on the floor, facing us: 0,0 is where it stands, y up is negative
+function stbOnFloor(c, x, s, fn) { const [px, py] = stbP(x, STB.floor, s); c.save(); c.translate(px, py); c.scale(s, s); fn(c); c.restore(); }
+// a box on the floor from x0 to x1, its bottom y0 above the floor, h high, from depth s0 (its front) back to s1
+function stbBlock(c, x0, x1, y0, h, s0, s1, front, top, side) {
+  const P = stbP, B = STB.floor - y0, T = B - h;
+  if (x1 < STB.VX) stbQuad(c, [P(x1, T, s0), P(x1, T, s1), P(x1, B, s1), P(x1, B, s0)], side);
+  else if (x0 > STB.VX) stbQuad(c, [P(x0, T, s0), P(x0, T, s1), P(x0, B, s1), P(x0, B, s0)], side);
+  stbQuad(c, [P(x0, T, s0), P(x1, T, s0), P(x1, T, s1), P(x0, T, s1)], top);
+  stbQuad(c, [P(x0, T, s0), P(x1, T, s0), P(x1, B, s0), P(x0, B, s0)], front);
+}
+function stbBale(c, x0, x1, y0, h, s0, s1, R) {
+  const P = stbP, B = STB.floor - y0, T = B - h;
+  stbBlock(c, x0, x1, y0, h, s0, s1, '#c09838', '#dcba5c', '#94702a');
+  const [fx0, fy0] = P(x0, T, s0), [fx1, fy1] = P(x1, B, s0);
+  c.save(); c.beginPath(); c.rect(fx0, fy0, fx1 - fx0, fy1 - fy0); c.clip(); c.lineWidth = Math.max(0.6, s0);
+  for (let k = 0, n = (fx1 - fx0) * (fy1 - fy0) / 22; k < n; k++) { const px = fx0 + R() * (fx1 - fx0), py = fy0 + R() * (fy1 - fy0), an = (R() - 0.5) * 0.9; c.strokeStyle = ['#ecce70', '#a07a28', '#d6b24c'][k % 3]; c.beginPath(); c.moveTo(px, py); c.lineTo(px + Math.cos(an) * 8 * s0, py + Math.sin(an) * 8 * s0); c.stroke(); }
+  c.fillStyle = 'rgba(60,30,0,.18)'; c.fillRect(fx0, fy1 - 5 * s0, fx1 - fx0, 5 * s0); c.restore();
+  c.strokeStyle = '#6a4812'; c.lineWidth = Math.max(1, 2.2 * s0);
+  for (const f of [0.27, 0.73]) { const x = x0 + (x1 - x0) * f; c.beginPath(); c.moveTo(...P(x, B, s0)); c.lineTo(...P(x, T, s0)); c.lineTo(...P(x, T, s1)); c.stroke(); }
+  c.strokeStyle = '#ecce70'; c.lineWidth = Math.max(0.6, s0);
+  for (let k = 0; k < 12; k++) { const [px, py] = P(x0 + (x1 - x0) * R(), T, s0 + (s1 - s0) * R() * 0.6); c.beginPath(); c.moveTo(px, py); c.lineTo(px + (R() - 0.5) * 12 * s0, py - (2 + R() * 7) * s0); c.stroke(); }
+}
+function stbSack(c, x, s, label, tint) {
+  stbOnFloor(c, x, s, c => {
+    const g = c.createLinearGradient(-32, 0, 32, 0); g.addColorStop(0, tint ? '#6a5a3a' : '#76603c'); g.addColorStop(0.5, tint ? '#a89870' : '#b89a66'); g.addColorStop(1, '#5a4a2e');
+    c.fillStyle = g; c.beginPath(); c.moveTo(-30, 0); c.quadraticCurveTo(-38, -38, -15, -60); c.lineTo(15, -60); c.quadraticCurveTo(38, -38, 30, 0); c.closePath(); c.fill();
+    c.fillStyle = '#8a7048'; c.beginPath(); c.moveTo(-13, -58); c.lineTo(-19, -76); c.lineTo(-4, -69); c.lineTo(2, -78); c.lineTo(8, -69); c.lineTo(19, -76); c.lineTo(13, -58); c.closePath(); c.fill();
+    c.strokeStyle = '#4a3418'; c.lineWidth = 3.5; c.beginPath(); c.moveTo(-15, -60); c.lineTo(15, -60); c.stroke();
+    c.strokeStyle = 'rgba(40,24,8,.25)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(-20, -8); c.quadraticCurveTo(-8, -30, -12, -52); c.moveTo(18, -6); c.quadraticCurveTo(10, -24, 14, -50); c.stroke();
+    if (label) { c.fillStyle = 'rgba(70,30,10,.8)'; c.font = 'bold 14px Georgia, serif'; c.textAlign = 'center'; c.fillText(label, 0, -25); }
+  });
+}
+function stbBarrel(c, x, s, top) {
+  stbOnFloor(c, x, s, c => {
+    const w = 30, h = 68, TAU = Math.PI * 2, g = c.createLinearGradient(-w, 0, w, 0); g.addColorStop(0, '#34200e'); g.addColorStop(0.42, '#94602e'); g.addColorStop(1, '#2e1a0a');
+    c.fillStyle = g; c.beginPath(); c.moveTo(-w + 4, 0); c.quadraticCurveTo(-w - 5, -h / 2, -w + 4, -h); c.lineTo(w - 4, -h); c.quadraticCurveTo(w + 5, -h / 2, w - 4, 0); c.closePath(); c.fill();
+    c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = 1.2; for (const dx of [-17, -6, 5, 16]) { c.beginPath(); c.moveTo(dx, -2); c.quadraticCurveTo(dx * 1.12, -h / 2, dx, -h + 2); c.stroke(); }
+    c.strokeStyle = '#2c2c32'; c.lineWidth = 4.5; for (const [y, ww] of [[-12, w + 1], [-h + 12, w + 1]]) { c.beginPath(); c.moveTo(-ww, y); c.lineTo(ww, y); c.stroke(); }
+    c.fillStyle = '#4e3016'; c.beginPath(); c.ellipse(0, -h, w - 4, 7, 0, 0, TAU); c.fill();
+    const pile = top === 'apples' ? [[-13, -71, '#c8322a'], [0, -73, '#d84a2a'], [13, -71, '#a82a22'], [-6, -79, '#8cc040'], [7, -80, '#c8322a']]
+      : top === 'carrots' ? null : [];
+    if (pile) for (const [ax, ay, col] of pile) { c.fillStyle = col; c.beginPath(); c.arc(ax, ay, 6.5, 0, TAU); c.fill(); c.fillStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.arc(ax - 2, ay - 2.5, 2, 0, TAU); c.fill(); }
+    else for (const [ax, an] of [[-12, -0.5], [-3, -0.15], [6, 0.2], [14, 0.55]]) {   // carrots, tips up
+      c.save(); c.translate(ax, -h + 2); c.rotate(an); c.fillStyle = '#e8742a'; c.beginPath(); c.moveTo(-4, 0); c.lineTo(0, -26); c.lineTo(4, 0); c.closePath(); c.fill();
+      c.fillStyle = '#5aa03a'; c.beginPath(); c.ellipse(0, 3, 5, 3, 0, 0, TAU); c.fill(); c.restore();
+    }
+  });
+}
+function stbBucket(c, x, s) {
+  stbOnFloor(c, x, s, c => {
+    const g = c.createLinearGradient(-18, 0, 18, 0); g.addColorStop(0, '#3a2410'); g.addColorStop(0.45, '#8a5a2a'); g.addColorStop(1, '#2e1a0a');
+    c.fillStyle = g; c.beginPath(); c.moveTo(-14, 0); c.lineTo(-18, -34); c.lineTo(18, -34); c.lineTo(14, 0); c.closePath(); c.fill();
+    c.strokeStyle = '#2c2c32'; c.lineWidth = 3; for (const y of [-8, -27]) { c.beginPath(); c.moveTo(-17 + (y < -20 ? 0 : 2), y); c.lineTo(17 - (y < -20 ? 0 : 2), y); c.stroke(); }
+    c.fillStyle = '#3a6a8a'; c.beginPath(); c.ellipse(0, -34, 17, 4.5, 0, 0, Math.PI * 2); c.fill(); c.fillStyle = 'rgba(200,230,255,.45)'; c.fillRect(-8, -35, 7, 1.5);
+    c.strokeStyle = '#8a8a92'; c.lineWidth = 2; c.beginPath(); c.arc(0, -34, 18, Math.PI * 1.1, Math.PI * 1.9); c.stroke();
+  });
+}
+// a barn cat asleep, curled up, its tail over its nose
+function stbCat(c, x, y0, s) {
+  const [px, py] = stbP(x, STB.floor - y0, s); c.save(); c.translate(px, py); c.scale(s, s);
+  const TAU = Math.PI * 2; c.fillStyle = '#d8843a'; c.beginPath(); c.ellipse(0, -12, 26, 13, 0, 0, TAU); c.fill();
+  c.fillStyle = '#b8682a'; for (const dx of [-12, -3, 6]) { c.beginPath(); c.ellipse(dx, -21, 3, 6, 0.3, 0, TAU); c.fill(); }
+  c.fillStyle = '#e0904a'; c.beginPath(); c.arc(-20, -14, 10, 0, TAU); c.fill();
+  for (const ex of [-27, -16]) { c.beginPath(); c.moveTo(ex - 4, -20); c.lineTo(ex, -30); c.lineTo(ex + 5, -21); c.closePath(); c.fill(); }
+  c.strokeStyle = '#4a2a10'; c.lineWidth = 1.4; for (const ex of [-24, -17]) { c.beginPath(); c.arc(ex, -15, 2.5, 0.2, Math.PI - 0.2); c.stroke(); }
+  c.strokeStyle = '#d8843a'; c.lineWidth = 6; c.lineCap = 'round'; c.beginPath(); c.moveTo(22, -6); c.quadraticCurveTo(10, 4, -14, -4); c.stroke(); c.lineCap = 'butt';
+  c.restore();
+}
+// The walls' things, each drawn at 0,0 in wall units
+const STB_WALL_ART = {
+  horseshoe(c) {   // hung points up, for luck
+    c.strokeStyle = '#4a4a52'; c.lineWidth = 11; c.beginPath(); c.arc(0, 0, 17, -0.3, Math.PI + 0.3); c.stroke();
+    c.strokeStyle = '#9a9aa4'; c.lineWidth = 7; c.beginPath(); c.arc(0, 0, 17, -0.3, Math.PI + 0.3); c.stroke();
+    c.fillStyle = '#3a3a40'; for (let k = 0; k < 6; k++) { const an = -0.05 + k * (Math.PI + 0.1) / 5; c.beginPath(); c.arc(Math.cos(an) * 17, Math.sin(an) * 17, 1.6, 0, Math.PI * 2); c.fill(); }
+    c.fillStyle = '#2a2a2e'; c.fillRect(-2, -22, 4, 4);
+  },
+  saddle(c) {   // on a rack: a board with two arms, a stirrup hanging
+    c.fillStyle = '#3a200c'; c.fillRect(-46, -8, 92, 12); c.fillStyle = '#2a1608'; c.fillRect(-34, 4, 8, 24); c.fillRect(26, 4, 8, 24);
+    let g = c.createLinearGradient(0, -44, 0, 8); g.addColorStop(0, '#9a5426'); g.addColorStop(1, '#5a2a10');
+    c.fillStyle = g; c.beginPath(); c.moveTo(-50, 2); c.quadraticCurveTo(-50, -34, -30, -40); c.quadraticCurveTo(-4, -22, 22, -34); c.quadraticCurveTo(38, -46, 46, -40); c.quadraticCurveTo(54, -16, 50, 2); c.quadraticCurveTo(0, 14, -50, 2); c.fill();
+    c.fillStyle = '#c08048'; c.beginPath(); c.ellipse(-30, -39, 7, 4, -0.3, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = 'rgba(255,210,150,.3)'; c.lineWidth = 2; c.beginPath(); c.moveTo(-26, -30); c.quadraticCurveTo(-2, -16, 22, -26); c.stroke();
+    c.fillStyle = '#4a220c'; c.beginPath(); c.moveTo(-22, 2); c.lineTo(-26, 40); c.quadraticCurveTo(-6, 48, 14, 40); c.lineTo(12, 4); c.closePath(); c.fill();
+    c.strokeStyle = '#2a1206'; c.lineWidth = 4; c.beginPath(); c.moveTo(18, 6); c.lineTo(20, 56); c.stroke();
+    c.strokeStyle = '#a8a8b0'; c.lineWidth = 4; c.beginPath(); c.moveTo(12, 58); c.lineTo(28, 58); c.lineTo(32, 74); c.lineTo(8, 74); c.closePath(); c.stroke();
+    c.fillStyle = '#d8b040'; for (const x of [-40, 40]) { c.beginPath(); c.arc(x, -4, 3, 0, Math.PI * 2); c.fill(); }
+  },
+  tools(c) {   // a rail with pegs: a pitchfork, a shovel and a rake hung by their handles
+    c.fillStyle = '#2e1808'; c.fillRect(-58, -112, 116, 10);
+    const wood = '#8a6a3e', iron = '#8a8a94';
+    c.fillStyle = wood; c.fillRect(-40, -110, 6, 210);
+    c.strokeStyle = iron; c.lineWidth = 4; c.beginPath(); c.moveTo(-50, 104); c.lineTo(-50, 132); c.moveTo(-37, 100); c.lineTo(-37, 136); c.moveTo(-24, 104); c.lineTo(-24, 132); c.moveTo(-50, 104); c.quadraticCurveTo(-37, 96, -24, 104); c.stroke();
+    c.fillStyle = wood; c.fillRect(-4, -110, 6, 190);
+    const g = c.createLinearGradient(-18, 0, 18, 0); g.addColorStop(0, '#6a6a74'); g.addColorStop(0.5, '#b4b4bc'); g.addColorStop(1, '#5a5a64');   // the shovel's blade
+    c.fillStyle = g; c.beginPath(); c.moveTo(-15, 80); c.lineTo(17, 80); c.lineTo(15, 118); c.quadraticCurveTo(1, 132, -13, 118); c.closePath(); c.fill();
+    c.fillStyle = wood; c.fillRect(32, -110, 6, 200);
+    c.fillStyle = iron; c.fillRect(18, 88, 34, 6); c.strokeStyle = iron; c.lineWidth = 3; c.beginPath(); for (let x = 20; x <= 50; x += 6) { c.moveTo(x, 94); c.lineTo(x, 106); } c.stroke();
+    c.fillStyle = '#1a0e04'; for (const x of [-37, -1, 35]) { c.beginPath(); c.arc(x, -107, 3.5, 0, Math.PI * 2); c.fill(); }
+  },
+  rope(c) {   // a coil of rope on a peg
+    c.fillStyle = '#1a0e04'; c.fillRect(-3, -40, 6, 8);
+    for (let k = 0; k < 5; k++) { c.strokeStyle = k % 2 ? '#a88a52' : '#c8a868'; c.lineWidth = 5; c.beginPath(); c.ellipse(0, 0, 26 - k * 1.2, 34 - k, 0, 0, Math.PI * 2); c.stroke(); }
+    c.strokeStyle = '#c8a868'; c.lineWidth = 5; c.beginPath(); c.moveTo(-8, 32); c.quadraticCurveTo(-12, 54, -4, 66); c.stroke();
+    c.strokeStyle = 'rgba(60,40,10,.4)'; c.lineWidth = 1; for (let an = 0; an < 6.2; an += 0.5) { c.beginPath(); c.moveTo(Math.cos(an) * 22, Math.sin(an) * 30); c.lineTo(Math.cos(an) * 28, Math.sin(an) * 36); c.stroke(); }
+  },
+  bridle(c) {   // a bridle on a peg: the headstall loop, the brow band, the bit and the reins hanging in a loop
+    c.fillStyle = '#1a0e04'; c.fillRect(-3, -52, 6, 8);
+    c.strokeStyle = '#5a2c10'; c.lineWidth = 6; c.beginPath(); c.moveTo(0, -46); c.quadraticCurveTo(-26, -40, -20, 20); c.moveTo(0, -46); c.quadraticCurveTo(26, -40, 20, 20); c.stroke();
+    c.strokeStyle = '#7a3c18'; c.lineWidth = 5; c.beginPath(); c.moveTo(-22, -24); c.lineTo(22, -24); c.moveTo(-20, 6); c.lineTo(20, 6); c.stroke();
+    c.fillStyle = '#d8b040'; for (const x of [-22, 22]) { c.beginPath(); c.arc(x, -24, 3, 0, Math.PI * 2); c.fill(); }
+    c.strokeStyle = '#b4b4bc'; c.lineWidth = 3; for (const x of [-20, 20]) { c.beginPath(); c.arc(x, 24, 6, 0, Math.PI * 2); c.stroke(); } c.beginPath(); c.moveTo(-14, 24); c.lineTo(14, 24); c.stroke();
+    c.strokeStyle = '#5a2c10'; c.lineWidth = 4; c.beginPath(); c.moveTo(-20, 30); c.quadraticCurveTo(-24, 80, 0, 86); c.quadraticCurveTo(24, 80, 20, 30); c.stroke();
+  },
+  board(c) {   // the notice board: rules, a wanted mount, a sketch of a drake
+    c.fillStyle = '#3a200c'; c.fillRect(-62, -48, 124, 96); c.fillStyle = '#8a6438'; c.fillRect(-56, -42, 112, 84);
+    c.fillStyle = 'rgba(60,30,10,.25)'; for (let k = 0; k < 40; k++) c.fillRect(-54 + (k * 37) % 108, -40 + (k * 23) % 80, 2, 2);
+    const note = (x, y, w, h, an, fn) => { c.save(); c.translate(x, y); c.rotate(an); c.fillStyle = '#e8dcbc'; c.fillRect(-w / 2, -h / 2, w, h); c.fillStyle = 'rgba(120,90,50,.25)'; c.fillRect(-w / 2, h / 2 - 3, w, 3); fn(c, w, h); c.fillStyle = '#c03a2a'; c.beginPath(); c.arc(0, -h / 2 + 4, 3, 0, Math.PI * 2); c.fill(); c.restore(); };
+    note(-28, -10, 44, 54, -0.06, (c, w, h) => { c.fillStyle = '#3a2410'; c.font = 'bold 9px Georgia, serif'; c.textAlign = 'center'; c.fillText('RULES', 0, -h / 2 + 16); c.fillStyle = 'rgba(58,36,16,.6)'; for (let k = 0; k < 5; k++) c.fillRect(-w / 2 + 6, -h / 2 + 22 + k * 6, w - 12 - (k % 2) * 8, 2); });
+    note(26, -14, 40, 46, 0.08, (c) => { c.strokeStyle = '#5a3418'; c.lineWidth = 2; c.beginPath(); c.moveTo(-12, 8); c.quadraticCurveTo(0, -12, 12, 6); c.moveTo(-4, -2); c.lineTo(-14, -12); c.lineTo(-2, -6); c.moveTo(4, -2); c.lineTo(14, -12); c.lineTo(2, -6); c.stroke(); c.fillStyle = '#3a2410'; c.font = 'bold 7px Georgia, serif'; c.textAlign = 'center'; c.fillText('SEEN?', 0, 18); });
+    note(20, 28, 38, 22, -0.04, (c, w) => { c.fillStyle = 'rgba(58,36,16,.6)'; for (let k = 0; k < 2; k++) c.fillRect(-w / 2 + 5, -3 + k * 6, w - 10, 2); });
+  },
+  shield(c) {   // a shield on crossed lances, a gold horseshoe on it
+    for (const sd of [-1, 1]) { c.save(); c.rotate(sd * 0.62); c.fillStyle = '#6a4a2a'; c.fillRect(-3, -84, 6, 168); c.fillStyle = '#b4b4bc'; c.beginPath(); c.moveTo(-6, -84); c.lineTo(0, -104); c.lineTo(6, -84); c.closePath(); c.fill(); c.fillStyle = sd < 0 ? '#b8322a' : '#2a6a8a'; c.beginPath(); c.moveTo(3, -82); c.lineTo(26, -74); c.lineTo(3, -66); c.closePath(); c.fill(); c.restore(); }
+    const g = c.createLinearGradient(-36, -40, 36, 40); g.addColorStop(0, '#a8322a'); g.addColorStop(1, '#5a1410');
+    c.fillStyle = '#c8a040'; c.beginPath(); c.moveTo(-38, -42); c.lineTo(38, -42); c.lineTo(38, 2); c.quadraticCurveTo(34, 34, 0, 50); c.quadraticCurveTo(-34, 34, -38, 2); c.closePath(); c.fill();
+    c.fillStyle = g; c.beginPath(); c.moveTo(-32, -36); c.lineTo(32, -36); c.lineTo(32, 2); c.quadraticCurveTo(28, 28, 0, 43); c.quadraticCurveTo(-28, 28, -32, 2); c.closePath(); c.fill();
+    c.strokeStyle = '#f0c860'; c.lineWidth = 7; c.beginPath(); c.arc(0, -2, 14, -0.3, Math.PI + 0.3); c.stroke();
+  },
+  collar(c) {   // a horse collar: a padded ring and its brass hames
+    c.fillStyle = '#1a0e04'; c.fillRect(-3, -62, 6, 8);
+    c.strokeStyle = '#3a1a08'; c.lineWidth = 18; c.beginPath(); c.ellipse(0, 0, 30, 46, 0, 0, Math.PI * 2); c.stroke();
+    c.strokeStyle = '#7a3c18'; c.lineWidth = 12; c.beginPath(); c.ellipse(0, 0, 30, 46, 0, 0, Math.PI * 2); c.stroke();
+    c.strokeStyle = '#c89048'; c.lineWidth = 4; c.beginPath(); c.ellipse(0, 0, 22, 38, 0, 0, Math.PI * 2); c.stroke();
+    c.strokeStyle = '#d8b040'; c.lineWidth = 4; for (const sd of [-1, 1]) { c.beginPath(); c.moveTo(sd * 30, -50); c.quadraticCurveTo(sd * 44, 0, sd * 28, 44); c.stroke(); c.fillStyle = '#f0d070'; c.beginPath(); c.arc(sd * 30, -52, 4, 0, Math.PI * 2); c.fill(); }
+  },
+  shelf(c) {   // a shelf: two brushes, a hoof pick, a green bottle of oil
+    c.fillStyle = '#3a200c'; c.fillRect(-50, 0, 100, 8); c.fillStyle = '#2a1608'; c.beginPath(); c.moveTo(-40, 8); c.lineTo(-40, 26); c.lineTo(-30, 8); c.fill(); c.beginPath(); c.moveTo(40, 8); c.lineTo(40, 26); c.lineTo(30, 8); c.fill();
+    for (const [x, col] of [[-36, '#8a5a2a'], [-12, '#6a3a1a']]) { c.fillStyle = col; c.fillRect(x, -12, 20, 9); c.fillStyle = '#d8c8a0'; c.fillRect(x + 1, -3, 18, 3); }
+    c.fillStyle = '#3a7a3a'; c.fillRect(16, -26, 14, 26); c.fillRect(20, -34, 6, 8); c.fillStyle = 'rgba(200,255,200,.35)'; c.fillRect(18, -22, 3, 16); c.fillStyle = '#7a4a24'; c.fillRect(20, -38, 6, 4);
+    c.strokeStyle = '#8a8a94'; c.lineWidth = 3; c.beginPath(); c.moveTo(34, -2); c.lineTo(44, -14); c.quadraticCurveTo(48, -20, 42, -22); c.stroke();
+  },
+  blanket(c) {   // a striped saddle blanket thrown over a rail
+    c.fillStyle = '#2e1808'; c.fillRect(-50, -34, 100, 8);
+    const cols = ['#2a5a8a', '#e8dcbc', '#b8322a', '#e8dcbc'];
+    for (let k = 0; k < 8; k++) { c.fillStyle = cols[k % 4]; c.beginPath(); c.moveTo(-44, -30 + k * 9); c.lineTo(44, -30 + k * 9); c.lineTo(44, -30 + (k + 1) * 9); c.lineTo(-44, -30 + (k + 1) * 9); c.fill(); }
+    c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(-44, -30, 88, 6);
+    c.strokeStyle = '#d8b040'; c.lineWidth = 2; c.beginPath(); for (let x = -42; x <= 42; x += 6) { c.moveTo(x, 42); c.lineTo(x, 49); } c.stroke();
+  },
+  carrots(c) {   // a bunch of carrots hung to dry: the mounts' treats
+    c.strokeStyle = '#8a7048'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, -40); c.lineTo(0, -20); c.stroke(); c.fillStyle = '#1a0e04'; c.fillRect(-3, -44, 6, 6);
+    for (const [an, l] of [[-0.35, 46], [-0.12, 52], [0.1, 50], [0.32, 44]]) {
+      c.save(); c.translate(0, -18); c.rotate(an); c.fillStyle = '#5aa03a'; c.beginPath(); c.ellipse(0, -4, 4, 9, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#e8742a'; c.beginPath(); c.moveTo(-5, 2); c.lineTo(0, l); c.lineTo(5, 2); c.closePath(); c.fill(); c.strokeStyle = 'rgba(120,40,0,.4)'; c.lineWidth = 1; c.beginPath(); c.moveTo(-3, 14); c.lineTo(1, 15); c.moveTo(-2, 26); c.lineTo(2, 27); c.stroke(); c.restore();
+    }
+  },
+};
+// where they hang: [side, depth, height, what]. Each sits between two wall posts, clear of the lanterns.
+const STB_WALL_THINGS = [
+  [-1, 0.885, 140, 'horseshoe'], [-1, 0.88, 330, 'saddle'], [-1, 0.69, 260, 'tools'], [-1, 0.565, 150, 'rope'], [-1, 0.56, 360, 'carrots'], [-1, 0.44, 200, 'horseshoe'],
+  [1, 0.88, 200, 'board'], [1, 0.9, 300, 'horseshoe'], [1, 0.875, 400, 'blanket'], [1, 0.69, 210, 'shield'], [1, 0.69, 390, 'shelf'], [1, 0.565, 160, 'bridle'], [1, 0.56, 370, 'collar'], [1, 0.44, 200, 'carrots'],
+];
+// The floor between the rows of stalls, behind the low back walls: hay, sacks, barrels. Each row of things is drawn
+// after the row of stalls behind it and before the one in front, so the nearer stalls cover what is behind them.
+// Mirror: the right-hand side, x for x
+const stbMx = x => 2 * STB.VX - x;
+function stbBetween(c, g, R) {
+  const M = stbMx;
+  if (g === 0) {   // between the near stalls and the middle ones
+    stbBale(c, 20, 140, 0, 44, 0.9, 0.86, R); stbBale(c, 140, 260, 0, 44, 0.9, 0.86, R); stbBale(c, 70, 190, 44, 40, 0.895, 0.877, R);
+    stbCat(c, 42, 44, 0.885);
+    const [a0, b0] = stbP(110, STB.floor - 84, 0.886), [a1, b1] = stbP(25, STB.floor - 160, 0.886);   // a pitchfork stuck in the hay
+    c.strokeStyle = '#8a6a3e'; c.lineWidth = 3; c.beginPath(); c.moveTo(a0, b0); c.lineTo(a1, b1); c.stroke();
+    c.save(); c.translate(a1, b1); c.rotate(Math.atan2(b1 - b0, a1 - a0) + Math.PI / 2); c.strokeStyle = '#9a9aa4'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(-6, 0); c.quadraticCurveTo(0, 3, 6, 0); for (const dx of [-6, 0, 6]) { c.moveTo(dx, 0); c.lineTo(dx, -14); } c.stroke(); c.restore();
+    stbSack(c, 300, 0.885, 'OATS');
+    stbBarrel(c, M(310), 0.885, 'carrots');
+    stbBale(c, M(250), M(140), 0, 44, 0.9, 0.86, R); stbBale(c, M(140), M(30), 0, 44, 0.9, 0.86, R); stbBale(c, M(200), M(90), 44, 36, 0.895, 0.878, R);
+  } else {   // between the middle stalls and the far ones
+    stbBale(c, 40, 160, 0, 42, 0.63, 0.6, R); stbBale(c, 160, 280, 0, 42, 0.63, 0.6, R); stbBale(c, 95, 215, 42, 36, 0.627, 0.612, R);
+    stbSack(c, 305, 0.62, 'OATS');
+    stbBarrel(c, M(310), 0.615, 'apples'); stbSack(c, M(250), 0.625, '', true); stbSack(c, M(195), 0.615, 'OATS');
+    stbBlock(c, M(150), M(40), 0, 58, 0.63, 0.6, '#7a5430', '#9a7040', '#5a3a1c');   // a crate of carrots
+    { const [x0, y0] = stbP(M(150), STB.floor - 58, 0.63), [x1, y1] = stbP(M(40), STB.floor, 0.63); c.strokeStyle = '#4a2c14'; c.lineWidth = 2; c.strokeRect(x0 + 1, y0 + 1, x1 - x0 - 2, y1 - y0 - 2); c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
+      c.fillStyle = '#e8742a'; for (let k = 0; k < 6; k++) { const px = x0 + 5 + k * (x1 - x0 - 10) / 5, py = y0 - (k % 2) * 2; c.beginPath(); c.moveTo(px - 3, py + 1); c.lineTo(px, py - 9); c.lineTo(px + 3, py + 1); c.fill(); } }
+  }
+}
+// the back of the barn, behind the far stalls: stacks of hay, a wheelbarrow, barrels and sacks
+function stbFarThings(c, R) {
+  const M = stbMx;
+  stbBale(c, -10, 120, 0, 50, 0.4, 0.35, R); stbBale(c, 120, 250, 0, 50, 0.4, 0.35, R); stbBale(c, -10, 120, 50, 50, 0.39, 0.35, R); stbBale(c, 40, 170, 100, 46, 0.37, 0.35, R);
+  stbBale(c, M(130), M(-10), 0, 50, 0.38, 0.34, R); stbBale(c, M(130), M(-10), 50, 46, 0.37, 0.34, R);
+  stbBarrel(c, M(170), 0.4, 'apples'); stbBarrel(c, M(230), 0.385, 'carrots'); stbSack(c, 280, 0.41, 'OATS');
+  stbOnFloor(c, M(310), 0.41, c => {   // a wheelbarrow full of hay
+    c.strokeStyle = '#5a3a1c'; c.lineWidth = 5; c.beginPath(); c.moveTo(-40, -34); c.lineTo(46, -60); c.moveTo(-40, -24); c.lineTo(46, -50); c.stroke();
+    c.fillStyle = '#7a5030'; c.beginPath(); c.moveTo(-44, -58); c.lineTo(30, -58); c.lineTo(20, -22); c.lineTo(-36, -22); c.closePath(); c.fill();
+    c.fillStyle = '#d8b450'; c.beginPath(); c.moveTo(-46, -56); c.quadraticCurveTo(-20, -86, 6, -72); c.quadraticCurveTo(24, -84, 32, -56); c.closePath(); c.fill();
+    c.strokeStyle = '#ecce70'; c.lineWidth = 1.5; for (let k = 0; k < 14; k++) { const x = -40 + k * 5; c.beginPath(); c.moveTo(x, -58); c.lineTo(x + (k % 3 - 1) * 5, -70 - (k * 7) % 12); c.stroke(); }
+    c.fillStyle = '#2a1a0a'; c.beginPath(); c.arc(-30, -12, 12, 0, Math.PI * 2); c.fill(); c.fillStyle = '#6a6a72'; c.beginPath(); c.arc(-30, -12, 4, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = '#5a3a1c'; c.lineWidth = 4; c.beginPath(); c.moveTo(10, -22); c.lineTo(14, 0); c.stroke();
+  });
+}
 function stbBuild() {
   const { W, H, VX, HZ, floor, road, wall, far } = STB, R = seeded(57), TAU = Math.PI * 2, P = stbP, L = VX - wall, Rt = VX + wall, ceil = -260, near = 1.06;
   stbBack = document.createElement('canvas'); stbBack.width = W; stbBack.height = H;
@@ -3414,6 +3623,8 @@ function stbBuild() {
     for (let y = ceil; y < floor; y += 26) { c.beginPath(); c.moveTo(...P(x, y, near)); c.lineTo(...P(x, y, far)); c.stroke(); }
     for (let s = 0.96; s > far; s *= 0.8) { const [px, py] = P(x, ceil, s), fy = P(x, floor, s)[1], w = 16 * s; g = c.createLinearGradient(px - w, 0, px + w, 0); g.addColorStop(0, '#2a1608'); g.addColorStop(0.5, '#6a4020'); g.addColorStop(1, '#2a1608'); c.fillStyle = g; c.fillRect(px - w / 2, py, w, fy - py); }
   }
+  // tack and tools hung on them, with soft shadows on the planks
+  for (const [side, s, y, what] of STB_WALL_THINGS) stbOnWall(c, side, s, y, c => { c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowBlur = 5 * s; c.shadowOffsetX = -side * 2 * s; c.shadowOffsetY = 3 * s; STB_WALL_ART[what](c); });
   // the far end: a wall with the big doors open on a dusk sky
   stbQuad(c, [P(L, ceil, far), P(Rt, ceil, far), P(Rt, floor, far), P(L, floor, far)], '#2e1c0e');
   c.strokeStyle = 'rgba(0,0,0,.3)'; c.lineWidth = 1; for (let x = L; x < Rt; x += 30) { c.beginPath(); c.moveTo(...P(x, ceil, far)); c.lineTo(...P(x, floor, far)); c.stroke(); }
@@ -3422,8 +3633,39 @@ function stbBuild() {
   c.fillStyle = '#ffe8a8'; c.beginPath(); c.arc(VX + 14, d1y - 18, 9, 0, TAU); c.fill();
   c.fillStyle = '#1a2a1a'; for (let x = d0x; x < d1x; x += 5) { const hh = 6 + R() * 10; c.fillRect(x, d1y - hh, 5, hh); }
   for (const sd of [-1, 1]) { const x = sd < 0 ? d0x : d1x; stbQuad(c, [[x, d0y], [x + sd * 30, d0y - 6], [x + sd * 30, d1y + 6], [x, d1y]], '#5a3418'); }
-  // a beam across the barn at two depths
-  for (const s of [0.82, 0.55]) { const [x0, y0] = P(L, 90, s), x1 = P(Rt, 90, s)[0]; c.fillStyle = '#3a2010'; c.fillRect(x0, y0, x1 - x0, 22 * s); c.fillStyle = 'rgba(255,210,150,.12)'; c.fillRect(x0, y0, x1 - x0, 3 * s); }
+  // the ladder up to the hay loft, against the far wall
+  { const [bx, by] = P(VX + 250, floor, far), [tx, ty] = P(VX + 220, -200, far), w = 34 * far;
+    c.strokeStyle = '#6a4a26'; c.lineWidth = 3; c.beginPath(); c.moveTo(bx - w, by); c.lineTo(tx - w, ty); c.moveTo(bx + w, by); c.lineTo(tx + w, ty); c.stroke();
+    c.lineWidth = 2; for (let k = 1; k < 14; k++) { const f = k / 14, x = bx + (tx - bx) * f, y = by + (ty - by) * f; c.beginPath(); c.moveTo(x - w, y); c.lineTo(x + w, y); c.stroke(); } }
+  // a beam across the barn at two depths, with loose hay lying on it and straw hanging off it
+  for (const s of [0.82, 0.55]) {
+    const [x0, y0] = P(L, 90, s), x1 = P(Rt, 90, s)[0]; c.fillStyle = '#3a2010'; c.fillRect(x0, y0, x1 - x0, 22 * s); c.fillStyle = 'rgba(255,210,150,.12)'; c.fillRect(x0, y0, x1 - x0, 3 * s);
+    c.fillStyle = '#b8943e'; for (let x = x0 + 20 * s; x < x1 - 20 * s; x += 12 * s) if (R() < 0.5) { c.beginPath(); c.ellipse(x, y0 + 1, (8 + R() * 12) * s, (2 + R() * 5) * s, 0, Math.PI, 0); c.fill(); }
+    c.strokeStyle = '#d8b450'; c.lineWidth = Math.max(0.6, s); for (let k = 0; k < 50; k++) { const x = x0 + R() * (x1 - x0), y = y0 + 22 * s; c.beginPath(); c.moveTo(x, y - 2 * s); c.lineTo(x + (R() - 0.5) * 6 * s, y + (3 + R() * 13) * s); c.stroke(); }
+  }
+  // cobwebs in the corners
+  const web = (cx, cy, r, a0) => {
+    c.strokeStyle = 'rgba(235,230,220,.2)'; c.lineWidth = 0.8;
+    for (let k = 0; k <= 4; k++) { const an = a0 + k * Math.PI / 8; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(an) * r, cy + Math.sin(an) * r); c.stroke(); }
+    for (let q = 1; q <= 4; q++) { const rr = r * q / 4.6; c.beginPath(); for (let k = 0; k <= 4; k++) { const an = a0 + k * Math.PI / 8; c[k ? 'lineTo' : 'moveTo'](cx + Math.cos(an) * rr * (k % 4 ? 0.92 : 1), cy + Math.sin(an) * rr * (k % 4 ? 0.92 : 1)); } c.stroke(); }
+  };
+  { const [lx, ly] = P(L, 112, 0.82), rx = P(Rt, 112, 0.82)[0]; web(lx + 6, ly, 46, 0); web(rx - 6, ly, 46, Math.PI / 2); web(12, 0, 70, 0); web(W - 12, 0, 70, Math.PI / 2); }
+  // bunting under the near beam, and the stable's sign nailed to it
+  { const s = 0.82, [lx, by] = P(L + 14, 112, s), rx = P(Rt - 14, 112, s)[0], cols = ['#b8322a', '#d8a838', '#2a7a7a', '#e8dcbc'];
+    let n = 0;
+    for (const [ax, bx] of [[lx, VX - 70 * s], [VX + 70 * s, rx]]) {
+      const sag = 34 * s, at = f => [ax + (bx - ax) * f, by + 4 * f * (1 - f) * sag];
+      c.strokeStyle = '#2a1a0a'; c.lineWidth = 1.2; c.beginPath(); for (let k = 0; k <= 20; k++) { const [x, y] = at(k / 20); c[k ? 'lineTo' : 'moveTo'](x, y); } c.stroke();
+      for (let k = 1; k < 12; k++) { const [x, y] = at(k / 12), fw = 7 * s; c.fillStyle = cols[n++ % 4]; c.beginPath(); c.moveTo(x - fw, y); c.lineTo(x + fw, y); c.lineTo(x, y + 17 * s); c.closePath(); c.fill(); }
+    }
+    const [sx, sy] = P(VX, 101, s), sw = 150 * s, sh = 30 * s;
+    c.fillStyle = '#2a1406'; c.fillRect(sx - sw / 2 - 2, sy - sh / 2 - 2, sw + 4, sh + 4);
+    g = c.createLinearGradient(0, sy - sh / 2, 0, sy + sh / 2); g.addColorStop(0, '#9a6a36'); g.addColorStop(1, '#5a3618'); c.fillStyle = g; c.fillRect(sx - sw / 2, sy - sh / 2, sw, sh);
+    c.font = 'bold ' + Math.round(19 * s) + 'px Georgia, "Palatino Linotype", serif'; c.textAlign = 'center'; c.lineJoin = 'round';
+    c.lineWidth = 3; c.strokeStyle = 'rgba(30,14,4,.85)'; c.strokeText('STABLES', sx, sy + 6 * s); c.fillStyle = '#f0c860'; c.fillText('STABLES', sx, sy + 6 * s);
+    c.fillStyle = '#b4b4bc'; for (const dx of [-1, 1]) { c.beginPath(); c.arc(sx + dx * (sw / 2 - 7 * s), sy, 2 * s, 0, Math.PI * 2); c.fill(); }
+    c.strokeStyle = '#c0c0c8'; c.lineWidth = 4 * s; for (const dx of [-1, 1]) { c.beginPath(); c.arc(sx + dx * (sw / 2 + 16 * s), sy, 8 * s, -0.3, Math.PI + 0.3); c.stroke(); }   // a horseshoe at each end
+  }
   // the floor: straw, and the road down the middle
   g = c.createLinearGradient(0, P(0, floor, far)[1], 0, H); g.addColorStop(0, '#4a3418'); g.addColorStop(1, '#8a6a2e');
   stbQuad(c, [P(L, floor, near), P(Rt, floor, near), P(Rt, floor, far), P(L, floor, far)], g);
@@ -3435,6 +3677,9 @@ function stbBuild() {
     if (onRoad) { c.fillStyle = R() < 0.5 ? 'rgba(30,18,8,.5)' : 'rgba(150,110,70,.4)'; c.fillRect(px, py, 3 * s, 2 * s); }
     else { c.strokeStyle = ['#d8b45a', '#b8923e', '#8a6a2a'][k % 3]; c.lineWidth = Math.max(0.6, s); const an = R() * Math.PI; c.beginPath(); c.moveTo(px, py); c.lineTo(px + Math.cos(an) * 9 * s, py + Math.sin(an) * 2 * s); c.stroke(); }
   }
+  stbFarThings(c, R);
+  // the things between the rows of stalls, each on a layer of its own (see stbBetween)
+  STB.between = [0, 1].map(gi => { const cv = document.createElement('canvas'); cv.width = W; cv.height = H; stbBetween(cv.getContext('2d'), gi, seeded(91 + gi)); return cv; });
   // the evening light from the doors, along the road
   c.save(); c.globalCompositeOperation = 'lighter';
   g = c.createLinearGradient(0, d1y, 0, H); g.addColorStop(0, 'rgba(255,170,90,.32)'); g.addColorStop(1, 'rgba(255,140,60,0)');
@@ -3474,6 +3719,17 @@ function stbStallArt(c, i, d, M, open, t, trim) {
   stbQuad(c, [P(xo, F, s), P(xi, F, s), P(xi, F, sb), P(xo, F, sb)], '#8a6a2e');
   c.strokeStyle = 'rgba(216,180,90,.6)'; c.lineWidth = Math.max(0.6, s); for (let k = 0; k < 18; k++) { const [px, py] = P(xo + (xi - xo) * ((k * 0.618) % 1), F, sb + (s - sb) * ((k * 0.37) % 1)); c.beginPath(); c.moveTo(px, py); c.lineTo(px + 8 * s, py + (k % 2 ? 1 : -1) * s); c.stroke(); }
   plankWall([P(xo, Tw, s), P(xo, Tw, sb), P(xo, F, sb), P(xo, F, s)], '#5a3418');
+  c.strokeStyle = '#d8b450'; c.lineWidth = Math.max(0.6, s);   // straw hanging over its back wall from the hay behind
+  for (let k = 0; k < 16; k++) { const u = ((k * 0.618 + i * 0.29) % 1), [px, py] = P(xo + (xi - xo) * u, Tw, sb); c.beginPath(); c.moveTo(px, py - 2 * s); c.lineTo(px + ((k * 0.37) % 1 - 0.5) * 8 * s, py + (4 + ((k * 0.71) % 1) * 12) * s); c.stroke(); }
+  if (open) {   // a feed box in the back corner, piled with hay, and a bucket of water at the other end
+    const u = f => xo + (xi - xo) * f, x0 = Math.min(u(0.05), u(0.3)), x1 = Math.max(u(0.05), u(0.3)), s0 = sb + (s - sb) * 0.45;
+    stbBlock(c, x0, x1, 0, 30, s0, sb, '#6a4222', '#3a2410', '#4a2c14');
+    const [hx0, hy] = P(x0, F - 30, s0), [hx1] = P(x1, F - 30, s0), hw = hx1 - hx0;
+    c.fillStyle = '#cfa948'; c.beginPath(); c.moveTo(hx0, hy); c.quadraticCurveTo(hx0 + hw * 0.2, hy - 16 * s, hx0 + hw * 0.5, hy - 12 * s); c.quadraticCurveTo(hx0 + hw * 0.8, hy - 20 * s, hx1, hy); c.closePath(); c.fill();
+    c.strokeStyle = '#ecce70'; for (let k = 0; k < 10; k++) { const x = hx0 + hw * (k + 0.5) / 10; c.beginPath(); c.moveTo(x, hy - 2 * s); c.lineTo(x + (k % 3 - 1) * 4 * s, hy - (8 + (k * 5) % 9) * s); c.stroke(); }
+    c.fillStyle = 'rgba(0,0,0,.25)'; const [fx0, fy0] = P(x0, F - 30, s0); c.fillRect(fx0, fy0 + 6 * s, hw, 2 * s);
+    stbBucket(c, u(0.86), sb + (s - sb) * 0.25);
+  }
   const [ax] = P(xo, F, s), [bx, by] = P(xi, F, s), fx = Math.min(ax, bx), fw = Math.abs(bx - ax);   // its front edge
   const [, hy] = P(xo, F - 150, s), fh = by - hy;   // the space a mount stands in
   if (stb.stall === i) {   // a warm light on the chosen one: the whole circle is filled, so it fades out evenly
@@ -3529,10 +3785,17 @@ function stbTick(ts) {
     c.save(); c.translate(x, y); c.scale(s, s); c.fillStyle = '#2a2a30'; c.fillRect(-10, -14, 20, 5); c.fillRect(-8, 14, 16, 4);
     c.fillStyle = 'rgba(255,200,110,.85)'; c.fillRect(-8, -9, 16, 23); c.fillStyle = '#fff3c0'; c.beginPath(); c.ellipse(0, 4 - fl * 2, 3.5 * fl, 7 * fl, 0, 0, TAU); c.fill(); c.restore();
   }
-  for (let r = 2; r >= 0; r--) for (const i of [r * 2, r * 2 + 1]) {   // the far ones first
-    const open = d ? A.stallOpen(d, i) : i === 0;
-    stbStallArt(c, i, d, st[i] && A.MOUNTS[st[i]], open, t, trim);
+  for (let r = 2; r >= 0; r--) {   // the far ones first, and the hay and sacks between the rows in their places
+    for (const i of [r * 2, r * 2 + 1]) { const open = d ? A.stallOpen(d, i) : i === 0; stbStallArt(c, i, d, st[i] && A.MOUNTS[st[i]], open, t, trim); }
+    if (r) c.drawImage(STB.between[r - 1], 0, 0);
   }
+  // dust drifting in the evening light from the doors
+  c.save(); c.globalCompositeOperation = 'lighter';
+  for (let k = 0; k < 28; k++) {
+    const p = (t * (0.012 + (k % 5) * 0.003) + k * 0.137) % 1, y = 600 - p * 470, x = STB.VX + Math.sin(k * 7.1) * (40 + (1 - p) * 110) + Math.sin(t * 0.4 + k) * 14;
+    c.fillStyle = 'rgba(255,220,160,' + (0.35 * Math.sin(p * Math.PI)).toFixed(3) + ')'; c.beginPath(); c.arc(x, y, 1 + (k % 3) * 0.5, 0, TAU); c.fill();
+  }
+  c.restore();
 }
 // which stall a tap on the picture hit: the nearest whose space (up to a mount's height) is under it
 function stbHit(x, y) {
