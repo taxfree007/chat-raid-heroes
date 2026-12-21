@@ -755,8 +755,6 @@ function showHero(login, slot, focus) {
   for (const s of ['head', 'shoulders', 'back', 'chest', 'gloves', 'pet']) $('colL').appendChild(slotBox(d, s, () => openItemMenu(login, h.n, s)));
   for (const s of ['weapon', 'belt', 'legs', 'ring1', 'ring2', 'trinket']) $('colR').appendChild(slotBox(d, s, () => openItemMenu(login, h.n, s)));
   $('colM').appendChild(slotBox(d, 'special', () => openItemMenu(login, h.n, 'special')));   // the class's own slot, under the hero
-  const spare = (d.bag || []).length;
-  $('gearhint').textContent = spare ? `Tap a slot to see its items. ${spare} more ${spare === 1 ? 'item' : 'items'} in the bag.` : 'Tap a slot to see its items.';
 
   const max = d.level >= A.MAX_LEVEL, need = A.xpNeed(d.level);
   $('xpbar').style.width = max ? '100%' : Math.min(100, 100 * (d.xp || 0) / need) + '%';

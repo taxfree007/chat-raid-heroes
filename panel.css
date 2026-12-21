@@ -176,7 +176,6 @@ button.danger:disabled { opacity: .4; cursor: not-allowed; background: #6e1a1a; 
 button.slot { display: block; padding: 0; color: inherit; font: inherit; line-height: inherit; cursor: pointer; }
 button.slot:hover, button.slot:focus-visible { background: var(--tile3); filter: brightness(1.25); }
 .slot .more { position: absolute; left: 2px; top: 1px; padding: 0 3px; border-radius: 6px; background: var(--gold); color: var(--on-gold); font-size: 10px; font-weight: 700; line-height: 13px; }
-.gearhint { text-align: center; margin-top: 6px; }
 
 /* the item menu */
 .itgrid { display: flex; flex-wrap: wrap; gap: 6px; }
