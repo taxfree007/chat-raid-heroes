@@ -5410,6 +5410,16 @@ function mountArt(M, layer, t, mv, seed, trim) {
     ctx.quadraticCurveTo(-bx * 0.3, by + bh * slim, -bx * 0.62, by + bh * (slim + 0.1));   // the belly tucks up to the flank
     ctx.bezierCurveTo(-bx * 0.95, by + bh * 0.95, -bx * 1.01, by + bh * 0.6, -bx, by + bh * 0.1); ctx.closePath();
   };
+  if (k === 'drake') {   // the drake's neck, drawn before its body so the shoulders and chest cover its root (its head comes later)
+    const hx = bx + 22, hy = top - 15 + Math.sin(t * 2 + seed) * 1.5;
+    const p = along(bx * 0.68, by - 3, bx * 1.18, top - 3, hx - 4, hy + 2, 5);   // the neck grows out of the shoulders and arches forward, thick at its root
+    for (let i = 2; i < 6; i++) { const x = p[i * 2], y = p[i * 2 + 1]; spike([x - 4, y - 4, x - 3, y - 10, x + 1, y - 4.5], c.mane); }   // spines down its neck
+    limb(p, [25, 17, 13, 11, 9.5, 8.5], lg([lite, c.body, c.dark], bx * 0.5, -bh - 22, bx * 1.3, bh * 0.1), c.body, 0, by); m2fade(c.body, 0.9, 0, by, bx * 0.68, -2, bx * 1.08, -bh * 1.05);
+    const throat = p.slice(2).map((v, i) => v + (i % 2 ? 3 : 2.5));   // the throat starts where the neck leaves the body
+    limb(throat, [7, 5.8, 4.6, 3.6, 3], lg(lit3(c.belly, 0.15, -0.15), bx * 0.7, -bh - 16, bx * 1.3, 0), null, 0, by);
+    if (M.lava) lava(p.slice(2).map((v, i) => v + (i % 2 ? -2.5 : -1)), 1.1, 2);
+    ctx.strokeStyle = sh(c.belly, -0.3); ctx.lineWidth = 0.9; for (let i = 2; i < 6; i++) { const x = p[i * 2] + 2.5, y = p[i * 2 + 1] + 3; seg(x - 2.5, y - 1, x + 2.5, y + 1); }
+  }
   ctx.save(); if (biped) { ctx.translate(0, by); ctx.rotate(-0.12); ctx.translate(0, -by); }
   if (k === 'drake' || k === 'raptor') for (let i = 0; i < 5; i++) { const x = -bx * 0.85 + i * bx * 0.3; if (Math.abs(x) > 12) spike([x - 3, top + 3, x, top - (k === 'drake' ? 7 : 4), x + 3, top + 3], c.mane); }   // spikes or quills along the spine
   bodyPath(); at(lg([lite, c.body, c.dark], -bx * 0.45, -bh * 1.05, bx * 0.3, bh * 1.05), 0, by);
@@ -5584,13 +5594,7 @@ function mountArt(M, layer, t, mv, seed, trim) {
     ctx.strokeStyle = sh(c.mane, -0.5); ctx.lineWidth = 1.5; seg(hx - 1.4, hy - 6.4, hx + 6, hy - 4.8);
     eye(hx + 3, hy - 2.3, 2.2, '#ffb020');
   } else if (k === 'drake') {
-    const hx = bx + 14, hy = top - 18 + Math.sin(t * 2 + seed) * 1.5;
-    const p = along(bx * 0.5, by - 4, bx + 6, top - 4, hx - 4, hy + 2, 5);
-    for (let i = 1; i < 6; i++) { const x = p[i * 2], y = p[i * 2 + 1]; spike([x - 4, y - 4, x - 3, y - 10, x + 1, y - 4.5], c.mane); }   // spines down its neck
-    limb(p, lerpW(6, 15, 8.5), lg([lite, c.body, c.dark], bx * 0.5, -bh - 22, bx * 1.3, bh * 0.1), null, 0, by); m2fade(c.body, 0.8, 0, by, bx * 0.58, -5, bx * 0.88, -bh * 1.0);
-    limb(p.map((v, i) => v + (i % 2 ? 3 : 2.5)), lerpW(6, 7, 3), lg(lit3(c.belly, 0.15, -0.15), bx * 0.7, -bh - 16, bx * 1.3, 0), null, 0, by);
-    if (M.lava) lava(p.map((v, i) => v + (i % 2 ? -2 : -1)), 1.1, 2);
-    ctx.strokeStyle = sh(c.belly, -0.3); ctx.lineWidth = 0.9; for (let i = 1; i < 6; i++) { const x = p[i * 2] + 2.5, y = p[i * 2 + 1] + 3; seg(x - 2.5, y - 1, x + 2.5, y + 1); }
+    const hx = bx + 22, hy = top - 15 + Math.sin(t * 2 + seed) * 1.5;
     const horn = (dx, fill, rc) => limb(along(hx - 6 + dx, hy - 5, hx - 14 + dx, hy - 9, hx - 20 + dx, hy - 15, 4), [4.2, 3.4, 2.6, 1.8, 0.8], fill, rc, hx, hy);
     const fh = sh(c.mane, -0.4); horn(4, fh, fh);
     ctx.save(); ctx.translate(hx + 2, hy); ctx.rotate(0.2);
