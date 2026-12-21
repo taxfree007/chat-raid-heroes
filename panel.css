@@ -507,6 +507,7 @@ body.arranging:not(.free) .side { min-height: 90px; outline: 1px dashed rgba(var
 body.free .arrangehint .hfree { display: inline; }
 /* free places: the boxes float over the page, kept from its middle; the side columns step aside */
 .freelayer { position: absolute; inset: 0; pointer-events: none; }
+body:not(.ext) .page { min-height: 100vh; }   /* a short tab still fills the screen, so changing tabs never pulls the page up (tabs.js) */
 body.free .page { position: relative; }
 body.free .side { display: none !important; }
 .freelayer .box { position: absolute; pointer-events: auto; }

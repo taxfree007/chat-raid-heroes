@@ -411,7 +411,7 @@ function setTab(t) {
   if (tab === 'altar') setTimeout(() => { hideHover(); drawAltar(); });   // (after the page's code has all been read)
   if (tab === 'ench') setTimeout(() => { hideHover(); drawEnch(); });
 }
-for (const b of document.querySelectorAll('#navtabs [data-tab]')) b.addEventListener('click', () => { setTab(b.dataset.tab); scrollTo(0, 0); });
+for (const b of document.querySelectorAll('#navtabs [data-tab]')) b.addEventListener('click', () => setTab(b.dataset.tab));   // the page stays where it was (tabs.js does the same between pages)
 addEventListener('hashchange', () => setTab(location.hash.slice(1)));
 setTab(location.hash.slice(1));
 for (const a of document.querySelectorAll('#navtabs a')) if (location.search) a.href += location.search;   // keeps ?theme, ?font and the like
