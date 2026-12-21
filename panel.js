@@ -3402,7 +3402,7 @@ setInterval(() => { if (tab === 'altar') altSay(); else if (tab === 'ench') encS
 // and the stalls stand on both sides of it, odd ones on the left and even ones on the right, 1 and 2 nearest. Every
 // point is given in the near plane (the front of stalls 1 and 2) and moved towards the vanishing point by its depth
 // s: x' = VX + (x - VX) s, y' = HZ + (y - HZ) s. Each row stands just behind the roofs of the row in front of it. A
-// stall is an open box seen from the road; its mount walks from one end of it to the other and stands still between.
+// stall has no roof, only low walls; its mount walks from one end of it to the other and stands still between.
 const STB = { W: 960, H: 640, VX: 480, HZ: 30, floor: 612, top: 472, road: 150, outer: 450, wall: 470, deep: 0.93, far: 0.32 };
 STB.rows = [1]; for (let r = 1; r < 3; r++) STB.rows.push(STB.rows[r - 1] * STB.deep * (STB.top - STB.HZ) / (STB.floor - STB.HZ));
 const stbP = (x, y, s) => [STB.VX + (x - STB.VX) * s, STB.HZ + (y - STB.HZ) * s];
@@ -3490,19 +3490,22 @@ function stbShut(c, x, y, w, h, s, S, t) {
   if (S.gold || note.length < 15) c.fillText(note, 0, nh / 2 + fs * 0.45, nw - 8); else { c.fillText(words.slice(0, half).join(' '), 0, nh / 2 - 1, nw - 8); c.fillText(words.slice(half).join(' '), 0, nh / 2 + fs, nw - 8); }
   c.restore();
 }
-// one stall: its box seen from the road, the mount in it, its roof with the number and a slate with the buff on it
+// one stall, seen from the road: no roof, only low walls at its back and its two ends, and a board along its front
+// with its number and a slate with the buff of the mount in it. A shut one is boarded up.
+const STB_WALL = 62;   // how high the low walls are, in the near plane
 function stbStallArt(c, i, d, M, open, t, trim) {
-  const { side, s, xo, xi } = stbBox(i), sb = s * STB.deep, F = STB.floor, T = STB.top, P = stbP, TAU = Math.PI * 2;
-  // its back wall, floor and the inside of its outer end
-  stbQuad(c, [P(xo, T, sb), P(xi, T, sb), P(xi, F, sb), P(xo, F, sb)], '#3a2312');
-  c.strokeStyle = 'rgba(0,0,0,.3)'; c.lineWidth = Math.max(1, 1.5 * s); for (let k = 1; k < 12; k++) { const x = xo + (xi - xo) * k / 12; c.beginPath(); c.moveTo(...P(x, T, sb)); c.lineTo(...P(x, F, sb)); c.stroke(); }
-  c.fillStyle = '#3a2412'; const [mx, my] = P(xo + (xi - xo) * 0.1, T + 50, sb); c.fillRect(side < 0 ? mx : mx - 46 * sb, my, 46 * sb, 16 * sb);   // a manger
-  c.fillStyle = '#d8b45a'; for (let k = 0; k < 9; k++) c.fillRect((side < 0 ? mx : mx - 46 * sb) + ((k * 37) % 42) * sb, my - 5 * sb, 2 * sb, 7 * sb);
+  const { side, s, xo, xi } = stbBox(i), sb = s * STB.deep, F = STB.floor, Tw = F - STB_WALL, P = stbP, TAU = Math.PI * 2;
+  const plankWall = (pts, col) => stbQuad(c, pts, col);
+  // the back wall, the floor and the inside of the outer end
+  plankWall([P(xo, Tw, sb), P(xi, Tw, sb), P(xi, F, sb), P(xo, F, sb)], '#4a2c14');
+  c.strokeStyle = 'rgba(0,0,0,.3)'; c.lineWidth = Math.max(1, 1.2 * s); for (let k = 1; k < 12; k++) { const x = xo + (xi - xo) * k / 12; c.beginPath(); c.moveTo(...P(x, Tw, sb)); c.lineTo(...P(x, F, sb)); c.stroke(); }
+  c.fillStyle = '#7a4a24'; { const [x0, y0] = P(Math.min(xo, xi), Tw, sb); c.fillRect(x0, y0 - 3 * sb, Math.abs(xi - xo) * sb, 5 * sb); }   // its top rail
   stbQuad(c, [P(xo, F, s), P(xi, F, s), P(xi, F, sb), P(xo, F, sb)], '#8a6a2e');
   c.strokeStyle = 'rgba(216,180,90,.6)'; c.lineWidth = Math.max(0.6, s); for (let k = 0; k < 18; k++) { const [px, py] = P(xo + (xi - xo) * ((k * 0.618) % 1), F, sb + (s - sb) * ((k * 0.37) % 1)); c.beginPath(); c.moveTo(px, py); c.lineTo(px + 8 * s, py + (k % 2 ? 1 : -1) * s); c.stroke(); }
-  stbQuad(c, [P(xo, T, s), P(xo, T, sb), P(xo, F, sb), P(xo, F, s)], '#4a2c14');
-  const [ax, ay] = P(xo, T, s), [bx, by] = P(xi, F, s), fx = Math.min(ax, bx), fw = Math.abs(bx - ax), fh = by - ay;   // its open front
-  if (stb.stall === i) { c.save(); c.globalCompositeOperation = 'lighter'; const g = c.createRadialGradient(fx + fw / 2, by, 4, fx + fw / 2, by - fh / 3, fw * 0.6); g.addColorStop(0, 'rgba(255,200,90,.38)'); g.addColorStop(1, 'rgba(255,160,40,0)'); c.fillStyle = g; c.fillRect(fx, ay, fw, fh); c.restore(); }
+  plankWall([P(xo, Tw, s), P(xo, Tw, sb), P(xo, F, sb), P(xo, F, s)], '#5a3418');
+  const [ax] = P(xo, F, s), [bx, by] = P(xi, F, s), fx = Math.min(ax, bx), fw = Math.abs(bx - ax);   // its front edge
+  const [, hy] = P(xo, F - 150, s), fh = by - hy;   // the space a mount stands in
+  if (stb.stall === i) { c.save(); c.globalCompositeOperation = 'lighter'; const g = c.createRadialGradient(fx + fw / 2, by, 4, fx + fw / 2, by - fh / 3, fw * 0.6); g.addColorStop(0, 'rgba(255,200,90,.38)'); g.addColorStop(1, 'rgba(255,160,40,0)'); c.fillStyle = g; c.fillRect(fx, hy, fw, fh); c.restore(); }
   if (open && M) {
     const Z = stbSize(M), sm = (s + sb) / 2, inner = Math.abs(xi - xo) - 30, range = Math.max(0, (inner - Z.w * Z.s0) / 2), w = stbWander(i, t);
     const [X, Y] = P((xo + xi) / 2 + w.x * range, F - 4, sm), sc = Z.s0 * sm;
@@ -3513,29 +3516,28 @@ function stbStallArt(c, i, d, M, open, t, trim) {
     c.save(); c.translate(X - w.dir * Z.cx * sc, Y); c.scale(w.dir * sc, sc);
     const tt = w.mv ? t * 0.55 : t; A.drawMount(c, M, 'back', tt, w.mv, i + 1, trim); A.drawMount(c, M, 'front', tt, w.mv, i + 1, trim); c.restore();
   } else if (open) {   // a bale of hay
-    const [hx, hy] = P(xo + (xi - xo) * 0.5, F - 6, (s + sb) / 2), hw = 70 * s, hh = 36 * s;
-    c.fillStyle = '#b8902e'; c.fillRect(hx - hw / 2, hy - hh, hw, hh); c.fillStyle = 'rgba(255,230,150,.25)'; c.fillRect(hx - hw / 2, hy - hh, hw, 4 * s);
-    c.strokeStyle = '#6a4a12'; c.lineWidth = 2 * s; for (const dx of [-0.25, 0.25]) { c.beginPath(); c.moveTo(hx + dx * hw, hy - hh); c.lineTo(hx + dx * hw, hy); c.stroke(); }
+    const [hx, hy2] = P(xo + (xi - xo) * 0.5, F - 6, (s + sb) / 2), hw = 70 * s, hh = 36 * s;
+    c.fillStyle = '#b8902e'; c.fillRect(hx - hw / 2, hy2 - hh, hw, hh); c.fillStyle = 'rgba(255,230,150,.25)'; c.fillRect(hx - hw / 2, hy2 - hh, hw, 4 * s);
+    c.strokeStyle = '#6a4a12'; c.lineWidth = 2 * s; for (const dx of [-0.25, 0.25]) { c.beginPath(); c.moveTo(hx + dx * hw, hy2 - hh); c.lineTo(hx + dx * hw, hy2); c.stroke(); }
   }
-  if (!open) stbShut(c, fx, ay, fw, fh, s, A.STALLS[i], t);
-  // the end by the road, the posts, a low rail and the roof
+  // the low wall at the end by the road, and short posts at the front corners
   let g = c.createLinearGradient(...P(xi, 0, s), ...P(xi, 0, sb)); g.addColorStop(0, '#7a4a24'); g.addColorStop(1, '#4a2a12');
-  stbQuad(c, [P(xi, T, s), P(xi, T, sb), P(xi, F, sb), P(xi, F, s)], g);
-  c.strokeStyle = 'rgba(0,0,0,.3)'; c.lineWidth = Math.max(1, s); for (let y = T + 20; y < F; y += 20) { c.beginPath(); c.moveTo(...P(xi, y, s)); c.lineTo(...P(xi, y, sb)); c.stroke(); }
-  if (open) { c.fillStyle = '#6a4020'; const [rx, ry] = P(Math.min(xo, xi), F - 30, s); c.fillRect(rx, ry, fw, 7 * s); c.fillStyle = 'rgba(255,220,170,.2)'; c.fillRect(rx, ry, fw, 2 * s); }
-  for (const x of [xo, xi]) { const [px, py] = P(x, T, s), w2 = 16 * s; g = c.createLinearGradient(px - w2, 0, px + w2, 0); g.addColorStop(0, '#2a1608'); g.addColorStop(0.5, '#7a4a22'); g.addColorStop(1, '#2a1608'); c.fillStyle = g; c.fillRect(px - w2 / 2, py, w2, fh + 4 * s); }
-  stbQuad(c, [P(xo - side * 10, T, s), P(xi + side * 10, T, s), P(xi + side * 10, T, sb * 0.985), P(xo - side * 10, T, sb * 0.985)], '#8a5a2e');
-  const [rx0, ry0] = P(Math.min(xo, xi) - 10, T, s), rw = fw + 20 * s, rh = 26 * s;
-  g = c.createLinearGradient(0, ry0, 0, ry0 + rh); g.addColorStop(0, '#7a4a24'); g.addColorStop(1, '#4a2a12'); c.fillStyle = g; c.fillRect(rx0, ry0, rw, rh);
+  plankWall([P(xi, Tw, s), P(xi, Tw, sb), P(xi, F, sb), P(xi, F, s)], g);
+  c.strokeStyle = 'rgba(0,0,0,.3)'; c.lineWidth = Math.max(1, s); for (let y = Tw + 20; y < F; y += 20) { c.beginPath(); c.moveTo(...P(xi, y, s)); c.lineTo(...P(xi, y, sb)); c.stroke(); }
+  c.strokeStyle = '#9a6a3a'; c.lineWidth = Math.max(1.5, 4 * s); for (const x of [xo, xi]) { c.beginPath(); c.moveTo(...P(x, Tw, s)); c.lineTo(...P(x, Tw, sb)); c.stroke(); }
+  for (const x of [xo, xi]) { const [px, py] = P(x, Tw - 10, s), w2 = 14 * s; g = c.createLinearGradient(px - w2, 0, px + w2, 0); g.addColorStop(0, '#2a1608'); g.addColorStop(0.5, '#7a4a22'); g.addColorStop(1, '#2a1608'); c.fillStyle = g; c.fillRect(px - w2 / 2, py, w2, by - py + 24 * s); c.fillStyle = '#8a5a2e'; c.fillRect(px - w2 / 2 - s, py - 3 * s, w2 + 2 * s, 4 * s); }
+  if (!open) stbShut(c, fx, P(xo, F - 120, s)[1], fw, by - P(xo, F - 120, s)[1], s, A.STALLS[i], t);
+  // the board along the front, with the brass number at the outer end and the slate in the middle
+  const rx0 = fx - 8 * s, rw = fw + 16 * s, rh = 24 * s, ry0 = by - 2 * s;
+  g = c.createLinearGradient(0, ry0, 0, ry0 + rh); g.addColorStop(0, '#7a4a24'); g.addColorStop(1, '#3a2010'); c.fillStyle = g; c.fillRect(rx0, ry0, rw, rh);
   c.fillStyle = 'rgba(255,220,170,.22)'; c.fillRect(rx0, ry0, rw, 2 * s);
-  if (stb.stall === i) { c.strokeStyle = 'rgba(255,215,90,' + (0.65 + Math.sin(t * 4) * 0.25).toFixed(3) + ')'; c.lineWidth = Math.max(2, 3 * s); c.strokeRect(fx, ay, fw, fh); }
-  // the brass number at the outer end, and the slate in the middle: the buff of the mount in it, or Empty
+  if (stb.stall === i) { c.strokeStyle = 'rgba(255,215,90,' + (0.65 + Math.sin(t * 4) * 0.25).toFixed(3) + ')'; c.lineWidth = Math.max(2, 3 * s); stbQuad(c, [P(xo, F, s), P(xi, F, s), P(xi, F, sb), P(xo, F, sb)], 'rgba(0,0,0,0)'); c.stroke(); c.strokeRect(rx0, ry0, rw, rh); }
   const fs = Math.max(9, 14 * s), nx = side < 0 ? rx0 + 22 * s : rx0 + rw - 22 * s, cy = ry0 + rh / 2;
   g = c.createLinearGradient(0, cy - 9 * s, 0, cy + 9 * s); g.addColorStop(0, '#f0c860'); g.addColorStop(1, '#9a6a1a'); c.fillStyle = g; c.fillRect(nx - 12 * s, cy - 9 * s, 24 * s, 18 * s);
   c.fillStyle = '#3a2208'; c.textAlign = 'center'; c.font = 'bold ' + fs + 'px Georgia, serif'; c.fillText(String(i + 1), nx, cy + fs * 0.36);
   if (open) {
     const sw = rw - 70 * s, sx = side < 0 ? rx0 + 40 * s : rx0 + 30 * s;
-    c.fillStyle = '#26221e'; c.fillRect(sx, cy - 10 * s, sw, 20 * s); c.strokeStyle = '#8a6a3a'; c.lineWidth = Math.max(1, 1.5 * s); c.strokeRect(sx, cy - 10 * s, sw, 20 * s);
+    c.fillStyle = '#26221e'; c.fillRect(sx, cy - 9 * s, sw, 18 * s); c.strokeStyle = '#8a6a3a'; c.lineWidth = Math.max(1, 1.5 * s); c.strokeRect(sx, cy - 9 * s, sw, 18 * s);
     const text = M ? A.STABLE_BUFF[M.id].text.replace(/:.*/, '').replace(/ from (fights|bosses)/, '') : 'Empty';
     c.font = Math.max(8, 12 * s) + 'px "Segoe Print", "Comic Sans MS", cursive'; c.fillStyle = M ? '#b8ffbf' : '#b8b0a4'; c.fillText(text, sx + sw / 2, cy + Math.max(8, 12 * s) * 0.36, sw - 8);
   }
@@ -3557,11 +3559,11 @@ function stbTick(ts) {
     stbStallArt(c, i, d, st[i] && A.MOUNTS[st[i]], open, t, trim);
   }
 }
-// which stall a tap on the picture hit: the nearest whose front (with its roof) is under it
+// which stall a tap on the picture hit: the nearest whose space (up to a mount's height) is under it
 function stbHit(x, y) {
   for (let i = 0; i < 6; i++) {
-    const { s, xo, xi } = stbBox(i), [ax, ay] = stbP(xo, STB.top, s), [bx, by] = stbP(xi, STB.floor, s);
-    if (x >= Math.min(ax, bx) && x <= Math.max(ax, bx) && y >= ay - 4 && y <= by + 6) return i;
+    const { s, xo, xi } = stbBox(i), [ax, ay] = stbP(xo, STB.floor - 150, s), [bx, by] = stbP(xi, STB.floor, s);
+    if (x >= Math.min(ax, bx) && x <= Math.max(ax, bx) && y >= ay && y <= by + 24 * s) return i;
   }
   return -1;
 }
