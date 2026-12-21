@@ -4718,6 +4718,11 @@ const ICON = (() => {
     ctx = keep;
     const RC = (RARITY[it.rarity] || RARITY.uncommon).color, top = (RARITY[it.rarity] || {}).tier === 4;
     const col = top && FX[it.fx] ? FX[it.fx] : mix(mainColour(subC), RC, 0.3);
+    return dress(subC, col, RC, top, it.style || 0);
+  }
+  // steps 2 and 3, for an item or a mount: subC is the drawing alone on a 256 square, col the glow, RC the frame
+  function dress(subC, col, RC, top, seed) {
+    const N = 256;
     // 2. lit from the upper left, with a rim of light on the upper-left edges and a shade on the lower-right ones
     const lit = mk(N), l = lit.getContext('2d');
     l.drawImage(subC, 0, 0);
@@ -4735,12 +4740,34 @@ const ICON = (() => {
     for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-0.7, -0.7], [0.7, 0.7], [0.7, -0.7], [-0.7, 0.7]]) c.drawImage(out, dx * 1.1, dy * 1.1, 100, 100);
     c.restore();
     c.drawImage(lit, 0, 0, 100, 100);
-    if (top) { c.save(); c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 6; i++) star4(c, 12 + rnd(i * 3 + (it.style || 0)) * 76, 10 + rnd(i * 5 + 2) * 76, 1.4 + rnd(i) * 2.2, mix(col, '#ffffff', 0.45)); c.restore(); }
+    if (top) { c.save(); c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 6; i++) star4(c, 12 + rnd(i * 3 + seed) * 76, 10 + rnd(i * 5 + 2) * 76, 1.4 + rnd(i) * 2.2, mix(col, '#ffffff', 0.45)); c.restore(); }
     const v = c.createRadialGradient(50, 50, 38, 50, 50, 72); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.7)'); c.fillStyle = v; c.fillRect(0, 0, 100, 100);
     c.lineWidth = 6; c.strokeStyle = '#0a0908'; c.strokeRect(3, 3, 94, 94);
     c.lineWidth = 3; const fg = c.createLinearGradient(0, 0, 100, 100); fg.addColorStop(0, mix(RC, '#ffffff', 0.35)); fg.addColorStop(0.5, RC); fg.addColorStop(1, mix(RC, '#000000', 0.45)); c.strokeStyle = fg; c.strokeRect(2.5, 2.5, 95, 95);
     c.lineWidth = 1; c.strokeStyle = 'rgba(255,255,255,.18)'; c.strokeRect(6.5, 6.5, 87, 87);
     return cv;
+  }
+  // a mount's icon (Season 1): the mount standing, cut to fill the square, lit and framed as a legendary item, glowing in its aura
+  function mountIcon(id) {
+    const M = MOUNTS[id]; if (!M) return null;
+    const key = 'mount|' + id; let cv = made.get(key); if (cv) return cv;
+    const W = 900, big = mk(W), bc = big.getContext('2d'), keep = ctx;
+    ctx = bc; bc.translate(W / 2, W * 0.72); bc.scale(3, 3); mountBare = true;
+    try { drawMount(M, 'back', 0.6, false, 1, '#7a2a2a'); drawMount(M, 'front', 0.6, false, 1, '#7a2a2a'); } finally { mountBare = false; ctx = keep; }
+    const d = bc.getImageData(0, 0, W, W).data; let x0 = W, y0 = W, x1 = 0, y1 = 0;
+    for (let y = 0; y < W; y += 2) for (let x = 0; x < W; x += 2) if (d[(y * W + x) * 4 + 3] > 60) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    // close up, as the items are: a square on the front of the beast (head and chest in the middle), the back half out of the frame
+    const bw = x1 - x0 + 2, bh = y1 - y0 + 2, L = Math.max(bh * 0.95, bw * 0.6), cx = x1 + L * 0.1 - L * 0.5, cy = y0 + L * 0.47;
+    const N = 256, sub = mk(N), sc = sub.getContext('2d'); sc.imageSmoothingQuality = 'high';
+    sc.drawImage(big, cx - L / 2, cy - L / 2, L, L, 0, 0, N, N);
+    cv = dress(sub, M.aura || mainColour(sub), RARITY.legendary.color, true, id.length);
+    made.set(key, cv); return cv;
+  }
+  function mountIconEl(id, px, className) {
+    const ic = mountIcon(id); if (!ic) return null;
+    const cv = document.createElement('canvas'), k = Math.min(3, Math.max(1, window.devicePixelRatio || 1)), n = Math.round(px * k);
+    cv.width = cv.height = n; cv.style.width = cv.style.height = px + 'px'; if (className) cv.className = className;
+    const c = cv.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(ic, 0, 0, n, n); return cv;
   }
   const made = new Map();
   function itemIcon(it, cls) {
@@ -4766,9 +4793,9 @@ const ICON = (() => {
     cv.width = cv.height = n; cv.style.width = cv.style.height = px + 'px'; if (className) cv.className = className;
     const c = cv.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(itemIcon(it, cls), 0, 0, n, n); return cv;
   }
-  return { itemIcon, drawItemIcon, iconEl };
+  return { itemIcon, drawItemIcon, iconEl, mountIcon, mountIconEl };
 })();
-const { itemIcon, drawItemIcon, iconEl } = ICON;
+const { itemIcon, drawItemIcon, iconEl, mountIcon, mountIconEl } = ICON;
 
 // ───────────────────────── skill icons ─────────────────────────
 // One picture per skill, under the skill's id. Each is drawn in a 64 × 64 box with the origin in the middle;
@@ -5066,6 +5093,7 @@ const mountRaise = (M, d) => (M.legH + 2 * M.bh - 2) * (M.z || 1) - 16 * RACES[d
 // A mount, in the hero's own drawing space: facing right, feet at 0,0, in hero sizes. layer 'back' is what is behind the
 // rider (far legs, tail, far wing), 'front' covers the rider's legs (body, near legs, saddle, neck and head).
 // Painted like the bosses: shaded bodies, muscled legs, faces with a glint in the eye. M.z: the dearer mounts are bigger.
+let mountBare = false;   // the mount icons: no saddle and no reins, the beast alone
 function drawMount(M, layer, t, mv, seed, trim) {
   ctx.save(); const z = M.z || 1; ctx.scale(z, z);
   try { if (M.aura && layer === 'back') mountAura(M, t, seed); mountArt(M, layer, t, mv, seed, trim); } finally { ctx.restore(); }
@@ -5250,6 +5278,7 @@ function mountArt(M, layer, t, mv, seed, trim) {
 
   // ── the saddle: a blanket in the rider's colour, the leather seat, a girth and a stirrup
   const drawSaddle = (sy, bare) => {   // bare: no blanket (the skeleton, so its ribs show)
+  if (mountBare) return;
   if (!bare) {
   ctx.beginPath(); ctx.moveTo(-14, sy - 2); ctx.lineTo(13, sy - 2); ctx.lineTo(14, sy + bh * 0.85); ctx.lineTo(0, sy + bh + 3.5); ctx.lineTo(-14, sy + bh * 0.85); ctx.closePath();
   at(lg(lit3(trim, 0.24, -0.38), -12, -3, 10, bh + 4), 0, sy); rim(trim, 0.75);
@@ -5347,7 +5376,7 @@ function mountArt(M, layer, t, mv, seed, trim) {
     ctx.restore();
     flame(hx - 3, hy - 5, 13, -1.95, 3.6, 7 + seed);   // a forelock of fire
     const r = 0.55 + nod, bitX = hx + 3 + Math.cos(r) * 11 - Math.sin(r) * 4.5, bitY = hy + 1 + Math.sin(r) * 11 + Math.cos(r) * 4.5;
-    ctx.strokeStyle = sh(trim, -0.35); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(bitX, bitY); ctx.quadraticCurveTo((bitX + 9) / 2, Math.max(bitY, sy) + 5, 9, sy - 6); ctx.stroke();   // the reins
+    if (!mountBare) { ctx.strokeStyle = sh(trim, -0.35); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(bitX, bitY); ctx.quadraticCurveTo((bitX + 9) / 2, Math.max(bitY, sy) + 5, 9, sy - 6); ctx.stroke(); }   // the reins
     return;
   }
 
@@ -5501,7 +5530,7 @@ function mountArt(M, layer, t, mv, seed, trim) {
     ctx.strokeStyle = sh(trim, -0.25); ctx.lineWidth = 1.4; seg(8, -5.8, 8, 6.4); seg(-7, -6.5, 8, 2); ctx.beginPath(); ctx.arc(12, 5.2, 1.6, 0, TAU); ctx.strokeStyle = sh(gold, -0.4); ctx.lineWidth = 1.6; ctx.stroke(); ctx.strokeStyle = gold; ctx.lineWidth = 1; ctx.stroke();   // the bridle
     ctx.restore();
     const r = 0.55 + nod, bitX = hx + 3 + Math.cos(r) * 12 - Math.sin(r) * 5.2, bitY = hy + 1 + Math.sin(r) * 12 + Math.cos(r) * 5.2;
-    ctx.strokeStyle = sh(trim, -0.35); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(bitX, bitY); ctx.quadraticCurveTo((bitX + 9) / 2, Math.max(bitY, sy) + 5, 9, sy - 6); ctx.stroke();   // the reins, up to the saddle
+    if (!mountBare) { ctx.strokeStyle = sh(trim, -0.35); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(bitX, bitY); ctx.quadraticCurveTo((bitX + 9) / 2, Math.max(bitY, sy) + 5, 9, sy - 6); ctx.stroke(); }   // the reins, up to the saddle
     const ear = (x, y, col, inner) => { ctx.beginPath(); ctx.moveTo(x - 2.6, y + 2); ctx.quadraticCurveTo(x - 2.8, y - 6, x + 0.5, y - 9.5); ctx.quadraticCurveTo(x + 2.8, y - 4, x + 2.6, y + 2); ctx.closePath(); at(lg(lit3(col, 0.22), -2.6, -6, 2.6, 0), x, y); rim(col, 0.6); if (inner) { ctx.fillStyle = sh(c.dark, -0.3); oval(x + 0.2, y - 2.5, 1, 3.5); } };
     ear(hx - 1, hy - 6, c.dark, false); ear(hx - 4, hy - 6.5, c.body, true);
     if (M.armor) tuft([0, 1, 2].map(i => [hx - 4, hy - 9, 11 - i * 1.5, -2.2 - i * 0.3 + Math.sin(t * 3 + seed + i) * 0.08, 2.4, i === 1 ? sh(trim, 0.25) : trim]), trim);   // a plume
@@ -5760,5 +5789,5 @@ function tipAura(cv, tip, it, ts) {
 window.ChatRaidArt = { STABLE_BUFF, STALLS, stallsBought, stallOpen, stallNextBuy, stableOf, stableBuffs, paintHero, tipAura, LEGACY, legacyOf, legacyT, legacyMark, sealTag, founderT, shownPet, gildOn, FOX_PET, FOX_ITEM, FOUNDER_LOOKS, ACH, ACH_BY, ROMAN, TITLES, TITLE_FRAMES, drawTitle, titleKey, achValue, achStep, achTitles, wornTitle, RAID_SETS, SET_SLOTS, SET_HIT, SET_COLOR, SET_AT, SET_PROC, raidSetFor, setPieceName, setCount, setOf, skillSlots, beats, sellPrice, buyPrice, SHOP_SEASON, SHOP_FREE, SHOP_KEYS, DAY_MS, seasonDay, dayKey, streamDay, shopTier, shopNextTier, tierTop, backOdds, shopKeyCount, shopKeyHas, MBOX, boxOdds, boxDay, goldOf, ITEM_SLOTS, slotsFor, SLOT_WEIGHT, HASTE_CAP, HIT_CAP, MISS, RINGS, CLOAKS, SKILLS, SKILL_UNLOCKS, skillStat, skillList, activeSkills, autoSkills, drawSkillIcon,
   RACES, RACE_KEYS, CLASSES, CLASS_KEYS, SLOTS, SLOT_NAMES, ICONS, RARITY, RARITY_KEYS, MAX_LEVEL, xpNeed, typeLabel, gearPower, itemLevel, heroItemLevel, itemKey, allItems, ownedCopy, itemsFor, itemReq, itemLines, fillTip, STATS, rollStats, itemStats, STAT_K, pct1, mainStat, statLine, statsOf, heroHeight, shade,
   starterName, BODIES, HAIR_STYLES, HAIR_COLORS, BEARDS, EYES, MARKS, DYES, BUILDS, HEIGHTS, FACES, FEATURE, FEATURE_SIZES, ACCESSORIES, ACCENTS, PET_DATA, PET_KINDS, petsOf, petBuff, makePet, SPECIAL_CLASS, SPECIAL_DATA, SPECIAL_KINDS, SPECIAL_RAR, specialsOf, specialBuff, makeSpecial, drawCompanion: (c, it, t, seed, p) => { ctx = c; return drawCompanion(it, t, seed, p); }, HEAD_SIZES, JAWS, EYE_SHAPES, BROWS, NOSES, RAGS, RAG_STYLES, FEET,
-  LOOK_FIELDS, defaultLook, lookOf, relook, encodeLook, decodeLook, drawHero, drawCat, drawItem, drawItemIcon, itemIcon, iconEl, itemAura, hasAura, UNIQUES, MOON_GEAR, MOON_COLOR, moonGear, MOUNTS, MOUNT_IDS, mountRaise, mountBob, mountLean, drawMount: (c, ...a) => { ctx = c; return drawMount(...a); }, drawMounted, FX, TINTS, BASE_CRIT, CRIT_CAP, CRIT_MULT, CDMG_CAP, ARMOR_CAP, SPEED_CAP, POWER_CAP, SPELL_K, ALTAR_RARITIES, altarOK, ELEMENTALS, ENCH_TIERS, ENCH_ON, ENCHANTS, ENCH_START, enchOf, enchFits, enchParts, enchColor, EFFECTS, EFFECT_KIND, effectOf, WEAPON_NAMES, ARMOR_NAMES, TRINKETS };
+  LOOK_FIELDS, defaultLook, lookOf, relook, encodeLook, decodeLook, drawHero, drawCat, drawItem, drawItemIcon, itemIcon, iconEl, mountIcon, mountIconEl, itemAura, hasAura, UNIQUES, MOON_GEAR, MOON_COLOR, moonGear, MOUNTS, MOUNT_IDS, mountRaise, mountBob, mountLean, drawMount: (c, ...a) => { ctx = c; return drawMount(...a); }, drawMounted, FX, TINTS, BASE_CRIT, CRIT_CAP, CRIT_MULT, CDMG_CAP, ARMOR_CAP, SPEED_CAP, POWER_CAP, SPELL_K, ALTAR_RARITIES, altarOK, ELEMENTALS, ENCH_TIERS, ENCH_ON, ENCHANTS, ENCH_START, enchOf, enchFits, enchParts, enchColor, EFFECTS, EFFECT_KIND, effectOf, WEAPON_NAMES, ARMOR_NAMES, TRINKETS };
 })();

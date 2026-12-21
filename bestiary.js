@@ -366,13 +366,11 @@ function drawLoot(box, q) {
 // Season 1: six bosses may drop a mount of their own, 1% of the times they fall (MOUNTS with drop in heroart.js)
 const bossMount = b => Object.values(A.MOUNTS || {}).find(M => M.drop === b.id);
 function mountCell(items, b) {
-  const M = bossMount(b); if (!M || !A.drawMount) return;
-  const cell = el('div', 'blit blmount' + (lootSlot && lootSlot !== 'mount' ? ' off' : '')), cv = document.createElement('canvas'), w = 140, h = 96; cv.width = w; cv.height = h; cv.setAttribute('aria-hidden', 'true');
-  const g = cv.getContext('2d'), s = Math.min(0.8, 0.86 / (M.z || 1)); g.translate(w / 2 - 2, h - 6); g.scale(s, s);
-  A.drawMount(g, M, 'back', 0.6, false, 1, '#7a2a2a'); A.drawMount(g, M, 'front', 0.6, false, 1, '#7a2a2a');
-  cell.appendChild(cv); cell.appendChild(el('div', 'blslot', '🏆 Mount · 1%'));
+  const M = bossMount(b); if (!M || !A.mountIconEl) return;
+  const cell = el('div', 'blit blmount' + (lootSlot && lootSlot !== 'mount' ? ' off' : ''));
+  cell.appendChild(A.mountIconEl(M.id, 46, 'bitic')); cell.appendChild(el('div', 'blslot', '🏆 Mount'));
   const SB = A.STABLE_BUFF && A.STABLE_BUFF[M.id];
-  cell.title = `${M.name}: 1% of the times ${b.name} falls, to one hero of the fight who does not have it yet. Never sold.` + (SB ? ` In a stall: ${SB.text}.` : '');
+  cell.title = `${M.name} (mount): 1% of the times ${b.name} falls, to one hero of the fight who does not have it yet. Never sold.` + (SB ? ` In a stall: ${SB.text}.` : '');
   items.appendChild(cell);
 }
 // Season 1: Morrowmaw, the Hungering Moon (game.js: WB, WB_LOOT, MOON_GEAR in heroart.js)
