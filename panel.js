@@ -2315,6 +2315,17 @@ const ALT_RUNES = Array.from({ length: 16 }, (_, i) => {   // little carved sign
   const r = n => { const x = Math.sin((i * 7 + n) * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
   return Array.from({ length: 2 + Math.floor(r(0) * 3) }, (_, j) => [r(j + 1) * 8 - 4, r(j + 11) * 12 - 6, r(j + 21) * 8 - 4, r(j + 31) * 12 - 6]);
 });
+// An item for the altar, painted large on a canvas of its own and then drawn small: its glow keeps the size it has on
+// the hero sheet. Painted straight onto the altar, the glow (canvas shadows ignore the scale) would cover a small item.
+const altPics = [];
+function altItem(c, k, it, cls, w, h, t, bare, x, y, dw, dh) {
+  const q = 2.5, m = 0.4, W = Math.ceil(w * (1 + 2 * m) * q), H = Math.ceil(h * (1 + 2 * m) * q);
+  const o = altPics[k] || (altPics[k] = document.createElement('canvas'));
+  if (o.width !== W || o.height !== H) { o.width = W; o.height = H; }
+  const g2 = o.getContext('2d'); g2.setTransform(1, 0, 0, 1, 0, 0); g2.clearRect(0, 0, W, H);
+  g2.setTransform(q, 0, 0, q, w * m * q, h * m * q); A.drawItem(g2, it, cls, w, h, t, bare);
+  c.drawImage(o, x - dw * (0.5 + m), y - dh * (0.5 + m), dw * (1 + 2 * m), dh * (1 + 2 * m));
+}
 const hexA = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${a})`;
 const altWho = () => (me ? findHero(me) : current || remembered());
 const altBusy = () => ['watch', 'burn', 'wait', 'reveal'].includes(alt.phase);
@@ -2564,7 +2575,7 @@ function altTick(ts) {
     c.fillStyle = g; c.fillRect(x - 70, y - 70, 140, 140);
     c.globalCompositeOperation = 'source-over';
     g = c.createRadialGradient(x, y, 0, x, y, 34 * sc); g.addColorStop(0, `rgba(20,8,4,${0.55 * (1 - burnt)})`); g.addColorStop(1, 'rgba(20,8,4,0)'); c.fillStyle = g; c.fillRect(x - 34 * sc, y - 34 * sc, 68 * sc, 68 * sc);   // a shade behind it: the item stands in front of the light
-    const iw = 112 * sc, ih = 144 * sc; c.save(); c.translate(x - iw / 2, y - ih / 2); A.drawItem(c, o.it, o.cls, iw, ih, t, true); c.restore();
+    if (sc > 0.02) altItem(c, i, o.it, o.cls, 112, 144, t, true, x, y, 112 * sc, 144 * sc);
     c.globalCompositeOperation = 'lighter';
     if (burnt) { g = c.createRadialGradient(x, y, 2, x, y, 50 * sc); g.addColorStop(0, hexA('#ffcf70', 0.8 * burnt)); g.addColorStop(1, hexA('#ff3a10', 0)); c.fillStyle = g; c.fillRect(x - 60, y - 60, 120, 120); }
   });
@@ -2587,7 +2598,7 @@ function altTick(ts) {
     const iw = 150 * back, ih = 192 * back, y = ALT.orb + 30 * (1 - k) + Math.sin(t * 1.6) * 4 * k;
     g = c.createRadialGradient(cx, y, 6, cx, y, 120); g.addColorStop(0, hexA(rc, 0.55)); g.addColorStop(1, hexA(rc, 0)); c.fillStyle = g; c.fillRect(cx - 130, y - 130, 260, 260);
     c.globalCompositeOperation = 'source-over'; c.globalAlpha = Math.min(1, k * 1.5);
-    if (iw > 1) { c.save(); c.translate(cx - iw / 2, y - ih / 2); A.drawItem(c, alt.found.it, alt.found.cls, iw, ih, t); c.restore(); }
+    if (iw > 1) altItem(c, 3, alt.found.it, alt.found.cls, 150, 192, t, false, cx, y, iw, ih);
     c.globalAlpha = 1; c.globalCompositeOperation = 'lighter'; c.fillStyle = '#ffffff';
     for (let i = 0; i < 10; i++) {   // twinkles around it
       const a = Math.sin(t * 3 + i * 2.3); if (a < 0.4) continue;
