@@ -76,7 +76,7 @@ function setTheme(id, keep) {
 // others. Every other box folds down to its title: tap the title or the − button (kept per browser).
 const LAYOUT_KEY = 'chatRaidPanel.layout';
 const BOXES = [['topbar', 'Search and settings', 'move'], ['heroes', 'Heroes', true], ['mainbox', 'Hero sheet', true],
-  ['skillbox', 'Skills'], ['mountbox', 'Mounts'], ['achbox', 'Achievements'], ['top', 'Top players'], ['trialrec', 'Strength trial records'], ['drops', 'Latest drops'], ['battlelog', 'Battle log'],
+  ['skillbox', 'Skills'], ['mountbox', 'Mounts'], ['top', 'Top players'], ['trialrec', 'Strength trial records'], ['drops', 'Latest drops'], ['battlelog', 'Battle log'],
   ['quests', 'Daily quests'], ['stmade', 'Heroes created'], ['stnow', 'This session']];
 const arrange = (() => {
   const cols = { L: $('tops'), R: $('side'), M: document.querySelector('.wrap') }, holders = {}, home = {}, page = document.querySelector('.page');
@@ -163,7 +163,7 @@ const arrange = (() => {
     return true;
   }
   function read() {
-    try { const L = JSON.parse(localStorage.getItem(LAYOUT_KEY) || 'null'); if (L && L.v === 1) return L; } catch (e) { /* no storage */ }
+    try { const L = JSON.parse(localStorage.getItem(LAYOUT_KEY) || 'null'); if (L && L.v === 1) { const ids = BOXES.map(B => B[0]), keep = a => (Array.isArray(a) ? a.filter(id => ids.includes(id)) : a); for (const k of ['L', 'R', 'M', 'F', 'off', 'min', 'auto']) if (L[k]) L[k] = keep(L[k]); if (L.pos) for (const id of Object.keys(L.pos)) if (!ids.includes(id)) delete L.pos[id]; return L; } } catch (e) { /* no storage */ }
     return null;
   }
   const blank = () => ({ v: 1, mode: 'cols', L: [], R: [], M: [], off: [], pos: {}, F: [], topLeft: 1 });
@@ -768,9 +768,8 @@ function showHero(login, slot, focus) {
   }
   drawSkills(login, h, list.length);
   drawMounts(login, d);
-  drawAch(login);
   const own = !!auth && login === me, foe = !!auth && !!chars[me] && login !== me;   // logged in: your own commands can be sent from here
-  $('psend').classList.toggle('hidden', !own); $('sksend').classList.toggle('hidden', !own); $('msend').classList.toggle('hidden', !own); $('asend').classList.toggle('hidden', !own);
+  $('psend').classList.toggle('hidden', !own); $('sksend').classList.toggle('hidden', !own); $('msend').classList.toggle('hidden', !own);
   $('psend').textContent = 'Send';
   $('joinbtn').classList.toggle('hidden', !(own && h.on));   // the hero in play can walk onto the stream from here
   $('duel').textContent = foe ? `Duel ${d.name}` : 'Duels';
@@ -980,49 +979,7 @@ function drawMounts(login, d) {
   $('mpick').classList.toggle('hidden', !cmd);
   if (cmd && $('mcmd').value !== cmd) { $('mcmd').value = cmd; $('mcopy').textContent = 'Copy'; $('msend').textContent = 'Send'; }
 }
-// ───────────────────────── achievements ─────────────────────────
-// Long-term goals of the viewer, all their heroes together (ACH in heroart.js). Each has four steps (Many Faces three); some steps give
-// a title, worn over the name on stream with !title. Tap a title for what it takes, or for the command to wear it.
-let aKey = '', aPick = '';
-const titleTag = T => el('span', 'tf tf' + T.tier, T.name);   // a title in its frame (the same four as on stream)
-const achNum = n => (n >= 1e9 ? +(n / 1e9).toFixed(1) + 'B' : n >= 1e6 ? +(n / 1e6).toFixed(1) + 'M' : n >= 1e5 ? Math.round(n / 1e3) + 'k' : fmt(n));
-function drawAch(login) {
-  if (aKey !== login) { aKey = login; aPick = ''; }
-  const c = chars[login], who = c.name, got = new Set(A.achTitles(c).map(t => t.key)), titles = Object.values(A.TITLES).filter(T => !T.legacy || got.has(T.key));   // a legacy title shows only to those who have it
-  const steps = A.ACH.reduce((p, X) => p + A.achStep(X, A.achValue(c, X)), 0);
-  $('atitle').textContent = `${who}'s achievements`;
-  $('aintro').textContent = `${steps} of ${A.ACH.reduce((p, X) => p + X.steps.length, 0)} steps · ${got.size} of ${titles.length} titles`;
-  const tl = $('atls'); tl.textContent = '';
-  for (const T of titles) {
-    const has = got.has(T.key), on = has && c.title === T.key;
-    const b = el('button', 'atl' + (has ? ' got' : ' off') + (on ? ' on' : '') + (aPick === T.key ? ' sel' : '')); b.type = 'button'; b.appendChild(titleTag(T));
-    b.setAttribute('aria-pressed', aPick === T.key ? 'true' : 'false');
-    b.setAttribute('aria-label', `${T.name}: ${on ? 'worn' : has ? 'earned' : 'not earned yet'}`);
-    b.addEventListener('click', () => { aPick = aPick === T.key ? '' : T.key; drawAch(login); const again = [...$('atls').children].find(x => x.textContent.endsWith(T.name)); if (again) again.focus(); });
-    tl.appendChild(b);
-  }
-  const T = aPick && A.TITLES[aPick]; let cmd = '', text = '';
-  if (T) {
-    const need = T.legacy ? T.need : `${T.A.name} ${A.ROMAN[T.step]}: ${achNum(T.A.steps[T.step - 1])} ${T.A.text}`, frame = `a ${A.TITLE_FRAMES[T.tier].name} frame`;
-    if (!got.has(T.key)) text = `${T.name}, in ${frame}, comes with ${need}.`;
-    else if (c.title === T.key) { cmd = '!title off'; text = `${who} wears ${T.name} over the name on stream (from ${need}). This command takes it off.`; }
-    else { cmd = '!title ' + T.key; text = `${who} earned ${T.name} with ${need}. Send this in stream chat as ${who} to wear it over the name on stream, in ${frame}.`; }
-  }
-  $('apick').classList.toggle('hidden', !T); $('ahint').textContent = text; $('arow').classList.toggle('hidden', !cmd);
-  if (cmd && $('acmd').value !== cmd) { $('acmd').value = cmd; $('acopy').textContent = 'Copy'; $('asend').textContent = 'Send'; }
-  const box = $('achs'); box.textContent = '';
-  for (const X of A.ACH) {
-    const v = A.achValue(c, X), s = A.achStep(X, v), next = X.steps[s], prev = s ? X.steps[s - 1] : 0;
-    const row = el('div', 'ach' + (s >= X.steps.length ? ' max' : '')), head = el('div', 'ahead'), pips = el('span', 'pips');
-    head.appendChild(el('b', '', X.name));
-    for (let i = 1; i <= X.steps.length; i++) { const p = el('i', i <= s ? 'on' : '', A.ROMAN[i]); p.title = `${achNum(X.steps[i - 1])} ${X.text}` + (X.titles[i] ? ` · title: ${X.titles[i]}` : ''); pips.appendChild(p); }
-    head.appendChild(pips); row.appendChild(head);
-    const bar = el('div', 'abar'), fill = el('i'); fill.style.width = (next ? Math.max(0, Math.min(1, (v - prev) / (next - prev))) * 100 : 100) + '%'; bar.appendChild(fill); row.appendChild(bar);
-    row.appendChild(el('small', '', next ? `${achNum(v)} / ${achNum(next)} ${X.text}` : `${achNum(v)} ${X.text} · all ${['', 'one', 'two', 'three', 'four'][X.steps.length]} steps`));
-    row.setAttribute('aria-label', `${X.name}: step ${s} of ${X.steps.length}, ${achNum(v)} ${X.text}` + (next ? `, next step at ${achNum(next)}` : ''));
-    box.appendChild(row);
-  }
-}
+const titleTag = T => el('span', 'tf tf' + T.tier, T.name);   // a viewer's title in its frame (the same four as on stream)
 // The skill menu: all seven skills of the class, to read and to put in the slot that was tapped.
 function openSkillMenu(slot) {
   const { login, h, count } = skOpen, d = h.d, all = A.skillList(d), K = A.CLASSES[d.cls], dlg = $('skmenu');
@@ -3477,7 +3434,6 @@ $('bcopy').addEventListener('click', () => copyCommand('bcmd', 'bcopy'));
 $('pcopy').addEventListener('click', () => copyCommand('pcmd', 'pcopy'));
 $('skcopy').addEventListener('click', () => copyCommand('skcmd', 'skcopy'));
 $('mcopy').addEventListener('click', () => copyCommand('mcmd', 'mcopy'));
-$('acopy').addEventListener('click', () => copyCommand('acmd', 'acopy'));
 $('skmclose').addEventListener('click', () => $('skmenu').close());
 $('itmclose').addEventListener('click', () => $('itmenu').close());
 $('itmenu').addEventListener('click', e => { if (e.target === $('itmenu')) $('itmenu').close(); });   // a tap outside the sheet
@@ -3519,7 +3475,6 @@ $('bsend').addEventListener('click', () => say($('bcmd').value, () => {
 $('psend').addEventListener('click', () => sendBox('pcmd', 'psend'));
 $('sksend').addEventListener('click', () => sendBox('skcmd', 'sksend'));
 $('msend').addEventListener('click', () => sendBox('mcmd', 'msend'));
-$('asend').addEventListener('click', () => sendBox('acmd', 'asend'));
 $('joinbtn').addEventListener('click', () => say(ACTS.join));
 $('duel').addEventListener('click', () => openDuel(current));
 $('duelclose').addEventListener('click', () => $('duelmenu').close());
