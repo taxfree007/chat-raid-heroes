@@ -3398,12 +3398,20 @@ setInterval(() => { if (tab === 'altar') altSay(); else if (tab === 'ench') encS
 // Six stalls (A.STALLS): a mount the viewer owns, put in a stall with !stable, gives the hero in play its buff
 // (A.STABLE_BUFF). Stall 1 is open; two open for gold (!stable buy, the cheaper first) and three with achievements.
 // The page only writes the command: tap a stall, a mount, or both.
-const STB = { W: 960, H: 360, floor: 318, x0: 30, sw: 150, top: 70 };
+// The stable is a long barn seen down its middle: a road runs away from the viewer to the open doors at the far end,
+// and the stalls stand on both sides of it, odd ones on the left and even ones on the right, 1 and 2 nearest. Every
+// point is given in the near plane (the front of stalls 1 and 2) and moved towards the vanishing point by its depth
+// s: x' = VX + (x - VX) s, y' = HZ + (y - HZ) s. Each row stands just behind the roofs of the row in front of it. A
+// stall is an open box seen from the road; its mount walks from one end of it to the other and stands still between.
+const STB = { W: 960, H: 640, VX: 480, HZ: 30, floor: 612, top: 472, road: 150, outer: 450, wall: 470, deep: 0.93, far: 0.32 };
+STB.rows = [1]; for (let r = 1; r < 3; r++) STB.rows.push(STB.rows[r - 1] * STB.deep * (STB.top - STB.HZ) / (STB.floor - STB.HZ));
+const stbP = (x, y, s) => [STB.VX + (x - STB.VX) * s, STB.HZ + (y - STB.HZ) * s];
+const stbBox = i => { const side = i % 2 ? 1 : -1; return { side, s: STB.rows[Math.floor(i / 2)], xo: STB.VX + side * STB.outer, xi: STB.VX + side * STB.road }; };   // xo: its outer end, xi: the end by the road
 const stb = { login: '', stall: -1, mount: '' };
-let stbBack = null, stbFront = null, stbSaid = 0;
+let stbBack = null, stbSaid = 0;
 const stbBuffText = id => A.STABLE_BUFF[id].text;
-// How big to draw a mount in a stall: each one is measured once (the drake's wings make it twice as wide as the ram),
-// then drawn about as wide as its stall (the wide ones reach behind the posts). { s: scale, dx: to centre it }
+// How big to draw a mount: each one is measured once (the drake's wings make it twice as wide as the ram), then fitted
+// to a stall. { s0: its scale in the near plane, cx: the middle of its outline, w: its width }
 const stbSizes = {};
 function stbSize(M) {
   if (stbSizes[M.id]) return stbSizes[M.id];
@@ -3411,110 +3419,151 @@ function stbSize(M) {
   A.drawMount(c, M, 'back', 0, false, 1, '#888'); A.drawMount(c, M, 'front', 0, false, 1, '#888');
   const px = c.getImageData(0, 0, 600, 500).data; let x0 = 600, x1 = 0, y0 = 500;
   for (let y = 0; y < 500; y += 2) for (let x = 0; x < 600; x += 2) if (px[(y * 600 + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; }
-  const w = Math.max(40, x1 - x0), h = Math.max(30, 400 - y0), s = Math.min(1.45, 176 / w, 190 / h);
-  return (stbSizes[M.id] = { s, dx: -((x0 + x1) / 2 - 300) * s });
+  const w = Math.max(40, x1 - x0), h = Math.max(30, 400 - y0);
+  return (stbSizes[M.id] = { s0: Math.min(1.5, 214 / w, 122 / h), cx: (x0 + x1) / 2 - 300, w });
 }
+// where a mount is in its stall: x from -1 (one end) to 1 (the other); it walks half the time and stands the rest
+function stbWander(i, t) {
+  const h = n => { const v = Math.sin(n * 127.1 + i * 311.7) * 43758.5453; return (v - Math.floor(v)) * 2 - 1; };
+  const u = t * 0.11 + i * 0.37, n = Math.floor(u), f = u - n, a = h(n), b = h(n + 1), go = Math.min(1, f / 0.5), e = go * go * (3 - 2 * go);
+  return { x: a + (b - a) * e, mv: f < 0.5 && Math.abs(b - a) > 0.15, dir: b >= a ? 1 : -1 };   // it faces the way it went last
+}
+const stbQuad = (c, pts, fill) => { c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (let k = 1; k < pts.length; k++) c.lineTo(pts[k][0], pts[k][1]); c.closePath(); c.fillStyle = fill; c.fill(); };
 function stbBuild() {
-  const { W, H, floor, x0, sw, top } = STB, R = seeded(57), TAU = Math.PI * 2;
+  const { W, H, VX, HZ, floor, road, wall, far } = STB, R = seeded(57), TAU = Math.PI * 2, P = stbP, L = VX - wall, Rt = VX + wall, ceil = -260, near = 1.06;
   stbBack = document.createElement('canvas'); stbBack.width = W; stbBack.height = H;
-  let c = stbBack.getContext('2d'), g = c.createLinearGradient(0, 0, 0, floor);
-  g.addColorStop(0, '#1e1209'); g.addColorStop(1, '#4a2e18'); c.fillStyle = g; c.fillRect(0, 0, W, floor);
-  for (let x = 0; x < W; x += 24) { c.fillStyle = `rgba(255,200,140,${(R() * 0.06).toFixed(3)})`; c.fillRect(x + 2, 0, 22, floor); c.fillStyle = 'rgba(0,0,0,.32)'; c.fillRect(x, 0, 2, floor); }
-  for (let i = 0; i < 46; i++) { c.fillStyle = 'rgba(20,10,4,.4)'; c.beginPath(); c.ellipse(R() * W, 40 + R() * (floor - 40), 2 + R() * 3, 1 + R() * 1.5, 0, 0, TAU); c.fill(); }
-  // the loft: a dark beam and hay hanging over its edge
-  c.fillStyle = '#1a0e06'; c.fillRect(0, 0, W, 24); c.fillStyle = '#3a2210'; c.fillRect(0, 24, W, 7);
-  for (let x = 0; x < W; x += 2) { const l = 3 + R() * (R() < 0.15 ? 22 : 9); c.strokeStyle = ['#c9a24a', '#a8822e', '#e0bf6a'][x % 3]; c.lineWidth = 1; c.beginPath(); c.moveTo(x, 30); c.lineTo(x + R() * 6 - 3, 30 + l); c.stroke(); }
-  // inside the stalls: a darker back, a manger and a tack hook
-  for (let i = 0; i < 6; i++) {
-    const x = x0 + i * sw; g = c.createLinearGradient(0, top, 0, floor); g.addColorStop(0, 'rgba(0,0,0,.45)'); g.addColorStop(1, 'rgba(0,0,0,.15)'); c.fillStyle = g; c.fillRect(x + 8, top + 16, sw - 16, floor - top - 16);
-    c.fillStyle = '#3a2412'; c.fillRect(x + 14, top + 66, 40, 16); c.fillStyle = '#d8b45a'; for (let k = 0; k < 14; k++) c.fillRect(x + 16 + R() * 36, top + 60 + R() * 6, 2, 6 + R() * 4);
-    c.strokeStyle = '#8a8a90'; c.lineWidth = 2; c.beginPath(); c.arc(x + sw - 26, top + 40, 5, 0, Math.PI); c.stroke();
-    c.strokeStyle = '#6a4024'; c.lineWidth = 3; c.beginPath(); c.moveTo(x + sw - 31, top + 40); c.quadraticCurveTo(x + sw - 36, top + 70, x + sw - 24, top + 86); c.stroke();
+  const c = stbBack.getContext('2d');
+  c.fillStyle = '#120904'; c.fillRect(0, 0, W, H);
+  // the side walls: planks running away from us, and posts
+  for (const x of [L, Rt]) {
+    let g = c.createLinearGradient(P(x, 0, near)[0], 0, P(x, 0, far)[0], 0); g.addColorStop(0, '#5a3a1e'); g.addColorStop(1, '#24150a');
+    stbQuad(c, [P(x, ceil, near), P(x, ceil, far), P(x, floor, far), P(x, floor, near)], g);
+    c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = 1.5;
+    for (let y = ceil; y < floor; y += 26) { c.beginPath(); c.moveTo(...P(x, y, near)); c.lineTo(...P(x, y, far)); c.stroke(); }
+    for (let s = 0.96; s > far; s *= 0.8) { const [px, py] = P(x, ceil, s), fy = P(x, floor, s)[1], w = 16 * s; g = c.createLinearGradient(px - w, 0, px + w, 0); g.addColorStop(0, '#2a1608'); g.addColorStop(0.5, '#6a4020'); g.addColorStop(1, '#2a1608'); c.fillStyle = g; c.fillRect(px - w / 2, py, w, fy - py); }
   }
-  // the floor: straw
-  g = c.createLinearGradient(0, floor, 0, H); g.addColorStop(0, '#6a4a22'); g.addColorStop(1, '#2e1e0c'); c.fillStyle = g; c.fillRect(0, floor, W, H - floor);
-  c.lineWidth = 1; for (let i = 0; i < 1100; i++) { const x = R() * W, y = floor - 4 + R() * (H - floor + 4), a = R() * Math.PI; c.strokeStyle = ['#d8b45a', '#b8923e', '#8a6a2a'][i % 3]; c.globalAlpha = 0.55; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * 9, y + Math.sin(a) * 2); c.stroke(); }
-  c.globalAlpha = 1;
-  // in front of the mounts: the posts between the stalls and the beam over them, with a brass number on each stall
-  stbFront = document.createElement('canvas'); stbFront.width = W; stbFront.height = H; c = stbFront.getContext('2d');
-  c.fillStyle = '#5a3418'; c.fillRect(x0 - 14, top, 6 * sw + 28, 17); c.fillStyle = 'rgba(255,210,150,.2)'; c.fillRect(x0 - 14, top, 6 * sw + 28, 3); c.fillStyle = 'rgba(0,0,0,.4)'; c.fillRect(x0 - 14, top + 14, 6 * sw + 28, 3);
-  for (let i = 0; i <= 6; i++) {
-    const x = x0 + i * sw; g = c.createLinearGradient(x - 9, 0, x + 9, 0); g.addColorStop(0, '#2a1608'); g.addColorStop(0.4, '#7a4a22'); g.addColorStop(1, '#2a1608');
-    c.fillStyle = g; c.fillRect(x - 9, top - 2, 18, floor - top + 8); c.fillStyle = '#1a0e06'; c.fillRect(x - 11, floor + 2, 22, 6);
-    c.fillStyle = '#9a9aa2'; for (const y of [top + 40, floor - 30]) { c.beginPath(); c.arc(x, y, 2, 0, TAU); c.fill(); }
+  // the far end: a wall with the big doors open on a dusk sky
+  stbQuad(c, [P(L, ceil, far), P(Rt, ceil, far), P(Rt, floor, far), P(L, floor, far)], '#2e1c0e');
+  c.strokeStyle = 'rgba(0,0,0,.3)'; c.lineWidth = 1; for (let x = L; x < Rt; x += 30) { c.beginPath(); c.moveTo(...P(x, ceil, far)); c.lineTo(...P(x, floor, far)); c.stroke(); }
+  const [d0x, d0y] = P(VX - 120, floor - 340, far), [d1x, d1y] = P(VX + 120, floor, far);
+  let g = c.createLinearGradient(0, d0y, 0, d1y); g.addColorStop(0, '#3a3a6a'); g.addColorStop(0.55, '#d8785a'); g.addColorStop(1, '#ffc070'); c.fillStyle = g; c.fillRect(d0x, d0y, d1x - d0x, d1y - d0y);
+  c.fillStyle = '#ffe8a8'; c.beginPath(); c.arc(VX + 14, d1y - 18, 9, 0, TAU); c.fill();
+  c.fillStyle = '#1a2a1a'; for (let x = d0x; x < d1x; x += 5) { const hh = 6 + R() * 10; c.fillRect(x, d1y - hh, 5, hh); }
+  for (const sd of [-1, 1]) { const x = sd < 0 ? d0x : d1x; stbQuad(c, [[x, d0y], [x + sd * 30, d0y - 6], [x + sd * 30, d1y + 6], [x, d1y]], '#5a3418'); }
+  // a beam across the barn at two depths
+  for (const s of [0.82, 0.55]) { const [x0, y0] = P(L, 90, s), x1 = P(Rt, 90, s)[0]; c.fillStyle = '#3a2010'; c.fillRect(x0, y0, x1 - x0, 22 * s); c.fillStyle = 'rgba(255,210,150,.12)'; c.fillRect(x0, y0, x1 - x0, 3 * s); }
+  // the floor: straw, and the road down the middle
+  g = c.createLinearGradient(0, P(0, floor, far)[1], 0, H); g.addColorStop(0, '#4a3418'); g.addColorStop(1, '#8a6a2e');
+  stbQuad(c, [P(L, floor, near), P(Rt, floor, near), P(Rt, floor, far), P(L, floor, far)], g);
+  g = c.createLinearGradient(0, P(0, floor, far)[1], 0, H); g.addColorStop(0, '#5a3a20'); g.addColorStop(1, '#7a5432');
+  stbQuad(c, [P(VX - road, floor, near), P(VX + road, floor, near), P(VX + road, floor, far), P(VX - road, floor, far)], g);
+  c.strokeStyle = 'rgba(40,24,10,.5)'; c.lineWidth = 3; for (const k of [-0.5, 0.5]) { c.beginPath(); c.moveTo(...P(VX + k * road, floor, near)); c.lineTo(...P(VX + k * road, floor, far)); c.stroke(); }
+  for (let k = 0; k < 700; k++) {
+    const s = far + (near - far) * Math.sqrt(R()), onRoad = R() < 0.45, x = onRoad ? VX + (R() * 2 - 1) * road : (R() < 0.5 ? L + R() * (wall - road) : VX + road + R() * (wall - road)), [px, py] = P(x, floor, s);
+    if (onRoad) { c.fillStyle = R() < 0.5 ? 'rgba(30,18,8,.5)' : 'rgba(150,110,70,.4)'; c.fillRect(px, py, 3 * s, 2 * s); }
+    else { c.strokeStyle = ['#d8b45a', '#b8923e', '#8a6a2a'][k % 3]; c.lineWidth = Math.max(0.6, s); const an = R() * Math.PI; c.beginPath(); c.moveTo(px, py); c.lineTo(px + Math.cos(an) * 9 * s, py + Math.sin(an) * 2 * s); c.stroke(); }
   }
-  c.textAlign = 'center'; c.font = 'bold 12px Georgia, serif';
-  for (let i = 0; i < 6; i++) {
-    const cx = x0 + i * sw + sw / 2; g = c.createLinearGradient(0, top + 1, 0, top + 16); g.addColorStop(0, '#f0c860'); g.addColorStop(1, '#9a6a1a');
-    c.fillStyle = g; c.fillRect(cx - 13, top + 1, 26, 15); c.fillStyle = '#3a2208'; c.fillText(String(i + 1), cx, top + 13);
-  }
+  // the evening light from the doors, along the road
+  c.save(); c.globalCompositeOperation = 'lighter';
+  g = c.createLinearGradient(0, d1y, 0, H); g.addColorStop(0, 'rgba(255,170,90,.32)'); g.addColorStop(1, 'rgba(255,140,60,0)');
+  stbQuad(c, [[d0x, d1y], [d1x, d1y], P(VX + road * 1.1, floor, near), P(VX - road * 1.1, floor, near)], g); c.restore();
+  STB.lamps = []; for (const x of [L, Rt]) for (const s of [0.8, 0.52]) STB.lamps.push(P(x + (x < VX ? 24 : -24), 250, s).concat(s));
 }
-// the half door of an open stall, with a slate on it: the buff of the mount inside, or Empty
-function stbGate(c, x, sw, floor, text, on) {
-  const gx = x + 10, gw = sw - 20, gy = floor - 34;
-  const g = c.createLinearGradient(0, gy, 0, floor); g.addColorStop(0, '#7a4a24'); g.addColorStop(1, '#4a2a12'); c.fillStyle = g; c.fillRect(gx, gy, gw, 34);
-  c.fillStyle = 'rgba(0,0,0,.28)'; for (let k = gx + 16; k < gx + gw; k += 16) c.fillRect(k, gy, 2, 34);
-  c.fillStyle = '#8a5a2e'; c.fillRect(gx - 2, gy - 6, gw + 4, 8); c.fillStyle = 'rgba(255,220,170,.25)'; c.fillRect(gx - 2, gy - 6, gw + 4, 2);
-  c.strokeStyle = '#3a2010'; c.lineWidth = 5; c.beginPath(); c.moveTo(gx + 6, floor - 4); c.lineTo(gx + gw - 6, gy + 6); c.stroke();
-  c.fillStyle = '#26221e'; c.fillRect(gx + 10, gy + 6, gw - 20, 21); c.strokeStyle = '#8a6a3a'; c.lineWidth = 2; c.strokeRect(gx + 10, gy + 6, gw - 20, 21);
-  c.textAlign = 'center'; c.font = (text.length > 15 ? '11px' : '12px') + ' "Segoe Print", "Comic Sans MS", cursive'; c.fillStyle = on ? '#b8ffbf' : '#b8b0a4';
-  c.fillText(text, gx + gw / 2, gy + 21, gw - 26);
-}
-// a shut stall: boarded across, a padlock, and a note with what opens it
-function stbShut(c, x, sw, top, floor, S, t) {
-  const cx = x + sw / 2;
-  c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(x + 8, top + 16, sw - 16, floor - top - 16);
-  for (const [a, b] of [[top + 40, floor - 20], [floor - 20, top + 40]]) {
-    c.save(); c.translate(cx, (top + floor) / 2 + 8); c.rotate(Math.atan2(b - a, sw - 20)); c.fillStyle = '#6a4222'; c.fillRect(-(sw - 4) / 2, -9, sw - 4, 18);
-    c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(-(sw - 4) / 2, 6, sw - 4, 3); c.fillStyle = '#b4b4bc'; c.beginPath(); c.arc(-(sw - 24) / 2, 0, 2, 0, Math.PI * 2); c.arc((sw - 24) / 2, 0, 2, 0, Math.PI * 2); c.fill(); c.restore();
+// a shut stall: boarded across, a padlock, and a note with what opens it. x, y, w, h: its open front
+function stbShut(c, x, y, w, h, s, S, t) {
+  c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(x, y, w, h);
+  const cx = x + w / 2, cy = y + h / 2, an = Math.atan2(h - 50 * s, w);
+  for (const r of [an, -an]) {
+    c.save(); c.translate(cx, cy); c.rotate(r); const bw = Math.hypot(w, h) - 30 * s, bh = 20 * s;
+    c.fillStyle = '#6a4222'; c.fillRect(-bw / 2, -bh / 2, bw, bh); c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(-bw / 2, bh / 2 - 3 * s, bw, 3 * s);
+    c.fillStyle = '#b4b4bc'; c.beginPath(); c.arc(-bw / 2 + 10 * s, 0, 2.2 * s, 0, Math.PI * 2); c.arc(bw / 2 - 10 * s, 0, 2.2 * s, 0, Math.PI * 2); c.fill(); c.restore();
   }
-  const ly = (top + floor) / 2 + 2, sw2 = Math.sin(t * 1.6 + x) * 0.06;
-  c.save(); c.translate(cx, ly - 12); c.rotate(sw2);
+  c.save(); c.translate(cx, cy - 16 * s); c.rotate(Math.sin(t * 1.6 + x) * 0.06); c.scale(s, s);
   c.strokeStyle = '#a8a8b0'; c.lineWidth = 4; c.beginPath(); c.arc(0, 8, 9, Math.PI, 0); c.stroke();
   const g = c.createLinearGradient(0, 8, 0, 30); g.addColorStop(0, '#e8c050'); g.addColorStop(1, '#8a5a12'); c.fillStyle = g; c.fillRect(-13, 8, 26, 22);
   c.fillStyle = '#2a1a06'; c.beginPath(); c.arc(0, 17, 3, 0, Math.PI * 2); c.fill(); c.fillRect(-1.5, 17, 3, 7); c.restore();
-  const note = S.gold ? `🪙 ${S.gold}` : S.text, ny = floor - 46;
-  c.save(); c.translate(cx, ny); c.rotate(-0.04); c.fillStyle = '#e8dcbc'; c.fillRect(-sw / 2 + 16, 0, sw - 32, 34);
-  c.fillStyle = '#c03a2a'; c.beginPath(); c.arc(0, 4, 3, 0, Math.PI * 2); c.fill();
-  c.fillStyle = '#3a2410'; c.textAlign = 'center'; c.font = 'bold 12px Georgia, serif';
+  const note = S.gold ? '🪙 ' + fmt(S.gold) : S.text, nw = Math.min(w - 20 * s, 170 * s), nh = 36 * s, fs = Math.max(9, 13 * s);
+  c.save(); c.translate(cx, y + h - nh - 8 * s); c.rotate(-0.04); c.fillStyle = '#e8dcbc'; c.fillRect(-nw / 2, 0, nw, nh);
+  c.fillStyle = '#c03a2a'; c.beginPath(); c.arc(0, 4 * s, 3 * s, 0, Math.PI * 2); c.fill();
+  c.fillStyle = '#3a2410'; c.textAlign = 'center'; c.font = 'bold ' + fs + 'px Georgia, serif';
   const words = note.split(' '), half = Math.ceil(words.length / 2);
-  if (S.gold || note.length < 15) c.fillText(note, 0, 24, sw - 40); else { c.fillText(words.slice(0, half).join(' '), 0, 17, sw - 40); c.fillText(words.slice(half).join(' '), 0, 30, sw - 40); }
+  if (S.gold || note.length < 15) c.fillText(note, 0, nh / 2 + fs * 0.45, nw - 8); else { c.fillText(words.slice(0, half).join(' '), 0, nh / 2 - 1, nw - 8); c.fillText(words.slice(half).join(' '), 0, nh / 2 + fs, nw - 8); }
   c.restore();
+}
+// one stall: its box seen from the road, the mount in it, its roof with the number and a slate with the buff on it
+function stbStallArt(c, i, d, M, open, t, trim) {
+  const { side, s, xo, xi } = stbBox(i), sb = s * STB.deep, F = STB.floor, T = STB.top, P = stbP, TAU = Math.PI * 2;
+  // its back wall, floor and the inside of its outer end
+  stbQuad(c, [P(xo, T, sb), P(xi, T, sb), P(xi, F, sb), P(xo, F, sb)], '#3a2312');
+  c.strokeStyle = 'rgba(0,0,0,.3)'; c.lineWidth = Math.max(1, 1.5 * s); for (let k = 1; k < 12; k++) { const x = xo + (xi - xo) * k / 12; c.beginPath(); c.moveTo(...P(x, T, sb)); c.lineTo(...P(x, F, sb)); c.stroke(); }
+  c.fillStyle = '#3a2412'; const [mx, my] = P(xo + (xi - xo) * 0.1, T + 50, sb); c.fillRect(side < 0 ? mx : mx - 46 * sb, my, 46 * sb, 16 * sb);   // a manger
+  c.fillStyle = '#d8b45a'; for (let k = 0; k < 9; k++) c.fillRect((side < 0 ? mx : mx - 46 * sb) + ((k * 37) % 42) * sb, my - 5 * sb, 2 * sb, 7 * sb);
+  stbQuad(c, [P(xo, F, s), P(xi, F, s), P(xi, F, sb), P(xo, F, sb)], '#8a6a2e');
+  c.strokeStyle = 'rgba(216,180,90,.6)'; c.lineWidth = Math.max(0.6, s); for (let k = 0; k < 18; k++) { const [px, py] = P(xo + (xi - xo) * ((k * 0.618) % 1), F, sb + (s - sb) * ((k * 0.37) % 1)); c.beginPath(); c.moveTo(px, py); c.lineTo(px + 8 * s, py + (k % 2 ? 1 : -1) * s); c.stroke(); }
+  stbQuad(c, [P(xo, T, s), P(xo, T, sb), P(xo, F, sb), P(xo, F, s)], '#4a2c14');
+  const [ax, ay] = P(xo, T, s), [bx, by] = P(xi, F, s), fx = Math.min(ax, bx), fw = Math.abs(bx - ax), fh = by - ay;   // its open front
+  if (stb.stall === i) { c.save(); c.globalCompositeOperation = 'lighter'; const g = c.createRadialGradient(fx + fw / 2, by, 4, fx + fw / 2, by - fh / 3, fw * 0.6); g.addColorStop(0, 'rgba(255,200,90,.38)'); g.addColorStop(1, 'rgba(255,160,40,0)'); c.fillStyle = g; c.fillRect(fx, ay, fw, fh); c.restore(); }
+  if (open && M) {
+    const Z = stbSize(M), sm = (s + sb) / 2, inner = Math.abs(xi - xo) - 30, range = Math.max(0, (inner - Z.w * Z.s0) / 2), w = stbWander(i, t);
+    const [X, Y] = P((xo + xi) / 2 + w.x * range, F - 4, sm), sc = Z.s0 * sm;
+    c.save(); c.globalCompositeOperation = 'lighter';   // its buff, rising off it as little green lights
+    for (let k = 0; k < 5; k++) { const p = (t * 0.35 + k / 5 + i * 0.13) % 1, px = X + Math.sin(k * 2.3 + i + t) * 50 * sm, py = Y - (30 + p * 120) * sm; c.fillStyle = 'rgba(125,255,138,' + (0.55 * Math.sin(p * Math.PI)).toFixed(3) + ')'; c.beginPath(); c.arc(px, py, 2.4 * sm, 0, TAU); c.fill(); }
+    c.restore();
+    c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(X, Y, Z.w * sc * 0.45, 5 * sm, 0, 0, TAU); c.fill();
+    c.save(); c.translate(X - w.dir * Z.cx * sc, Y); c.scale(w.dir * sc, sc);
+    const tt = w.mv ? t * 0.55 : t; A.drawMount(c, M, 'back', tt, w.mv, i + 1, trim); A.drawMount(c, M, 'front', tt, w.mv, i + 1, trim); c.restore();
+  } else if (open) {   // a bale of hay
+    const [hx, hy] = P(xo + (xi - xo) * 0.5, F - 6, (s + sb) / 2), hw = 70 * s, hh = 36 * s;
+    c.fillStyle = '#b8902e'; c.fillRect(hx - hw / 2, hy - hh, hw, hh); c.fillStyle = 'rgba(255,230,150,.25)'; c.fillRect(hx - hw / 2, hy - hh, hw, 4 * s);
+    c.strokeStyle = '#6a4a12'; c.lineWidth = 2 * s; for (const dx of [-0.25, 0.25]) { c.beginPath(); c.moveTo(hx + dx * hw, hy - hh); c.lineTo(hx + dx * hw, hy); c.stroke(); }
+  }
+  if (!open) stbShut(c, fx, ay, fw, fh, s, A.STALLS[i], t);
+  // the end by the road, the posts, a low rail and the roof
+  let g = c.createLinearGradient(...P(xi, 0, s), ...P(xi, 0, sb)); g.addColorStop(0, '#7a4a24'); g.addColorStop(1, '#4a2a12');
+  stbQuad(c, [P(xi, T, s), P(xi, T, sb), P(xi, F, sb), P(xi, F, s)], g);
+  c.strokeStyle = 'rgba(0,0,0,.3)'; c.lineWidth = Math.max(1, s); for (let y = T + 20; y < F; y += 20) { c.beginPath(); c.moveTo(...P(xi, y, s)); c.lineTo(...P(xi, y, sb)); c.stroke(); }
+  if (open) { c.fillStyle = '#6a4020'; const [rx, ry] = P(Math.min(xo, xi), F - 30, s); c.fillRect(rx, ry, fw, 7 * s); c.fillStyle = 'rgba(255,220,170,.2)'; c.fillRect(rx, ry, fw, 2 * s); }
+  for (const x of [xo, xi]) { const [px, py] = P(x, T, s), w2 = 16 * s; g = c.createLinearGradient(px - w2, 0, px + w2, 0); g.addColorStop(0, '#2a1608'); g.addColorStop(0.5, '#7a4a22'); g.addColorStop(1, '#2a1608'); c.fillStyle = g; c.fillRect(px - w2 / 2, py, w2, fh + 4 * s); }
+  stbQuad(c, [P(xo - side * 10, T, s), P(xi + side * 10, T, s), P(xi + side * 10, T, sb * 0.985), P(xo - side * 10, T, sb * 0.985)], '#8a5a2e');
+  const [rx0, ry0] = P(Math.min(xo, xi) - 10, T, s), rw = fw + 20 * s, rh = 26 * s;
+  g = c.createLinearGradient(0, ry0, 0, ry0 + rh); g.addColorStop(0, '#7a4a24'); g.addColorStop(1, '#4a2a12'); c.fillStyle = g; c.fillRect(rx0, ry0, rw, rh);
+  c.fillStyle = 'rgba(255,220,170,.22)'; c.fillRect(rx0, ry0, rw, 2 * s);
+  if (stb.stall === i) { c.strokeStyle = 'rgba(255,215,90,' + (0.65 + Math.sin(t * 4) * 0.25).toFixed(3) + ')'; c.lineWidth = Math.max(2, 3 * s); c.strokeRect(fx, ay, fw, fh); }
+  // the brass number at the outer end, and the slate in the middle: the buff of the mount in it, or Empty
+  const fs = Math.max(9, 14 * s), nx = side < 0 ? rx0 + 22 * s : rx0 + rw - 22 * s, cy = ry0 + rh / 2;
+  g = c.createLinearGradient(0, cy - 9 * s, 0, cy + 9 * s); g.addColorStop(0, '#f0c860'); g.addColorStop(1, '#9a6a1a'); c.fillStyle = g; c.fillRect(nx - 12 * s, cy - 9 * s, 24 * s, 18 * s);
+  c.fillStyle = '#3a2208'; c.textAlign = 'center'; c.font = 'bold ' + fs + 'px Georgia, serif'; c.fillText(String(i + 1), nx, cy + fs * 0.36);
+  if (open) {
+    const sw = rw - 70 * s, sx = side < 0 ? rx0 + 40 * s : rx0 + 30 * s;
+    c.fillStyle = '#26221e'; c.fillRect(sx, cy - 10 * s, sw, 20 * s); c.strokeStyle = '#8a6a3a'; c.lineWidth = Math.max(1, 1.5 * s); c.strokeRect(sx, cy - 10 * s, sw, 20 * s);
+    const text = M ? A.STABLE_BUFF[M.id].text.replace(/:.*/, '').replace(/ from (fights|bosses)/, '') : 'Empty';
+    c.font = Math.max(8, 12 * s) + 'px "Segoe Print", "Comic Sans MS", cursive'; c.fillStyle = M ? '#b8ffbf' : '#b8b0a4'; c.fillText(text, sx + sw / 2, cy + Math.max(8, 12 * s) * 0.36, sw - 8);
+  }
 }
 function stbTick(ts) {
   const cv = $('stablecv'); if (!cv || !cv.offsetParent) return;
   if (!stbBack) stbBuild();
-  const c = cv.getContext('2d'), t = ts / 1000, { W, H, floor, x0, sw, top } = STB, TAU = Math.PI * 2;
+  const c = cv.getContext('2d'), t = ts / 1000, TAU = Math.PI * 2;
   const d = stb.login && chars[stb.login], st = d ? A.stableOf(d) : [], trim = d ? A.CLASSES[d.cls].color : '#c9a27a';
   c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(stbBack, 0, 0);
+  for (const [k, [x, y, s]] of STB.lamps.entries()) {   // lanterns on the walls
+    const fl = 0.86 + Math.sin(t * 8 + k * 2) * 0.06 + Math.sin(t * 21 + k) * 0.05;
+    c.save(); c.globalCompositeOperation = 'lighter'; const g = c.createRadialGradient(x, y, 4, x, y, 200 * s * fl); g.addColorStop(0, 'rgba(255,170,70,.32)'); g.addColorStop(1, 'rgba(255,120,30,0)'); c.fillStyle = g; c.fillRect(x - 210 * s, y - 210 * s, 420 * s, 420 * s); c.restore();
+    c.save(); c.translate(x, y); c.scale(s, s); c.fillStyle = '#2a2a30'; c.fillRect(-10, -14, 20, 5); c.fillRect(-8, 14, 16, 4);
+    c.fillStyle = 'rgba(255,200,110,.85)'; c.fillRect(-8, -9, 16, 23); c.fillStyle = '#fff3c0'; c.beginPath(); c.ellipse(0, 4 - fl * 2, 3.5 * fl, 7 * fl, 0, 0, TAU); c.fill(); c.restore();
+  }
+  for (let r = 2; r >= 0; r--) for (const i of [r * 2, r * 2 + 1]) {   // the far ones first
+    const open = d ? A.stallOpen(d, i) : i === 0;
+    stbStallArt(c, i, d, st[i] && A.MOUNTS[st[i]], open, t, trim);
+  }
+}
+// which stall a tap on the picture hit: the nearest whose front (with its roof) is under it
+function stbHit(x, y) {
   for (let i = 0; i < 6; i++) {
-    const x = x0 + i * sw, cx = x + sw / 2, S = A.STALLS[i], open = d ? A.stallOpen(d, i) : i === 0, M = st[i] && A.MOUNTS[st[i]];
-    if (stb.stall === i) { c.save(); c.globalCompositeOperation = 'lighter'; const g = c.createRadialGradient(cx, floor, 4, cx, floor - 40, 120); g.addColorStop(0, 'rgba(255,200,90,.35)'); g.addColorStop(1, 'rgba(255,160,40,0)'); c.fillStyle = g; c.fillRect(x, top, sw, H - top); c.restore(); }
-    if (!open) { stbShut(c, x, sw, top, floor, S, t); continue; }
-    if (M) {
-      // its buff, rising off it as little green lights
-      c.save(); c.globalCompositeOperation = 'lighter';
-      for (let k = 0; k < 5; k++) { const p = (t * 0.35 + k / 5 + i * 0.13) % 1, px = cx + Math.sin(k * 2.3 + i + t) * 40, py = floor - 50 - p * 150; c.fillStyle = `rgba(125,255,138,${(0.5 * Math.sin(p * Math.PI)).toFixed(3)})`; c.beginPath(); c.arc(px, py, 2.2, 0, TAU); c.fill(); }
-      c.restore();
-      const { s, dx } = stbSize(M), dir = i >= 3 ? -1 : 1;   // the ones on the right face the middle
-      c.save(); c.translate(cx + dir * dx, floor - 2); c.scale(dir * s, s);
-      A.drawMount(c, M, 'back', t, false, i + 1, trim); A.drawMount(c, M, 'front', t, false, i + 1, trim); c.restore();
-    } else {   // a bale of hay
-      c.fillStyle = '#b8902e'; c.fillRect(cx - 30, floor - 64, 60, 30); c.fillStyle = 'rgba(255,230,150,.25)'; c.fillRect(cx - 30, floor - 64, 60, 4);
-      c.strokeStyle = '#6a4a12'; c.lineWidth = 2; for (const dx of [-14, 14]) { c.beginPath(); c.moveTo(cx + dx, floor - 64); c.lineTo(cx + dx, floor - 34); c.stroke(); }
-    }
-    stbGate(c, x, sw, floor, M ? A.STABLE_BUFF[M.id].text.replace(/:.*/, '').replace(/ from (fights|bosses)/, '') : 'Empty', !!M);
+    const { s, xo, xi } = stbBox(i), [ax, ay] = stbP(xo, STB.top, s), [bx, by] = stbP(xi, STB.floor, s);
+    if (x >= Math.min(ax, bx) && x <= Math.max(ax, bx) && y >= ay - 4 && y <= by + 6) return i;
   }
-  c.drawImage(stbFront, 0, 0);
-  // the lanterns, hung from the beam, and their light
-  for (const [k, x] of [x0 + sw, x0 + 3 * sw, x0 + 5 * sw].entries()) {
-    const fl = 0.86 + Math.sin(t * 8 + k * 2) * 0.06 + Math.sin(t * 21 + k) * 0.05, y = top + 44;
-    c.save(); c.globalCompositeOperation = 'lighter'; const g = c.createRadialGradient(x, y, 4, x, y, 190 * fl); g.addColorStop(0, 'rgba(255,170,70,.3)'); g.addColorStop(1, 'rgba(255,120,30,0)'); c.fillStyle = g; c.fillRect(x - 200, 0, 400, H); c.restore();
-    c.strokeStyle = '#2a2a30'; c.lineWidth = 2; c.beginPath(); c.moveTo(x, top + 17); c.lineTo(x, y - 14); c.stroke();
-    c.fillStyle = '#2a2a30'; c.fillRect(x - 10, y - 14, 20, 5); c.fillRect(x - 8, y + 14, 16, 4);
-    c.fillStyle = 'rgba(255,200,110,.85)'; c.fillRect(x - 8, y - 9, 16, 23); c.fillStyle = '#fff3c0'; c.beginPath(); c.ellipse(x, y + 4 - fl * 2, 3.5 * fl, 7 * fl, 0, 0, TAU); c.fill();
-  }
-  if (stb.stall >= 0) { const x = x0 + stb.stall * sw; c.strokeStyle = `rgba(255,215,90,${(0.65 + Math.sin(t * 4) * 0.25).toFixed(3)})`; c.lineWidth = 3; c.strokeRect(x + 10, top + 19, sw - 20, floor - top - 18); }
+  return -1;
 }
 const STB_SAY = ['"Fresh straw every stream. Your mounts want for nothing."', '"A rested mount makes a stronger hero. Each one here lends you something."', '"Room for six. The far stalls open for heroes who have earned them."', '"Ride it and keep it here both? Of course. It comes home every night."'];
 function drawStable() {
@@ -3580,7 +3629,7 @@ function drawStable() {
   if (cmd && $('stablecmd').value !== cmd) { $('stablecmd').value = cmd; $('stablecopy').textContent = 'Copy'; $('stablesend').textContent = 'Send'; }
 }
 function stbStall(i) { stb.stall = stb.stall === i ? -1 : i; $('stablemsg').textContent = ''; drawStable(); const b = $('stalls').children[i]; if (b && document.activeElement && document.activeElement.closest && document.activeElement.closest('#stalls')) b.focus(); }
-$('stablecv').addEventListener('click', e => { const r = e.currentTarget.getBoundingClientRect(), x = (e.clientX - r.left) * STB.W / r.width, i = Math.floor((x - STB.x0) / STB.sw); if (i >= 0 && i < 6) stbStall(i); });
+$('stablecv').addEventListener('click', e => { const r = e.currentTarget.getBoundingClientRect(), i = stbHit((e.clientX - r.left) * STB.W / r.width, (e.clientY - r.top) * STB.H / r.height); if (i >= 0) stbStall(i); });
 $('stablecopy').addEventListener('click', () => copyCommand('stablecmd', 'stablecopy'));
 $('stablesend').addEventListener('click', () => sendBox('stablecmd', 'stablesend'));
 setInterval(() => { if (tab === 'stable' && Date.now() - stbSaid > 9000) { stbSaid = 0; $('stablesay').textContent = STB_SAY[Math.floor(Date.now() / 9000) % STB_SAY.length]; stbSaid = Date.now(); } }, 3000);

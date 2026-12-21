@@ -951,7 +951,7 @@ body.tab-altar .page, body.tab-altar #arrangehint, body.tab-ench .page, body.tab
 body.tab-stable #stable { display: block; }
 body.tab-stable .page, body.tab-stable #arrangehint { display: none !important; }
 .stablestage { position: relative; border: 4px solid #2a1608; border-radius: 14px; overflow: hidden; background: #1e120a; box-shadow: 0 6px 30px rgba(0,0,0,.6); }
-#stablecv { display: block; width: 100%; aspect-ratio: 960 / 360; cursor: pointer; }
+#stablecv { display: block; width: 100%; aspect-ratio: 960 / 640; cursor: pointer; }
 .stablesay { margin: 0; padding: 7px 14px 8px; border-top: 2px solid #3a1e0a; background: #1a0f07; color: #e8d4ac; font: italic 14px Georgia, serif; text-align: center; }
 .stablesay:empty { display: none; }
 .stablewho { margin: 12px 0 4px; text-align: center; color: var(--text2); }
