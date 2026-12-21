@@ -305,8 +305,8 @@ let lootSlot = '';
 function drawLoot(box, q) {
   if (!ART) { box.appendChild(el('p', 'dim', 'The item pictures could not load. Open a boss to read what it drops.')); return; }
   const chipsRow = el('div', 'bfilt');
-  for (const s of [''].concat(SLOT_ORDER)) {
-    const b = el('button', 'chip' + (lootSlot === s ? ' on' : ''), s ? SLOT_NAME[s] : 'Every slot'); b.type = 'button';
+  for (const s of [''].concat(SLOT_ORDER, 'mount')) {
+    const b = el('button', 'chip' + (lootSlot === s ? ' on' : ''), s === 'mount' ? '🏆 Mount' : s ? SLOT_NAME[s] : 'Every slot'); b.type = 'button';
     b.setAttribute('aria-pressed', lootSlot === s ? 'true' : 'false'); b.style.setProperty('--c', RAR.legendary.color);
     b.addEventListener('click', () => { lootSlot = s; drawList(); });
     chipsRow.appendChild(b);
@@ -317,8 +317,8 @@ function drawLoot(box, q) {
   const KIND_NAMES = { short: 'Short dungeons', medium: 'Medium dungeons', long: 'Long dungeons', deep: 'Deep dungeons', raid: 'Raid' };
   let shown = 0;
   for (const k of Object.keys(KIND_NAMES)) {
-    const rows = runs.filter(r => r.kind === k && r.boss && r.boss.own && (!lootSlot || r.boss.own.includes(lootSlot))
-      && (!q || q.split(/\s+/).every(w => [r.name, r.sub, r.boss.name, ...r.boss.own.map(s => SLOT_NAME[s])].join(' ').toLowerCase().includes(w))));
+    const rows = runs.filter(r => r.kind === k && r.boss && r.boss.own && (!lootSlot || (lootSlot === 'mount' ? !!bossMount(r.boss) : r.boss.own.includes(lootSlot)))
+      && (!q || q.split(/\s+/).every(w => [r.name, r.sub, r.boss.name, ...r.boss.own.map(s => SLOT_NAME[s]), bossMount(r.boss) ? bossMount(r.boss).name + ' mount' : ''].join(' ').toLowerCase().includes(w))));
     if (!rows.length) continue;
     const h = el('h2', 'bgrp', KIND_NAMES[k]); h.style.setProperty('--c', k === 'raid' ? '#ff9a6a' : (DIFF[{ short: 'easy', medium: 'medium', long: 'hard', deep: 'mythic' }[k]] || {}).color); box.appendChild(h);
     for (const r of rows) {
@@ -335,17 +335,45 @@ function drawLoot(box, q) {
         cell.title = ownForms(r.boss, s).map(x => `${x.name} (${whoText(x.who)})`).join('\n');
         items.appendChild(cell);
       }
+      mountCell(items, r.boss);
       row.appendChild(items); box.appendChild(row); shown++;
     }
   }
+  // the bosses with a mount but no loot of their own (a random Medium boss, the Christmas boss): rows of their own
+  const extra = B.bosses.filter(b => bossMount(b) && !runs.some(r => r.boss === b && b.own) && (!lootSlot || lootSlot === 'mount')
+    && (!q || q.split(/\s+/).every(w => [b.name, b.title || '', bossMount(b).name, 'mount'].join(' ').toLowerCase().includes(w))));
+  if (extra.length) {
+    const h = el('h2', 'bgrp', 'Boss mounts'); h.style.setProperty('--c', '#ff9a6a'); box.appendChild(h);
+    for (const b of extra) {
+      const row = el('button', 'blrow'); row.type = 'button'; row.addEventListener('click', () => open(b.id));
+      const head = el('div', 'blhead');
+      if (b.img) { const im = el('img', 'blpic'); im.src = 'bestiary/' + b.img; im.alt = ''; im.loading = 'lazy'; head.appendChild(im); }
+      const G = GROUPS.find(g => g.id === b.group), tx = el('div'); tx.appendChild(el('div', 'bname', b.name)); tx.appendChild(el('div', 'btitle', `${G ? G.name.replace(/ bosses$/, '') + ' boss' : 'Boss'} · random loot of its difficulty, and a mount`));
+      const m = el('div', 'bmeta'); m.appendChild(elChip(b.element)); tx.appendChild(m);
+      head.appendChild(tx); row.appendChild(head);
+      const items = el('div', 'blitems'); mountCell(items, b); row.appendChild(items); box.appendChild(row); shown++;
+    }
+  }
   if (!shown) box.appendChild(el('p', 'dim', 'Nothing by that name. Try a dungeon, a boss or a slot.'));
-  const more = el('p', 'btext dim'); more.append('Every other boss drops random loot of its difficulty. The big raids\' last bosses drop the raid sets, and the Hungering Moon drops treasures of its own: open ');
+  const more = el('p', 'btext dim'); more.append('🏆 marks a boss mount: it drops 1% of the times that boss falls, to one hero of the fight who does not have it yet. Every other boss drops random loot of its difficulty. The big raids\' last bosses drop the raid sets, and the Hungering Moon drops treasures of its own: open ');
   for (const [i, id] of ['dravaxis', 'vaelsorrow', 'morrowmaw'].entries()) {
     const E = ENTRIES.find(x => x.id === id); if (!E) continue;
     if (i) more.append(i === 2 ? ' or ' : ', ');
     const a = el('a', '', E.name); a.href = '#' + E.id; a.addEventListener('click', ev => { ev.preventDefault(); open(E.id); }); more.append(a);
   }
   more.append('.'); box.appendChild(more);
+}
+// Season 1: six bosses may drop a mount of their own, 1% of the times they fall (MOUNTS with drop in heroart.js)
+const bossMount = b => Object.values(A.MOUNTS || {}).find(M => M.drop === b.id);
+function mountCell(items, b) {
+  const M = bossMount(b); if (!M || !A.drawMount) return;
+  const cell = el('div', 'blit blmount' + (lootSlot && lootSlot !== 'mount' ? ' off' : '')), cv = document.createElement('canvas'), w = 140, h = 96; cv.width = w; cv.height = h; cv.setAttribute('aria-hidden', 'true');
+  const g = cv.getContext('2d'), s = Math.min(0.8, 0.86 / (M.z || 1)); g.translate(w / 2 - 2, h - 6); g.scale(s, s);
+  A.drawMount(g, M, 'back', 0.6, false, 1, '#7a2a2a'); A.drawMount(g, M, 'front', 0.6, false, 1, '#7a2a2a');
+  cell.appendChild(cv); cell.appendChild(el('div', 'blslot', '🏆 Mount · 1%'));
+  const SB = A.STABLE_BUFF && A.STABLE_BUFF[M.id];
+  cell.title = `${M.name}: 1% of the times ${b.name} falls, to one hero of the fight who does not have it yet. Never sold.` + (SB ? ` In a stall: ${SB.text}.` : '');
+  items.appendChild(cell);
 }
 // Season 1: Morrowmaw, the Hungering Moon (game.js: WB, WB_LOOT, MOON_GEAR in heroart.js)
 function worldBoss(box, e) {
