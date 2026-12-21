@@ -748,7 +748,7 @@ function showHero(login, slot, focus) {
 
   $('hname').textContent = d.name; $('hname').style.color = K.color;
   const tt = A.TITLES[chars[login].title]; $('httl').textContent = ''; if (tt) $('httl').appendChild(titleTag(tt)); $('httl').classList.toggle('hidden', !tt);   // a viewer's title, on every one of their heroes
-  const seals = A.legacyOf(login); $('hseal').textContent = ''; for (const L of seals) $('hseal').appendChild(A.sealTag(L, true)); $('hseal').classList.toggle('hidden', !seals.length);
+  const seals = A.legacyOf(login); $('hseal').textContent = ''; for (const L of seals) $('hseal').appendChild(A.sealTag(L)); $('hseal').classList.toggle('hidden', !seals.length);
   $('hsub').textContent = (list.length > 1 ? `Hero ${h.n + 1} · ` : '') + titleOf(d);
   $('hgold').textContent = `🪙 ${fmt(A.goldOf(chars[login]))} gold`;
   $('colL').textContent = ''; $('colR').textContent = ''; $('colM').textContent = '';
