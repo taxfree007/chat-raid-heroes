@@ -390,9 +390,9 @@ function worldBoss(box, e) {
   }
   const hv = el('ul', 'bmoves'), li = el('li', 'heavy'); li.appendChild(el('b', '', 'Heavy blows')); li.append(` · ${e.aoe} hits every hero and ${e.smash} hits the one hero it lands on`); hv.appendChild(li); box.appendChild(hv);
   section(box, 'Loot');
-  para(box, `When it falls, everyone who ever fought it gets an item and ${e.gold[0]}–${e.gold[1]} gold, also when they are not on screen then. The more they did compared with the top fighter (damage, healing and blows taken), the better the item:`);
-  for (const [k, odds] of e.loot) lootBar(box, odds, k ? `At least ${Math.round(k * 100)}% of what the top fighter did` : 'Everyone who fought');
-  para(box, 'The top fighter gets a Mythic item for sure.');
+  para(box, `When it falls, everyone who ever fought it gets an item and ${e.gold[0]}–${e.gold[1]} gold, also when they are not on screen then. Damage does not count: every try a viewer joined adds to their share, and a little more for the world boss commands they used (!crank, !pull, !climb, !jump off its back, !left and !right). The item is rolled at random, with better odds the bigger the share:`);
+  for (const [k, odds] of e.loot) lootBar(box, odds, k ? `At least ${Math.round(k * 100)}% of the biggest share` : 'Everyone who fought');
+  para(box, 'The biggest share (a tie: one of them at random) gets a Mythic item for sure.');
   const pieces = e.gear.filter(G => !G.pet), pet = e.gear.find(G => G.pet);
   const p = para(box, `The try that slays it also drops ${e.drops} of its own treasures, rolled for by the heroes of that try: Mythic pieces with an effect of the moon (`);
   p.append(el('i', '', list(pieces.map(G => G.name))), ')');
@@ -430,9 +430,9 @@ function leviBoss(box, e) {   // Vasthrak: brought down with harpoons, fought on
   stageList(box, e.downStages || []);
   const hv = el('ul', 'bmoves'), li = el('li', 'heavy'); li.appendChild(el('b', '', 'Heavy blows')); li.append(` · ${e.aoe} hits every hero and ${e.smash} hits the one hero it lands on`); hv.appendChild(li); box.appendChild(hv);
   section(box, 'Loot');
-  para(box, `When it falls, everyone who ever fought it gets an item and ${e.gold[0]}–${e.gold[1]} gold, also when they are not on screen then. The more they did compared with the top fighter (damage, healing and blows taken), the better the item:`);
-  for (const [k, odds] of e.loot) lootBar(box, odds, k ? `At least ${Math.round(k * 100)}% of what the top fighter did` : 'Everyone who fought');
-  para(box, `The top fighter gets a Mythic item for sure. Everyone who did at least ${Math.round(e.setMin * 100)}% of what the top fighter did has a ${e.setK}% chance of a raid set piece on top.`);
+  para(box, `When it falls, everyone who ever fought it gets an item and ${e.gold[0]}–${e.gold[1]} gold, also when they are not on screen then. Damage does not count: every try a viewer joined adds to their share, and a little more for the world boss commands they used (!crank, !pull, !climb, !jump off its back, !left and !right). The item is rolled at random, with better odds the bigger the share:`);
+  for (const [k, odds] of e.loot) lootBar(box, odds, k ? `At least ${Math.round(k * 100)}% of the biggest share` : 'Everyone who fought');
+  para(box, `The biggest share (a tie: one of them at random) gets a Mythic item for sure. Everyone with at least ${Math.round(e.setMin * 100)}% of the biggest share has a ${e.setK}% chance of a raid set piece instead.`);
   const pieces = e.gear.filter(G => !G.pet), pet = e.gear.find(G => G.pet);
   const p = para(box, `The try that slays it also drops ${e.drops} of its own treasures, rolled for by the heroes of that try: Mythic pieces with an effect of the storm (`);
   p.append(el('i', '', list(pieces.map(G => G.name))), ')');
