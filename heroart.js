@@ -126,7 +126,27 @@ const MOON_GEAR = {
   starfall: { name: 'Starfall Staff', slot: 'weapon', type: 'staff', stat: 'int', style: 0, tint: 4, fx: 'arcane', extra: ['haste', 'cdmg'], proc: 'starfall', chance: 12, word: 'Starfall!',
     text: v => `${v}% chance that an attack or a heal brings down three falling stars: each hits the boss for half your damage and heals the most hurt hero for as much.` },
 };
+// Vasthrak, the Sky Leviathan's own loot (Season 1, from: 'vasthrak'): its kill fight drops three of these seven (LEVI_DEF.wb in
+// game.js), rolled for like the moon's. The Skyling is a Unique pet; the six Mythic pieces each have an effect nothing else
+// has (proc, read with the moon's in game.js). color: the colour of their words.
+const LEVI_COLOR = '#8fe0ff';
+Object.assign(MOON_GEAR, {
+  skyling: { pet: 'skyling', from: 'vasthrak' },
+  skybreaker: { from: 'vasthrak', color: LEVI_COLOR, name: 'Skybreaker', slot: 'weapon', type: 'axe', stat: 'str', style: 1, tint: 5, fx: 'thunder', extra: ['cdmg', 'armor'], proc: 'skyfall', chance: 10, cd: 12, secs: 2, word: 'Skyfall!',
+    text: v => `${v}% chance that an attack leaps you into the sky to crash down on the boss: three times your damage, and the boss is staggered for 2 seconds (it takes 50% more damage from everyone). Once every 12 seconds.` },
+  scales: { from: 'vasthrak', color: LEVI_COLOR, name: 'Leviathan Scale Pauldrons', slot: 'shoulders', type: 'plate', stat: 'str', style: 2, tint: 5, fx: 'frost', extra: ['armor', 'cdmg'], proc: 'scales', chance: 12, word: 'Scaleburst!',
+    text: v => `Every hit you take loosens a scale. At ${v} scales they burst off and shield every hero in the fight for 6% of their health, for 6 seconds.` },
+  undertow: { from: 'vasthrak', color: LEVI_COLOR, name: 'Undertow Cloak', slot: 'back', type: 'cloak', stat: 'agi', style: 1, tint: 1, fx: 'frost', extra: ['speed', 'cdmg'], proc: 'undertow', chance: 20, word: 'Undertow!',
+    text: v => `${v}% chance that a boss's move (not its swings) is swept away by the undertow and does you no harm at all.` },
+  galecutter: { from: 'vasthrak', color: LEVI_COLOR, name: 'Galecutter Grips', slot: 'gloves', type: 'leather', stat: 'agi', style: 1, tint: 5, fx: 'thunder', extra: ['speed', 'cdmg'], proc: 'tailwind', chance: 8, word: 'Tailwind!',
+    text: v => `${v}% chance that an attack sends a tailwind through the raid: every hero in the fight attacks 30% faster for 4 seconds.` },
+  tidecaller: { from: 'vasthrak', color: LEVI_COLOR, name: 'Tidecaller', slot: 'weapon', type: 'staff', stat: 'int', style: 0, tint: 1, fx: 'frost', extra: ['haste', 'cdmg'], proc: 'riptide', chance: 12, word: 'Riptide!',
+    text: v => `${v}% chance that an attack or a heal calls a wave across the field: it hits the boss for 150% of your damage and heals every hero for 40% of it.` },
+  stormheart: { from: 'vasthrak', color: LEVI_COLOR, name: 'Stormheart Robe', slot: 'chest', type: 'cloth', stat: 'int', style: 1, tint: 5, fx: 'thunder', extra: ['haste', 'speed'], proc: 'eye', chance: 8, word: 'Eye of the Storm!',
+    text: v => `${v}% chance that an attack or a heal makes you the eye of the storm: for 5 seconds your skills recharge three times as fast.` },
+});
 const moonGear = it => (it && it.moon && MOON_GEAR[it.moon]) || null;
+const gearFrom = G => (G && G.from === 'vasthrak' ? { word: 'Storm', who: 'the Sky Leviathan', color: LEVI_COLOR } : { word: 'Moon', who: 'the Hungering Moon', color: MOON_COLOR });
 // Item effects (Season 1): now and then a dropped item has an effect of its own on top of its stats (EFFECT_ODDS in
 // game.js). It pays for it with a share of its stats, as if it had one more extra stat, and its name tells it (of).
 // Each effect fits one kind of slot (on): weapons, armour (with cloaks) or jewels (rings and trinkets). It is
@@ -372,8 +392,8 @@ function itemLines(it, cls, level, d) {
   }
   const U = it.rarity === 'unique' && UNIQUES[it.unique]; if (U) out.push({ k: 'unique', text: 'Unique: ' + U.text(U.chance), color: R.color });
   const EF = effectOf(it); if (EF) out.push({ k: 'unique', text: `${EF.E.icon} ${EF.E.name}: ${EF.E.text(EF.v)}`, color: FX[EF.E.fx] });
-  const MG = moonGear(it); if (MG && MG.proc) out.push({ k: 'unique', text: 'Moon: ' + MG.text(MG.chance), color: MOON_COLOR });
-  if (MG) out.push({ k: 'fx', text: 'Only the Hungering Moon drops it.', color: MOON_COLOR });
+  const MG = moonGear(it), GF = gearFrom(MG); if (MG && MG.proc) out.push({ k: 'unique', text: GF.word + ': ' + MG.text(MG.chance), color: GF.color });
+  if (MG) out.push({ k: 'fx', text: `Only ${GF.who} drops it.`, color: GF.color });
   const RS = it.set && RAID_SETS[it.set];
   if (RS) {   // the set: its name, the bonuses (green when on) and, for a hero, the six pieces two to a row (the worn ones lit)
     const n = d ? setCount(d, it.set) : 0, lit = s => (d && d.gear && d.gear[s] && d.gear[s].set === it.set ? '#ffe9a8' : '#7d7668');
@@ -466,6 +486,10 @@ const PET_DATA = {
   moonling: { name: 'Moonling', icon: '🌕', kind: 'moonbeam', every: 6, v: [null, null, null, null, null, 130], text: v => `Every 6 seconds it calls down a moonbeam: it hits the enemy for ${v}% of your damage and heals the most hurt hero for as much.`, short: v => `moonbeam for ${v}% damage and healing every 6 s`,
     names: ['', '', '', '', '', 'Morrowling'],
     cols: [null, null, null, null, null, ['#eef0ff', '#8d93cf', '#9fe8ff']] },
+  // the Sky Leviathan's calf: only its kill fight drops it, and only as a Unique
+  skyling: { name: 'Skyling', icon: '🐋', kind: 'whalesong', every: 8, v: [null, null, null, null, null, 100], text: v => `Every 8 seconds it sings a whale song: it spouts a bolt at the enemy for ${v}% of your damage, and every hero in the fight does 12% more damage for 4 seconds.`, short: v => `whale song: ${v}% damage bolt, +12% raid damage`,
+    names: ['', '', '', '', '', 'Skyling'],
+    cols: [null, null, null, null, null, ['#7d93a8', '#d8e8f0', '#8fe0ff']] },
 };
 // The Founder's Fox: the beta founders' pet (LEGACY, level 30 in the beta). It is a look, not an item: it stands in
 // for the pet worn, whose buff stays, or keeps the hero company when no pet is worn. look.fpet = 1 hides it.
@@ -1567,7 +1591,7 @@ function drawRing(o, t, seed) {
 // A pet beside its hero. it is the pet item, x where it stands (its near edge), shY the hero's shoulder height: the
 // flying ones hover there. It grows with its rarity (n = 1 uncommon … 5 mythic): rare pets wear a collar, epic ones
 // stand in a pool of light, legendary and mythic ones glow and shed sparks. p.petAct (1 → 0) is a leap as it acts.
-const PET_SIZE = [0, 1.15, 1.25, 1.38, 1.55, 1.72, 1.8], PET_FLY = { owl: 4, bat: 6, dragon: 8, wisp: 8, phoenix: 4, moonling: 9 };
+const PET_SIZE = [0, 1.15, 1.25, 1.38, 1.55, 1.72, 1.8], PET_FLY = { owl: 4, bat: 6, dragon: 8, wisp: 8, phoenix: 4, moonling: 9, skyling: 9 };
 function drawPet(it, x, t, seed, p, shY) {
   const P = it && (it.type === 'fox' ? FOX_PET : PET_DATA[it.type]), n = P ? RARITY_KEYS.indexOf(it.rarity) + 1 : 0, C = n ? P.cols[n - 1] : null; if (!C) return;
   const [main, alt, glow] = C, kind = it.type, sc = PET_SIZE[n], fly = PET_FLY[kind], act = p.petAct || 0, ga = ctx.globalAlpha;
@@ -1766,6 +1790,20 @@ function drawPet(it, x, t, seed, p, shY) {
     for (let i = 0; i < 3; i++) { const a = t * 1.3 + seed + i * TAU / 3, sx = Math.cos(a) * (r + 4), sy = -2 + Math.sin(a) * 3, k = 0.9 + 0.5 * Math.sin(t * 5 + i);
       ctx.globalAlpha = ga * (Math.sin(a) > 0 ? 0.95 : 0.5); poly([sx, sy - 2 * k, sx + 0.5 * k, sy - 0.5 * k, sx + 2 * k, sy, sx + 0.5 * k, sy + 0.5 * k, sx, sy + 2 * k, sx - 0.5 * k, sy + 0.5 * k, sx - 2 * k, sy, sx - 0.5 * k, sy - 0.5 * k]); }
     ctx.restore();
+  } else if (kind === 'skyling') {   // a little whale of grey stone with a tiny temple on its back, swimming in the air
+    const sw = Math.sin(t * 2 + seed), tl = Math.sin(t * 2.4 + seed) * 0.35, m = act;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= 0.18 + act * 0.3; ctx.fillStyle = glow; oval(0, -2, 13, 8); ctx.restore();
+    ctx.save(); ctx.translate(-8.5, -2.5); ctx.rotate(tl); ctx.fillStyle = shade(main, -0.2); poly([0, 0, -5, -4.5, -3.6, 0, -5, 4, 0, 1]); ctx.restore();   // the flukes
+    const body = () => { ctx.moveTo(10, -1.5); ctx.bezierCurveTo(10, -7, 3, -8, -2, -6.6); ctx.bezierCurveTo(-6, -5.6, -8, -4, -9, -2.6); ctx.lineTo(-9, -1.6); ctx.bezierCurveTo(-6, 1.6, 0, 3.4, 5, 3); ctx.bezierCurveTo(8.4, 2.6, 10, 1, 10, -1.5); };
+    p2rim(body, rim); p2fill(body, p2rad(main, 3, -5, 12, 0.3, -0.25));
+    ctx.strokeStyle = alt; ctx.globalAlpha = ga * 0.6; ctx.lineWidth = 0.5; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(8.6 - i * 0.4, 0.6 + i * 0.8); ctx.quadraticCurveTo(3, 2.6 + i * 0.6, -2, 1.6 + i * 0.5); ctx.stroke(); } ctx.globalAlpha = ga;   // belly grooves
+    ctx.fillStyle = '#c9c3b2'; ctx.fillRect(-2.6, -9.6, 4.6, 3.4); ctx.fillStyle = '#e6e1d2'; ctx.beginPath(); ctx.arc(-0.3, -9.6, 2.3, Math.PI, 0); ctx.fill();   // its temple
+    ctx.save(); glowOn(glow, 4 + act * 6); ctx.fillStyle = glow; circle(-0.3, -7.6, 0.9 + act * 0.5); ctx.restore();
+    ctx.save(); ctx.translate(2.4, 1.6); ctx.rotate(0.5 + sw * 0.3); ctx.fillStyle = shade(main, -0.12); ctx.beginPath(); p2E(2.4, 0, 2.6, 1.1); ctx.fill(); ctx.restore();   // its fin
+    p2eye(6.4, -2.8, 0.95, glow, blink);
+    ctx.strokeStyle = '#2a3440'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(9.6, -0.6); ctx.quadraticCurveTo(7.6, 0.4 + m, 5, 0.2); ctx.stroke();
+    if (act > 0.2) { ctx.save(); ctx.globalAlpha = ga * act; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 0.7; for (let i = 0; i < 3; i++) { const a = -0.6 + i * 0.6, r = 5 + (1 - act) * 6; ctx.beginPath(); ctx.arc(10, -3, r, a - 0.25, a + 0.25); ctx.stroke(); } ctx.restore(); }   // its song
+    ctx.save(); ctx.globalAlpha = ga * 0.7; ctx.fillStyle = '#d8f0ff'; for (let i = 0; i < 2; i++) { const f = frac(t * 0.8 + i * 0.5 + seed); circle(2 + i * 1.5, -10 - f * 6, 0.6 * (1 - f)); } ctx.restore();   // a spout
   } else if (kind === 'fox') {   // old gold, dark socks, a white-tipped brush of a tail and a little star on its brow
     const sw = Math.sin(t * 2.6 + seed), ta = 0.78 + sw * 0.12, tx = -10.5, ty = -8.6 + sw * 0.4, ex = tx - Math.cos(ta) * 5, ey = ty - Math.sin(ta) * 5;
     const legs = () => { p2R(-5, -3.2, 2.3, 3.2, 0.6); p2R(3.2, -3.2, 2.3, 3.2, 0.6); };
@@ -5771,6 +5809,7 @@ const ACH = [
   { id: 'ambush', name: 'Ambush Breaker',  text: 'ambushes beaten',            steps: [10, 50, 150, 400],     titles: { 4: 'the Unsurprised' } },
   { id: 'trial',  name: 'Tested',          text: 'strength trials fought',     steps: [5, 25, 60, 150],       titles: { 4: 'the Tested' } },
   { id: 'moon',   name: 'Moonbreaker',     text: 'Hungering Moons slain',      steps: [1, 3, 6, 10],          titles: { 1: 'Moonbreaker', 4: 'the Moon-Eater' } },
+  { id: 'levi',   name: 'Skybreaker',      text: 'Sky Leviathans slain',       steps: [1, 3, 6, 10],          titles: { 1: 'Skybreaker', 4: 'the Leviathan Slayer' } },
   { id: 'quest',  name: 'Errand Runner',   text: 'daily quests done',          steps: [10, 50, 200, 500],     titles: { 4: 'Friend of the Inn' } },
   { id: 'dmg',    name: 'Heavy Hitter',    text: 'damage done',                steps: [1e6, 1e7, 1e8, 1e9],   titles: { 4: 'Worldbreaker' } },
   { id: 'heal',   name: 'Lifebinder',      text: 'healing done',               steps: [5e5, 5e6, 5e7, 5e8],   titles: { 4: 'the Lifebinder' } },
@@ -5891,5 +5930,5 @@ function tipAura(cv, tip, it, ts) {
 window.ChatRaidArt = { SLAY_BOSSES, SLAY_IDS, ACH_MOUNT, STABLE_BUFF, STALLS, stallsBought, stallOpen, stallNextBuy, stableOf, stableBuffs, paintHero, tipAura, LEGACY, legacyOf, legacyT, legacyMark, sealTag, founderT, shownPet, gildOn, FOX_PET, FOX_ITEM, FOUNDER_LOOKS, ACH, ACH_BY, ROMAN, TITLES, TITLE_FRAMES, drawTitle, titleKey, achValue, achStep, achTitles, wornTitle, RAID_SETS, SET_SLOTS, SET_HIT, SET_COLOR, SET_AT, SET_PROC, raidSetFor, setPieceName, setCount, setOf, skillSlots, beats, sellPrice, buyPrice, SHOP_SEASON, SHOP_FREE, SHOP_KEYS, DAY_MS, seasonDay, dayKey, streamDay, shopTier, shopNextTier, tierTop, backOdds, shopKeyCount, shopKeyHas, MBOX, boxOdds, boxDay, goldOf, ITEM_SLOTS, slotsFor, SLOT_WEIGHT, HASTE_CAP, HIT_CAP, MISS, RINGS, CLOAKS, SKILLS, SKILL_UNLOCKS, skillStat, skillList, activeSkills, autoSkills, drawSkillIcon,
   RACES, RACE_KEYS, CLASSES, CLASS_KEYS, SLOTS, SLOT_NAMES, ICONS, RARITY, RARITY_KEYS, MAX_LEVEL, xpNeed, typeLabel, gearPower, itemLevel, heroItemLevel, itemKey, allItems, ownedCopy, itemsFor, itemReq, itemLines, fillTip, STATS, rollStats, itemStats, STAT_K, pct1, mainStat, statLine, statsOf, heroHeight, shade,
   starterName, BODIES, HAIR_STYLES, HAIR_COLORS, BEARDS, EYES, MARKS, DYES, BUILDS, HEIGHTS, FACES, FEATURE, FEATURE_SIZES, ACCESSORIES, ACCENTS, PET_DATA, PET_KINDS, petsOf, petBuff, makePet, SPECIAL_CLASS, SPECIAL_DATA, SPECIAL_KINDS, SPECIAL_RAR, specialsOf, specialBuff, makeSpecial, drawCompanion: (c, it, t, seed, p) => { ctx = c; return drawCompanion(it, t, seed, p); }, HEAD_SIZES, JAWS, EYE_SHAPES, BROWS, NOSES, RAGS, RAG_STYLES, FEET,
-  LOOK_FIELDS, defaultLook, lookOf, relook, encodeLook, decodeLook, drawHero, drawCat, drawItem, drawItemIcon, itemIcon, iconEl, mountIcon, mountIconEl, itemAura, hasAura, UNIQUES, MOON_GEAR, MOON_COLOR, moonGear, MOUNTS, MOUNT_IDS, mountRaise, mountBob, mountLean, drawMount: (c, ...a) => { ctx = c; return drawMount(...a); }, drawMounted, FX, TINTS, BASE_CRIT, CRIT_CAP, CRIT_MULT, CDMG_CAP, ARMOR_CAP, SPEED_CAP, POWER_CAP, SPELL_K, ALTAR_RARITIES, altarOK, ELEMENTALS, ENCH_TIERS, ENCH_ON, ENCHANTS, ENCH_START, enchOf, enchFits, enchParts, enchColor, EFFECTS, EFFECT_KIND, effectOf, WEAPON_NAMES, ARMOR_NAMES, TRINKETS };
+  LOOK_FIELDS, defaultLook, lookOf, relook, encodeLook, decodeLook, drawHero, drawCat, drawItem, drawItemIcon, itemIcon, iconEl, mountIcon, mountIconEl, itemAura, hasAura, UNIQUES, MOON_GEAR, MOON_COLOR, LEVI_COLOR, gearFrom, moonGear, MOUNTS, MOUNT_IDS, mountRaise, mountBob, mountLean, drawMount: (c, ...a) => { ctx = c; return drawMount(...a); }, drawMounted, FX, TINTS, BASE_CRIT, CRIT_CAP, CRIT_MULT, CDMG_CAP, ARMOR_CAP, SPEED_CAP, POWER_CAP, SPELL_K, ALTAR_RARITIES, altarOK, ELEMENTALS, ENCH_TIERS, ENCH_ON, ENCHANTS, ENCH_START, enchOf, enchFits, enchParts, enchColor, EFFECTS, EFFECT_KIND, effectOf, WEAPON_NAMES, ARMOR_NAMES, TRINKETS };
 })();

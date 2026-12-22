@@ -74,7 +74,7 @@ function growBoss(box, e) {
 // every entry in one list: bosses, the world boss (Season 1), ambush gangs, raid trash, the Trial's Colossus
 const ENTRIES = [
   ...B.bosses.map(b => Object.assign({ kind: 'boss', tag: b.group }, b)),
-  ...(B.world ? [Object.assign({ kind: 'world', group: 'world', tag: 'world' }, B.world)] : []),
+  ...[B.world].concat(B.worlds || []).filter(Boolean).map(w => Object.assign({ kind: 'world', group: 'world', tag: 'world' }, w)),   // the world bosses take turns
   ...B.gangs.map(g => Object.assign({ kind: 'gang', group: 'ambush', tag: 'ambush' }, g)),
   ...B.trash.map(g => Object.assign({ kind: 'trash', group: 'raid', tag: 'trash' }, g)),
   Object.assign({ kind: 'trial', group: 'trial', tag: 'trial' }, B.trial)];
@@ -85,7 +85,8 @@ function words(e) {
   const w = [e.name, e.title, e.many, TAG[e.tag], e.element && EL[e.element][1]];
   for (const m of e.moves || []) w.push(m.name);
   for (const S of e.stages || []) for (const m of S.moves) w.push(m.name);
-  if (e.kind === 'world') w.push('moon world boss');
+  if (e.kind === 'world') w.push(e.id === 'vasthrak' ? 'whale leviathan sky storm world boss harpoon' : 'moon world boss');
+  for (const S of e.downStages || []) for (const m of S.moves) w.push(m.name);
   for (const id of e.lastOf || []) w.push(dungeon(id).name);
   for (const s of e.own || []) w.push(SLOT_NAME[s], 'loot');
   if (e.raid) w.push(raidOf(e).name);
@@ -290,11 +291,11 @@ function raidSets(box) {   // the raid sets: only a big raid's last boss drops t
     para(box, S.bonus.map((b, i) => `${A.SET_AT[i]} pieces: ${b}`).join(' '), 'btext dim');
   }
 }
-function moonLoot(box, e) {   // Morrowmaw's own treasures
+function moonLoot(box, e) {   // a world boss's own treasures (MOON_GEAR: from tells whose they are; none is Morrowmaw)
   if (!ART || !A.MOON_GEAR) return;
   const forms = el('div', 'bownforms'), all = Object.keys(A.CLASSES);
   for (const [id, G] of Object.entries(A.MOON_GEAR)) {
-    if (G.pet) continue;
+    if (G.pet || (G.from || 'morrowmaw') !== e.id) continue;
     const who = all.filter(k => A.CLASSES[k].stat === G.stat && (G.slot === 'weapon' ? A.CLASSES[k].weapons.includes(G.type) : A.CLASSES[k].armor === G.type));
     forms.appendChild(itemTile({ slot: G.slot, type: G.type, rarity: 'mythic', style: G.style, tint: G.tint, fx: G.fx, moon: id }, who[0] || all[0], G.name, whoText(who), RAR.mythic.color));
   }
@@ -373,10 +374,11 @@ function mountCell(items, b) {
   cell.title = `${M.name} (mount): 1% of the times ${b.name} falls, to one hero of the fight who does not have it yet. Never sold.` + (SB ? ` In a stall: ${SB.text}.` : '');
   items.appendChild(cell);
 }
-// Season 1: Morrowmaw, the Hungering Moon (game.js: WB, WB_LOOT, MOON_GEAR in heroart.js)
+// Season 1: the world bosses, Morrowmaw the Hungering Moon and Vasthrak the Sky Leviathan (game.js: WB, WB_LOOT, LEVI_DEF, MOON_GEAR in heroart.js)
 function worldBoss(box, e) {
+  if (e.id === 'vasthrak') return leviBoss(box, e);
   section(box, 'Where to meet it');
-  para(box, `A world boss for the whole channel: a channel point reward that can be called once every ${e.minutes} minutes. Everyone on screen fights it at once.`);
+  para(box, `A world boss for the whole channel: a channel point reward that can be called once every ${e.minutes} minutes. Everyone on screen fights it at once. It takes turns with the other world bosses: when one is slain, the next is one that has not fallen yet this round.`);
   para(box, `It grows hungrier every ${e.step} seconds until the raid falls, so every try ends in a wipe. But what the raid deals stays off its health: a new moon takes about ${e.tries} tries of the channel's strongest heroes, chipped down try after try. It cracks and turns from silver to violet to red as it goes. Type !moon in chat to see how much is left.`);
   para(box, `When it is slain, a new whole moon rises ${e.newHours} hours later.`, 'btext dim');
   section(box, 'Moves');
@@ -396,6 +398,46 @@ function worldBoss(box, e) {
   p.append(el('i', '', list(pieces.map(G => G.name))), ')');
   if (pet) p.append(' and ', el('i', '', pet.name), ', the only Unique pet');
   p.append('. Only ones a hero of that try can use come up.');
+  moonLoot(box, e);
+  names(box, e);
+}
+function stageList(box, stages) {
+  for (const S of stages) {
+    box.appendChild(el('h3', 'bsub', S.name));
+    const ml = el('ul', 'bmoves');
+    for (const m of S.moves) { const li = el('li'); li.appendChild(el('b', '', m.name)); if (m.hint) li.append(' · ' + m.hint); ml.appendChild(li); }
+    box.appendChild(ml);
+  }
+}
+function leviBoss(box, e) {   // Vasthrak: brought down with harpoons, fought on the ground and on its back
+  section(box, 'Where to meet it');
+  para(box, `A world boss for the whole channel: a channel point reward that can be called once every ${e.minutes} minutes. Everyone on screen fights it at once. It takes turns with the other world bosses: when one is slain, the next is one that has not fallen yet this round.`);
+  para(box, `A stone whale with a city on its back. The Storm grows every ${e.step} seconds until the raid falls, so every try ends in a wipe, but what the raid deals stays off its health: it takes about ${e.tries} tries of the channel's strongest heroes. Its towers fall and the temple dome breaks as it goes. Type !levi in chat to see how much is left.`);
+  para(box, `When it is slain, the next world boss comes ${e.newHours} hours later.`, 'btext dim');
+  section(box, 'Bring it down');
+  const how = el('ol', 'bmoves');
+  for (const [b, t] of [
+    ['!crank', 'In the sky it is hard to hit: melee heroes barely reach it. Type !crank to load the three harpoon ballistas. A hero who cranks stops fighting for a few seconds, and the more crank, the faster they load. A loaded ballista fires a chain into it'],
+    ['!pull', 'Two chains in it, and the tug-of-war starts: type !pull, everyone, before the time runs out. Win and it crashes to the ground. Lose and the chains snap'],
+    ['Grounded', 'On the ground it takes much more damage, and everyone can reach it'],
+    ['!climb', 'While it lies there, climb onto its back to strike the Storm Heart in the temple, for far more damage'],
+    ['!jump', 'When it takes off, climbers type !jump to get down in time. Those still on its back are thrown off from high up'],
+  ]) { const li = el('li'); li.appendChild(el('b', '', b)); li.append(' · ' + t); how.appendChild(li); }
+  box.appendChild(how);
+  section(box, 'Moves in the sky');
+  stageList(box, e.stages);
+  section(box, 'Moves on the ground');
+  stageList(box, e.downStages || []);
+  const hv = el('ul', 'bmoves'), li = el('li', 'heavy'); li.appendChild(el('b', '', 'Heavy blows')); li.append(` · ${e.aoe} hits every hero and ${e.smash} hits the one hero it lands on`); hv.appendChild(li); box.appendChild(hv);
+  section(box, 'Loot');
+  para(box, `When it falls, everyone who ever fought it gets an item and ${e.gold[0]}–${e.gold[1]} gold, also when they are not on screen then. The more they did compared with the top fighter (damage, healing and blows taken), the better the item:`);
+  for (const [k, odds] of e.loot) lootBar(box, odds, k ? `At least ${Math.round(k * 100)}% of what the top fighter did` : 'Everyone who fought');
+  para(box, `The top fighter gets a Mythic item for sure. Everyone who did at least ${Math.round(e.setMin * 100)}% of what the top fighter did has a ${e.setK}% chance of a raid set piece on top.`);
+  const pieces = e.gear.filter(G => !G.pet), pet = e.gear.find(G => G.pet);
+  const p = para(box, `The try that slays it also drops ${e.drops} of its own treasures, rolled for by the heroes of that try: Mythic pieces with an effect of the storm (`);
+  p.append(el('i', '', list(pieces.map(G => G.name))), ')');
+  if (pet) p.append(' and ', el('i', '', pet.name), ', a Unique pet');
+  p.append(`. Only ones a hero of that try can use come up. ${e.setDrop}% of the time a raid set piece comes up with them.`);
   moonLoot(box, e);
   names(box, e);
 }
