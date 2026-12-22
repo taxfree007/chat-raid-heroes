@@ -5749,9 +5749,9 @@ function drawMounted(c, d, M, pose = {}) {
 // Christmas) nor the world boss. Beaten once is enough; the game keeps the ones each viewer has beaten in d.slain.
 // A new boss goes in here too (game.js warns in the console about any it does not find).
 const SLAY_BOSSES = {
-  gorvax: 'Gorvax', urgokk: 'Urgokk', glorp: 'Glorp', fizzgrind: 'Fizzgrind', grumblor: 'Grumblor', cluckthar: 'Cluckthar', gulpo: 'Gulpo', lumora: 'Lumora', kettleroot: 'Granny Kettleroot',
-  sythria: 'Sythria', rotjaw: 'Old Rotjaw', kragmaw: 'Kragmaw', vessira: 'Vessira', zephyra: 'Zephyra', umbrak: 'Umbrak', drownbeard: 'Captain Drownbeard', voltaris: 'Voltaris', grimtide: 'Grimtide',
-  hollowking: 'The Hollow King', malgrim: 'Malgrim', xaltheth: "Xal'theth", astraeon: 'Astraeon', ignaroth: 'Ignaroth', mistergrin: 'Mister Grin', yggroth: 'Yggroth', veyla: "Vey'la", ozzra: 'Ozzra',
+  gorvax: 'Gorvax', urgokk: 'Urgokk', glorp: 'Glorp', fizzgrind: 'Fizzgrind', grumblor: 'Grumblor', cluckthar: 'Cluckthar', gulpo: 'Gulpo', lumora: 'Lumora', kettleroot: 'Granny Kettleroot', brumble: 'Brumble', spadework: 'Old Spadework', hootsworth: 'Hootsworth', squelch: 'Squelch',
+  sythria: 'Sythria', rotjaw: 'Old Rotjaw', kragmaw: 'Kragmaw', vessira: 'Vessira', zephyra: 'Zephyra', umbrak: 'Umbrak', drownbeard: 'Captain Drownbeard', voltaris: 'Voltaris', grimtide: 'Grimtide', cindermaw: 'Cindermaw', seraphis: 'Seraphis',
+  hollowking: 'The Hollow King', malgrim: 'Malgrim', xaltheth: "Xal'theth", astraeon: 'Astraeon', ignaroth: 'Ignaroth', mistergrin: 'Mister Grin', yggroth: 'Yggroth', veyla: "Vey'la", ozzra: 'Ozzra', maelvira: 'Maelvira', gorehowl: 'Gorehowl',
   vharzul: 'Vharzul', nethrax: 'Nethrax', chronyx: 'Chronyx', elemyr: 'Elemyr', morvaen: 'Morvaen', velkara: 'Velkara', brazgor: 'Brazgor', quessaril: 'Quessaril',
   gristlesnout: 'Gristlesnout', harrowjack: 'Harrowjack', vorgrim: 'Vorgrim', ruukar: 'Ruukar', dravaxis: 'Dravaxis', candelaine: 'Mother Candelaine', dirgemont: 'Maestro Dirgemont', vaelsorrow: "Vael'Sorrow",
 };
