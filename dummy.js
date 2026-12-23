@@ -69,7 +69,7 @@ const meleeNow = a => (a.d.cls === 'druid' ? a.form === 'cat' : CLASSES[a.d.cls]
 const formSpeed = a => (a.form === 'cat' ? 1 + specUp(a, 'raptor') : 1) * (1 + (a.swift || 0)) * (a.nightT > 0 ? 1 + SET_PROC.nightglass.speed : 1);
 const hurtOnes = (F, n) => (F.a.hp < F.a.maxHp * 0.9 ? [F.a] : []).slice(0, n);   // mostHurt: the hero is the whole raid
 const later = (F, t, fn) => F.b.timers.push({ t, fn });
-const uniquesOf = a => ['weapon', 'head'].map(s => a.d.gear[s]).filter(it => it && it.rarity === 'unique' && UNIQUES[it.unique]).map(it => UNIQUES[it.unique]);
+const uniquesOf = a => ['weapon', 'back', 'ring1', 'ring2'].map(s => a.d.gear[s]).filter(it => it && it.rarity === 'unique' && UNIQUES[it.unique]).map(it => UNIQUES[it.unique]);
 const rolled = U => Math.random() * 100 < U.chance;
 
 function heal(F, amt) { const a = F.a; a.hp = Math.min(a.maxHp, a.hp + Math.max(0, amt)); }
@@ -123,12 +123,19 @@ function act(F) {
     case 'ignite': if (crit) { const old = b.dots.find(x => x.ignite); if (old) old.t = 4; else { dot(F, st, 4, 0.4, U.name); b.dots[b.dots.length - 1].ignite = true; say(F, U.word, A.RARITY.unique.color); } } break;
     case 'doom': if (rolled(U)) { setMark(b, 0.15, 5); say(F, U.word, A.RARITY.unique.color); } break;
     case 'grove': if (rolled(U)) grove(F, st, U); break;
+    case 'bulwark': if (rolled(U)) { heal(F, a.maxHp * 0.08); say(F, U.word, A.RARITY.unique.color); } break;   // the Ironheart Signet
+    case 'rend': if (rolled(U)) { const old = b.dots.find(x => x.rend); if (old) old.t = 4; else { dot(F, st, 4, 0.3, U.name); b.dots[b.dots.length - 1].rend = true; } say(F, U.word, A.RARITY.unique.color); } break;   // the Bloodfang Loop
+    case 'spark': if (rolled(U)) starSpark(F, U); break;   // the Seal of the Waking Star
   }
   if (Math.random() < during(a, 'wind')) { const [d2, c2] = rollHit(a, st, rand(0.8, 1.2)); strike(F, d2, c2, a.spec ? a.spec.name : 'Windfury'); say(F, 'Windfury!', '#8fffe0'); }
 }
 function healCast(F, st) {   // an automatic heal (nobody to heal on the dummy, but Unique items still roll)
   heal(F, st.dmg * 1.2);
-  for (const U of uniquesOf(F.a)) if (U.proc === 'grove' && rolled(U)) grove(F, st, U);
+  for (const U of uniquesOf(F.a)) { if (U.proc === 'grove' && rolled(U)) grove(F, st, U); else if (U.proc === 'spark' && rolled(U)) starSpark(F, U); }
+}
+function starSpark(F, U) {   // the Seal of the Waking Star: every skill 1.5 seconds closer to ready
+  const a = F.a; for (let i = 0; a.cd && i < a.cd.length; i++) if (a.cd[i] > 0) a.cd[i] = Math.max(0.01, a.cd[i] - 1.5);
+  say(F, U.word, A.RARITY.unique.color);
 }
 function grove(F, st, U) {   // Rootsong: one treant at a time
   const a = F.a, b = F.b; if (a.uqTree != null && a.uqTree > b.t) return;

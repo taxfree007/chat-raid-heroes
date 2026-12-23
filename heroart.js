@@ -76,15 +76,24 @@ const RARITY = {
 const RARITY_KEYS = Object.keys(RARITY);
 // Unique items: one of a kind, a level above Mythic, with an effect no other item has (proc, read in act() in game.js).
 // Only a Mythic boss drops them (UNIQUE_DROP in game.js). Each has a fixed name, look (style, tint), element and the
-// extra stats it always carries besides Crit. Three helmets, one for each armour type (slot 'head', the default), and
-// one weapon for each class (slot 'weapon', cls: only that class can use it).
+// extra stats it always carries besides Crit. Three cloaks (slot 'back') and three rings (slot 'ring'), one of each for every
+// armour type (armor: the classes that wear it, the same as one main stat), and one weapon for each class (slot 'weapon',
+// cls: only that class can use it). No Unique is for a slot of the raid sets (SET_SLOTS: head, shoulders, chest, gloves,
+// belt, legs): Season 1's first helmets became the cloaks on 24 December 2026, with the same ids and effects.
 const UNIQUES = {
-  echo:  { name: 'Warcrown of the Second Blow', armor: 'plate', icon: '👑', style: 0, tint: 3, fx: 'thunder', extra: ['cdmg', 'armor'], proc: 'double', chance: 25, word: 'Double Strike!',
+  echo:  { name: 'Warcloak of the Second Blow', slot: 'back', armor: 'plate', icon: '🧥', style: 0, tint: 3, fx: 'thunder', extra: ['cdmg', 'armor'], proc: 'double', chance: 25, word: 'Double Strike!',
     text: v => `${v}% chance that an attack strikes twice.` },
-  chain: { name: 'Mask of the Endless Hunt', armor: 'leather', icon: '🎭', style: 0, tint: 0, fx: 'blood', extra: ['cdmg', 'speed'], proc: 'chain', chance: 40, word: 'Chain Strike',
+  chain: { name: 'Cloak of the Endless Hunt', slot: 'back', armor: 'leather', icon: '🧥', style: 0, tint: 0, fx: 'blood', extra: ['cdmg', 'speed'], proc: 'chain', chance: 40, word: 'Chain Strike',
     text: v => `Every critical hit has a ${v}% chance to strike again at once, and that strike can do the same (up to 5 in a row).` },
-  twin:  { name: 'Crown of the Twin Moons', armor: 'cloth', icon: '🌙', style: 1, tint: 4, fx: 'arcane', extra: ['haste', 'speed'], proc: 'twice', chance: 25, word: 'Double Cast!',
+  twin:  { name: 'Shroud of the Twin Moons', slot: 'back', armor: 'cloth', icon: '🧥', style: 1, tint: 4, fx: 'arcane', extra: ['haste', 'speed'], proc: 'twice', chance: 25, word: 'Double Cast!',
     text: v => `${v}% chance that a spell or a heal is cast twice.` },
+  // the rings: one for each armour type
+  ironheart: { name: 'Ironheart Signet', slot: 'ring', armor: 'plate', icon: '💍', style: 0, tint: 3, fx: 'holy', extra: ['armor', 'hit'], proc: 'bulwark', chance: 15, word: 'Ironheart!',
+    text: v => `${v}% chance that an attack also heals you for 8% of your health.` },
+  bloodfang: { name: 'Bloodfang Loop', slot: 'ring', armor: 'leather', icon: '💍', style: 1, tint: 0, fx: 'blood', extra: ['cdmg', 'speed'], proc: 'rend', chance: 20, word: 'Rend!',
+    text: v => `${v}% chance that an attack makes the boss bleed: 30% of your damage every second for 4 seconds (one bleed at a time).` },
+  wakingstar: { name: 'Seal of the Waking Star', slot: 'ring', armor: 'cloth', icon: '💍', style: 2, tint: 1, fx: 'arcane', extra: ['haste', 'speed'], proc: 'spark', chance: 20, word: 'Starspark!',
+    text: v => `${v}% chance that a spell or a heal makes your skills recharge 1.5 seconds sooner.` },
   // the weapons: one for each class, and only that class can wield it
   gravecleaver: { name: 'Gravecleaver', slot: 'weapon', cls: 'warrior', type: 'axe', style: 1, tint: 0, fx: 'blood', extra: ['cdmg', 'armor'], proc: 'execute', chance: 30, word: 'Execute!',
     text: v => `Hits on a boss under ${v}% health do double damage.` },
