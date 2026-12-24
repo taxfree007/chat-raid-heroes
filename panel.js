@@ -522,10 +522,113 @@ function dataUrl() {
   return repo ? `https://raw.githubusercontent.com/${repo}/${CFG.branch}/${CFG.file}` : '';
 }
 const valid = c => !!(c && A.RACES[c.race] && A.CLASSES[c.cls] && typeof c.name === 'string' && c.gear && typeof c.gear === 'object');
+let rawChars = {};   // the heroes exactly as the game last saved them; chars has this page's changes on their way on top
 function setChars(obj) {
-  chars = {};
-  for (const k of Object.keys(obj || {})) if (valid(obj[k])) { chars[k.toLowerCase()] = obj[k]; A.legacyMark(k, obj[k]); }   // a beta founder's rewards on each of their heroes
+  rawChars = {};
+  for (const k of Object.keys(obj || {})) if (valid(obj[k])) { rawChars[k.toLowerCase()] = obj[k]; A.legacyMark(k, obj[k]); }   // a beta founder's rewards on each of their heroes
+  chars = Object.assign({}, rawChars);
 }
+// ───────────────────────── on its way ─────────────────────────
+// A command sent from this page shows its result at once instead of after the game's next save. wishOf() works out what
+// the game will do with it (the same rules as game.js) and the change waits in wishes: applyWishes() lays it over the
+// saved heroes, marked as on its way, until a newer save has it (done), somebody was faster (lost) or its time is up.
+// { login, text, at: when sent, base: dataAt then, apply(record), done(saved record), and what it touches, for the
+// marks: gold, mount, stall, sell, buy, slot + n, skills. held: the game may keep it until a fight is over }
+const wishes = [], WISH_WAIT = 110000, HELD_WAIT = 300000;
+const onWay = f => wishes.some(f);
+const heroIn = (c, n) => (n === slotOf(c) ? c : (Array.isArray(c.alts) && c.alts[n]) || null);   // the record of hero number n
+const hasId = (c, id) => [c].concat(Array.isArray(c.alts) ? c.alts : []).some(h => h && h.gear && A.allItems(h).some(x => x.id === id));
+const mountBy = key => Object.keys(A.MOUNTS).find(id => A.MOUNTS[id].keys[0] === key);
+function wishOf(cmd) {
+  const login = me, c = login && chars[login]; if (!c) return null;
+  const w = cmd.trim().toLowerCase().split(/\s+/), rest = w.slice(1), own = mountsOf(login), W = o => Object.assign({ login, at: Date.now(), base: dataAt }, o);
+  const pay = (d, n) => { d.gold = A.goldOf(d) - n; };
+  if (w[0] === '!mount') {
+    if (rest[0] === 'off') return c.mount ? W({ text: 'getting off the mount', mount: c.mount, apply: d => { d.mount = ''; }, done: d => !d.mount }) : null;
+    const buy = rest[0] === 'buy', id = mountBy((buy ? rest.slice(1) : rest).join(' ')), M = A.MOUNTS[id]; if (!M || buy === own.includes(id)) return null;
+    if (!buy) return W({ text: 'riding the ' + M.name, mount: id, apply: d => { d.mount = id; }, done: d => d.mount === id });
+    const price = mountPrice(M); if (M.drop || M.ach || A.goldOf(c) < price) return null;
+    return W({ text: `${M.name} bought for ${fmt(price)} gold`, gold: 1, mount: id, done: d => (d.mounts || []).includes(id), apply: d => {   // bought, ridden, and into the first free stall
+      pay(d, price); d.mounts = (d.mounts || []).concat(id); d.mount = id;
+      const st = A.stableOf(d), i = st.findIndex((x, k) => !x && A.stallOpen(d, k)); if (i >= 0) { st[i] = id; d.stable = st; }
+    } });
+  }
+  if (w[0] === '!stable') {
+    if (rest[0] === 'buy') {
+      const i = A.stallNextBuy(c), S = A.STALLS[i]; if (!S || A.goldOf(c) < S.gold) return null;
+      return W({ text: `stall ${i + 1} opened for ${fmt(S.gold)} gold`, gold: 1, stall: i, apply: d => { pay(d, S.gold); d.stalls = A.stallsBought(d).concat(i).sort((p, q) => p - q); }, done: d => A.stallsBought(d).includes(i) });
+    }
+    const out = rest[0] === 'out', num = !out && /^[1-9]$/.test(rest[rest.length - 1]) ? +rest.pop() - 1 : -1, id = mountBy((out ? rest.slice(1) : rest).join(' ')), M = A.MOUNTS[id];
+    if (!M || !own.includes(id)) return null;
+    const st = A.stableOf(c), was = st.indexOf(id);
+    if (out) return was < 0 ? null : W({ text: `${M.name} out of stall ${was + 1}`, stall: was, mount: id, apply: d => { d.stable = A.stableOf(d).map(x => (x === id ? '' : x)); }, done: d => !A.stableOf(d).includes(id) });
+    const i = num >= 0 ? num : st.findIndex((x, k) => !x && A.stallOpen(c, k)); if (i < 0 || i === was || !A.stallOpen(c, i)) return null;
+    return W({ text: `${M.name} into stall ${i + 1}`, stall: i, mount: id, apply: d => { const L = A.stableOf(d).map(x => (x === id ? '' : x)); L[i] = id; d.stable = L; }, done: d => A.stableOf(d)[i] === id });
+  }
+  if (w[0] === '!sell' || w[0] === '!wear') {
+    const id = w[1], h = heroesOf(login).find(x => A.allItems(x.d).some(y => y.id === id)); if (!h) return null;
+    const n = h.n, it = A.allItems(h.d).find(x => x.id === id), G = h.d.gear, at = A.SLOTS.find(s => G[s] === it);
+    if (w[0] === '!sell') return at ? null : W({ text: `${it.name} sold for ${fmt(A.sellPrice(it))} gold`, gold: 1, sell: id, apply: d => pay(d, -A.sellPrice(it)), done: d => !hasId(d, id) });   // the item stays in the bag, dimmed, until the game has taken it
+    if (!at && (h.d.level || 1) < A.itemReq(it)) return null;
+    const all = A.slotsFor(it), to = all.length > 1 && /^[12]$/.test(w[2] || '') ? 'ring' + w[2] : at ? all.find(s => s !== at) : all.find(s => !G[s]) || all.slice().sort((p, q) => G[p].power - G[q].power)[0];
+    if (!to || to === at) return null;
+    return W({ text: it.name + ' put on', held: true, n, slot: to, done: d => { const H = heroIn(d, n), g = H && H.gear && H.gear[to]; return !!g && g.id === id; }, apply: d => {
+      const H = heroIn(d, n); if (!H || !H.gear) return;
+      const bag = Array.isArray(H.bag) ? H.bag : [], i = bag.findIndex(x => x && x.id === id), from = A.SLOTS.find(s => H.gear[s] && H.gear[s].id === id), old = H.gear[to];
+      if (i >= 0) { H.gear[to] = bag[i]; bag.splice(i, 1); if (old) bag.push(old); } else if (from && from !== to) { H.gear[to] = H.gear[from]; if (old) H.gear[from] = old; else delete H.gear[from]; }
+    } });
+  }
+  if (w[0] === '!buy') {
+    const id = w[1], it = shop && shop.items.find(x => x.id === id && !x.sold); if (!it) return null;
+    const taken = () => { const x = shop && shop.items.find(y => y.id === id); return !!x && !!x.sold && x.login !== login; };
+    return W({ text: `${it.name} bought for ${fmt(A.buyPrice(it))} gold`, gold: 1, buy: id, apply: d => pay(d, A.buyPrice(it)), done: d => hasId(d, id), lost: taken });
+  }
+  if (w[0] === '!skills') {
+    const hw = rest.find(x => /^hero\d$/.test(x)), n = hw ? +hw.slice(4) - 1 : slotOf(c), h = heroesOf(login).find(x => x.n === n); if (!h) return null;
+    const L = A.skillList(h.d), ids = rest.filter(x => /^[1-9]$/.test(x)).map(x => L[x - 1]).filter(Boolean).map(S => S.id); if (ids.length < 2) return null;
+    return W({ text: 'new skills', held: true, n, skills: true, apply: d => { const H = heroIn(d, n); if (H) H.skills = ids; }, done: d => { const H = heroIn(d, n); return !!H && Array.isArray(H.skills) && H.skills.join() === ids.join(); } });
+  }
+  return null;
+}
+function applyWishes() {
+  chars = Object.assign({}, rawChars);
+  for (const login of new Set(wishes.map(w => w.login))) if (rawChars[login]) {
+    const c = JSON.parse(JSON.stringify(rawChars[login]));
+    for (const w of wishes) if (w.login === login) w.apply(c);
+    A.legacyMark(login, c); chars[login] = c;
+  }
+}
+const goldWay = login => (onWay(w => w.gold && w.login === login) ? ' ⏳' : '');   // some of it is on its way
+const wayList = L => L.slice(-2).map(w => w.text).join(' · ') + (L.length > 2 ? ` · and ${L.length - 2} more` : '');   // the last two by name
+const wayText = () => '⏳ On its way: ' + wayList(wishes);
+function addWish(w) {
+  if (w.held) { const i = wishes.findIndex(x => x.held && x.login === w.login && x.n === w.n && x.slot === w.slot && x.skills === w.skills); if (i >= 0) wishes.splice(i, 1); }   // another pick for the same place
+  wishes.push(w); applyWishes(); redraw(); playMsg((auth.mock ? 'Preview, not sent. ' : '') + wayText(), false, true);
+}
+// Which changes has the game answered? Only a save newer than the one the command was sent from can. The game takes a
+// viewer's commands in order, so one that shows in the save means every earlier one has been dealt with too (but not
+// one it holds until a fight is over).
+function settleWishes() {
+  if (!wishes.length) return;
+  const now = Date.now(), ok = [], bad = [], over = new Set();
+  for (const login of new Set(wishes.map(w => w.login))) {
+    const L = wishes.filter(w => w.login === login), d = rawChars[login], shows = L.map(w => !!d && dataAt !== w.base && w.done(d)), last = L.map((w, i) => shows[i] && !w.held).lastIndexOf(true);
+    L.forEach((w, i) => {
+      if (shows[i]) ok.push(w); else if (i < last && !w.held) over.add(w);
+      else if (dataAt !== w.base && w.lost && w.lost()) bad.push(`Too late: somebody else bought it first (${w.text}).`);
+      else if (now - w.at > (w.held ? HELD_WAIT : apiSpare(0) ? WISH_WAIT : 400000)) bad.push(auth && auth.mock ? 'Preview: nothing was sent, so it is back as it was.'   // out of fresh answers: the usual copy can be five minutes old
+        : dataAt === w.base ? `No answer from the game: ${w.text}. Is the stream on?` : w.held ? `Not yet: ${w.text}. It goes on when the hero's fight is over.` : `The game did not do it: ${w.text}. The stream's chat messages say why.`);
+      else return;
+      over.add(w);
+    });
+  }
+  if (!over.size) return;
+  for (const w of over) wishes.splice(wishes.indexOf(w), 1);
+  if (bad.length) playMsg(bad.join(' '), true, true);
+  else if (ok.length) playMsg('✓ Done: ' + wayList(ok) + (wishes.length ? '. ' + wayText() : ''), false, true);
+  return true;
+}
+setInterval(() => { if (settleWishes()) { applyWishes(); redraw(); } }, 5000);   // the ones whose time is up
 // A viewer's record is the hero they play; their other heroes wait in its "alts" list at their own number, and
 // "slot" is the number of the one in play (see game.js).
 const slotOf = c => (Number.isInteger(c.slot) && c.slot >= 0 ? c.slot : 0);
@@ -545,14 +648,19 @@ function note(text) { $('note').textContent = text || ''; $('note').classList.to
 // visitor; when it says no, the usual address is used, a copy that can be up to five minutes old. A copy older than
 // the data already on the page is ignored, so the page never steps back in time.
 let dataAt = 0;   // when the game saved the data the page shows
+// GitHub gives a visitor 60 fresh answers an hour and says how many are left. The checks after a command come first:
+// everything else asks only while more than n are left, and takes the usual copy (up to five minutes old) after that.
+let apiLeft = 60, apiReset = 0;
+const apiSpare = n => apiLeft > n || Date.now() > apiReset;
 async function load(fresh) {
-  const url = dataUrl(), api = fresh === true && !CFG.dataUrl && repoName();
+  const url = dataUrl(), api = fresh === true && !CFG.dataUrl && apiSpare(0) && repoName();
   try {
     if (url && !forceLocal) {
       let j = null;
       if (api) {
         try {
           const r = await fetch(`https://api.github.com/repos/${api}/contents/${CFG.file}?ref=${encodeURIComponent(CFG.branch)}`, { cache: 'no-store', headers: { Accept: 'application/vnd.github.raw+json' } });
+          const left = r.headers.get('X-RateLimit-Remaining'); if (left !== null) { apiLeft = +left; apiReset = +r.headers.get('X-RateLimit-Reset') * 1000 || 0; }
           if (r.ok) j = await r.json();
         } catch (e) { /* the API is out of answers or unreachable: the usual copy below */ }
       }
@@ -613,6 +721,9 @@ async function load(fresh) {
     if (!Object.keys(chars).length) note('Hero data could not be loaded right now. It appears a few minutes after the first boss fight.');
   }
   loaded = true;
+  settleWishes(); applyWishes(); redraw();
+}
+function redraw() {
   drawStats(); drawTrials(); drawDrops(); drawLog(); drawShop(); drawQuests();
   if (screen !== 'builder') render();
   freshItemMenu(); freshShopMenu(); duelLoaded(); altarLoaded(); enchLoaded(); if (tab === 'stable') drawStable();
@@ -697,6 +808,7 @@ function showHover(box, it, d, spare) {
 }
 function hideHover() { hov = null; hovBox.classList.add('hidden'); }
 addEventListener('scroll', hideHover, true); addEventListener('resize', hideHover);
+const wayMark = (b, f) => { if (onWay(f)) { b.classList.add('onway'); b.setAttribute('aria-label', (b.getAttribute('aria-label') || b.textContent) + '. On its way'); } return b; };   // a change the game has not confirmed yet
 function slotBox(d, slot, open) {
   const it = d.gear[slot], box = el('button', 'slot' + (it ? '' : ' empty')), spare = A.itemsFor(d, slot).filter(x => !Object.values(d.gear).includes(x)).length;
   box.type = 'button'; box.setAttribute('aria-haspopup', 'dialog'); box.addEventListener('click', () => { hideHover(); open(); });
@@ -764,11 +876,11 @@ function showHero(login, slot, focus) {
   const tt = A.TITLES[chars[login].title]; $('httl').textContent = ''; if (tt) $('httl').appendChild(titleTag(tt)); $('httl').classList.toggle('hidden', !tt);   // a viewer's title, on every one of their heroes
   const seals = A.legacyOf(login); $('hseal').textContent = ''; for (const L of seals) $('hseal').appendChild(A.sealTag(L)); $('hseal').classList.toggle('hidden', !seals.length);
   $('hsub').textContent = (list.length > 1 ? `Hero ${h.n + 1} · ` : '') + titleOf(d);
-  $('hgold').textContent = `🪙 ${fmt(A.goldOf(chars[login]))} gold`;
+  $('hgold').textContent = `🪙 ${fmt(A.goldOf(chars[login]))} gold${goldWay(login)}`;
   $('colL').textContent = ''; $('colR').textContent = ''; $('colM').textContent = '';
-  for (const s of ['head', 'shoulders', 'back', 'chest', 'gloves', 'pet']) $('colL').appendChild(slotBox(d, s, () => openItemMenu(login, h.n, s)));
-  for (const s of ['weapon', 'belt', 'legs', 'ring1', 'ring2', 'trinket']) $('colR').appendChild(slotBox(d, s, () => openItemMenu(login, h.n, s)));
-  $('colM').appendChild(slotBox(d, 'special', () => openItemMenu(login, h.n, 'special')));   // the class's own slot, under the hero
+  for (const s of ['head', 'shoulders', 'back', 'chest', 'gloves', 'pet']) $('colL').appendChild(wayMark(slotBox(d, s, () => openItemMenu(login, h.n, s)), w => w.login === login && w.n === h.n && w.slot === s));
+  for (const s of ['weapon', 'belt', 'legs', 'ring1', 'ring2', 'trinket']) $('colR').appendChild(wayMark(slotBox(d, s, () => openItemMenu(login, h.n, s)), w => w.login === login && w.n === h.n && w.slot === s));
+  $('colM').appendChild(wayMark(slotBox(d, 'special', () => openItemMenu(login, h.n, 'special')), w => w.login === login && w.n === h.n && w.slot === 'special'));   // the class's own slot, under the hero
 
   const max = d.level >= A.MAX_LEVEL, need = A.xpNeed(d.level);
   $('xpbar').style.width = max ? '100%' : Math.min(100, 100 * (d.xp || 0) / need) + '%';
@@ -821,10 +933,9 @@ $('delmenu').addEventListener('click', e => { if (e.target === $('delmenu')) $('
 // The item menu: every item the hero has for the slot that was tapped. The best is worn unless the viewer chose
 // another; tapping one shows it, and gives the chat command that puts it on, because only chat proves who is asking.
 let itOpen = null;   // { login, n, slot, item }
-// Items whose !sell went out from this page (id → when). The game confirms a sale with its next save; an item that is
-// still here after SELL_WAIT was not sold (the stream is offline, say) and can be sold again.
-const selling = new Map(), SELL_WAIT = 100000;
-const isSelling = it => !!it.id && Date.now() - (selling.get(it.id) || 0) < SELL_WAIT;
+// Items whose !sell went out from this page. The game confirms a sale with its next save; one that is still here when
+// the wait is over (see wishes) was not sold and can be sold again.
+const isSelling = it => !!it.id && onWay(w => w.sell === it.id);
 let sellSure = '';   // the id of the Epic or better item whose Sell was pressed once
 // An item's icon fills its slot, frame and all; heroCls: the class whose colours the armour is shown in.
 function slotIcon(box, it, heroCls) { box.classList.add('icon'); box.appendChild(A.iconEl(it, heroCls, 50, 'ic icon')); }
@@ -907,7 +1018,7 @@ function drawSell(it, d, own) {
   $('itmscopy').textContent = 'Copy'; $('itmscopy').disabled = !ready;
   go.disabled = !ready || wait; go.classList.toggle('sure', sure);
   go.textContent = wait ? `Selling for ${price} gold…` : sure ? `Really sell it for ${price} gold?` : `Sell for ${price} gold`;
-  $('itmsnote').textContent = wait ? 'Sent. The gold shows here in a few seconds, if the game is running.' : sure ? 'Press again to sell. A sold item is gone for good.' : 'A sold item is gone for good.';
+  $('itmsnote').textContent = wait ? 'Sent. The gold is counted here already; the item goes when the game has taken it.' : sure ? 'Press again to sell. A sold item is gone for good.' : 'A sold item is gone for good.';
 }
 // A skill's picture on a canvas of its own, px wide on the page.
 function skillIcon(id, px) {
@@ -945,7 +1056,7 @@ function drawSkills(login, h, count) {
     b.appendChild(el('small', '', s ? `Raid set ${s.n}/6` : '6-piece raid set')); box.appendChild(b);
   }
   const same = skPick.join() === act.join(), nums = skPick.map(id => all.find(S => S.id === id).n);
-  $('skhint').textContent = same ? (A.autoSkills(d) ? 'Picked by the game. ' : '') + 'Tap a slot to change it.'
+  $('skhint').textContent = same && onWay(w => w.login === login && w.n === h.n && w.skills) ? '⏳ On its way. During a fight it works from the next one.' : same ? (A.autoSkills(d) ? 'Picked by the game. ' : '') + 'Tap a slot to change it.'
     : `Paste this in chat as ${d.name}. During a fight it works from the next one.`;
   $('skpick').classList.toggle('hidden', same);
   if (!same) { $('skcmd').value = '!skills ' + nums.join(' ') + (h.on || count < 2 ? '' : ' hero' + (h.n + 1)); $('skcopy').textContent = 'Copy'; $('sksend').textContent = 'Send'; }
@@ -1100,8 +1211,7 @@ setInterval(drawQuests, 30000);
 // who bought it; the page shows it and sends !buy <code> and !box <gold>. Like everything here it is judged by the
 // viewer's hero in play, because that is the hero a bought item goes to: the logged-in viewer's, else the one whose
 // name was searched for last.
-const buying = new Map();   // items whose !buy went out from this page (id → when)
-const isBuying = it => Date.now() - (buying.get(it.id) || 0) < SELL_WAIT;
+const isBuying = it => onWay(w => w.buy === it.id);   // its !buy went out from this page
 let shOpen = null;   // the item in the open shop window
 let season = null;   // the season, as the game last reported it: { at: when it started, day: its days with a stream so far }
 let mbox = null;     // the Mystery Box, as the game last reported it (boxData in game.js): { opens, hours, min, extend, at, n, left, bids, top, last }
@@ -1184,7 +1294,7 @@ function drawShop() {
   }
   if (had) { const b = [...page.querySelectorAll('button')].find(x => x.dataset.id === had); if (b) b.focus(); }
   const g = $('shopgold'); g.textContent = ''; g.classList.toggle('hidden', !d);
-  if (d) { g.appendChild(el('span', 'ic', '👛')); g.appendChild(el('small', '', me ? 'Your purse' : `${d.name}'s purse`)); g.appendChild(goldEl(A.goldOf(d), '')); }
+  if (d) { g.appendChild(el('span', 'ic', '👛')); g.appendChild(el('small', '', me ? 'Your purse' : `${d.name}'s purse`)); g.appendChild(goldEl(A.goldOf(d), '')); if (goldWay(shopper())) { const w = el('small', '', '⏳'); w.title = 'On its way'; g.appendChild(w); } }
 }
 // One place in the shop: an alcove with its item on a stand, the price on a tag and the name on a plate. In the back
 // room it is a cabinet: barred and padlocked without its key, with a note pinned over it saying how to get the key.
@@ -1361,7 +1471,6 @@ function drawShopMenu() {
   const it = shOpen, now = shop && shop.items.find(x => x.id === it.id), k = shopper(), d = chars[k], own = !!auth, price = A.buyPrice(it), go = $('shmgo');
   const fits = d && it.classes.includes(d.cls), mine = !!now && !!now.sold && now.login === k;
   const gone = !now ? 'The shop has new items. This one is gone.' : mine ? `${me ? 'You' : now.sold} bought it. It is in the gear now.` : now.sold ? `Too late: ${now.sold} bought it.` : shopShut() ? 'The shop is closed while the game is not running.' : '';
-  if (gone) buying.delete(it.id);
   const no = gone || shopNo(it, k), wait = !gone && isBuying(it);
   $('shmtitle').textContent = `Shop · ${price} gold`;
   A.fillTip($('shmtip'), A.itemLines(it, fits ? d.cls : it.classes[0], d ? d.level || 1 : 99));
@@ -1839,10 +1948,10 @@ async function post(text) {
   if (m.is_sent) return { ok: true };
   return { dup: why.code === 'msg_duplicate', msg: 'Twitch did not post it: ' + (DROPPED[why.code] || why.message || 'no reason given') + '.' };
 }
-function playMsg(text, bad) {
+function playMsg(text, bad, here) {   // here: under the open tab's own buttons too, whatever set it off
   if (duo && $('duelmenu').open && bad) duelSay(text, bad);
-  for (const id of ['playmsg', 'shopmsg', 'altarmsg', 'enchmsg']) {   // the shop, the altar and the table repeat only what their own buttons set off
-    if (id !== 'playmsg' && !(tab === id.slice(0, -3) && Date.now() - altSaid < 8000)) continue;
+  for (const id of ['playmsg', 'shopmsg', 'altarmsg', 'enchmsg', 'stablemsg']) {   // the shop, the altar and the table repeat only what their own buttons set off
+    if (id !== 'playmsg' && !(tab === id.slice(0, -3) && (here || Date.now() - altSaid < 8000))) continue;
     const p = $(id); p.textContent = text; p.className = 'playmsg' + (bad ? ' bad' : '');
   }
 }
@@ -1864,14 +1973,20 @@ async function say(forms, done) {
   try {
     let res = await post(text);
     for (const other of next.slice(1, 3)) if (res.dup) { text = other; res = await post(text); }   // that one was typed in chat by hand
-    if (res.ok) { sent.push({ text, at: Date.now() }); playMsg((auth && auth.mock ? 'Preview, not sent: ' : 'Sent ') + text); if (done) done(); }
+    if (res.ok) { sent.push({ text, at: Date.now() }); playMsg((auth && auth.mock ? 'Preview, not sent: ' : 'Sent ') + text); const w = wishOf(forms[0]); if (w) addWish(w); if (done) done(); }
     else playMsg(res.msg, true);
   } catch (e) { playMsg('Twitch could not be reached. Nothing was sent.', true); }
   sending = false;
 }
-// After a command that changes a hero, the page asks GitHub for the newest data instead of waiting for its cache.
-let freshT = [];
-function refreshSoon() { for (const t of freshT) clearTimeout(t); freshT = [9000, 70000].map(ms => setTimeout(() => load(true), ms)); }
+// After a command that changes a hero, the page asks GitHub for the newest data instead of waiting for its cache. The
+// game saves within about eight seconds, so the first or second look usually has it, and then the rest are skipped. The
+// late ones are only for a change still on its way (the game holds an item or skills until a fight is over).
+const CHECKS = [7, 15, 30, 60, 100, 180, 280];
+let freshT = [], sentAt = 0;
+function refreshSoon() {
+  for (const t of freshT) clearTimeout(t); sentAt = Date.now();
+  freshT = CHECKS.map(s => setTimeout(() => { if (wishes.length || (s <= 60 && dataAt < sentAt)) load(true); }, s * 1000));
+}
 function sendBox(inputId, buttonId) { say($(inputId).value, () => { $(buttonId).textContent = 'Sent ✓'; refreshSoon(); }); }
 
 // The play bar at the bottom of the page. Heroes fight on their own, so it only has what a viewer still decides:
@@ -1974,7 +2089,7 @@ function raidStrip(R, btn) {
   }
   return box;
 }
-setInterval(() => { if (myRaid() && !document.hidden) load(true); }, 45000);
+setInterval(() => { if (myRaid() && !document.hidden) load(apiSpare(20)); }, 45000);
 function drawPlay() {
   if (!canLogin) return;
   const on = !!auth;
@@ -3825,7 +3940,7 @@ function drawStable() {
   if (!$('stablesay').textContent || Date.now() - stbSaid > 9000) { $('stablesay').textContent = STB_SAY[Math.floor(Date.now() / 9000) % STB_SAY.length]; stbSaid = Date.now(); }
   const own = mountsOf(login), st = A.stableOf(c), gold = A.goldOf(c), nb = A.stallNextBuy(c), trim = A.CLASSES[c.cls].color;
   const who = $('stablewho'); who.textContent = '';
-  who.append(el('b', '', c.name), `'s stable · 🪙 ${fmt(gold)} gold`);
+  who.append(el('b', '', c.name), `'s stable · 🪙 ${fmt(gold)} gold${goldWay(login)}`);
   const bf = $('stablebuffs'); bf.textContent = '';
   const on = st.filter(Boolean);
   if (on.length) for (const id of on) bf.appendChild(el('span', '', stbBuffText(id)));
@@ -3843,7 +3958,8 @@ function drawStable() {
     } else if (M) { b.appendChild(el('b', '', M.name)); b.appendChild(el('small', 'buff', stbBuffText(id))); }
     else { b.appendChild(el('b', '', 'Empty')); b.appendChild(el('small', '', own.length ? 'Tap a mount below' : 'No mount to put here yet')); }
     b.addEventListener('click', () => stbStall(i));
-    box.appendChild(b);
+    if (onWay(w => w.login === login && w.stall === i)) b.appendChild(el('small', 'way', '⏳ On its way'));
+    box.appendChild(wayMark(b, w => w.login === login && w.stall === i));
   });
   const mb = $('stmounts'); mb.textContent = '';
   const ride = rideOf(login);
@@ -3856,7 +3972,8 @@ function drawStable() {
     b.appendChild(has ? el('small', 'where', [at >= 0 ? `In stall ${at + 1}` : '', ride === M ? 'Riding' : ''].filter(Boolean).join(' · ') || 'Yours')
       : M.drop ? el('small', 'drop', '🏆 ' + M.from.split(' ')[0]) : M.ach ? el('small', 'achm', `🎖️ ${M.ach.A.name} ${A.ROMAN[M.ach.step]}`) : el('small', 'cost', `🪙 ${fmt(mountPrice(M))}`));
     b.addEventListener('click', () => { stb.mount = stb.mount === id ? '' : id; $('stablemsg').textContent = ''; drawStable(); });
-    mb.appendChild(b);
+    if (onWay(w => w.login === login && w.mount === id)) b.appendChild(el('small', 'way', '⏳ On its way'));
+    mb.appendChild(wayMark(b, w => w.login === login && w.mount === id));
   }
   // what the chosen stall and mount make
   const i = stb.stall, S = i >= 0 ? A.STALLS[i] : null, n = i + 1, M = stb.mount && A.MOUNTS[stb.mount], inIt = S ? st[i] : '';
@@ -3894,7 +4011,9 @@ function drawStable() {
 function stbStall(i) { stb.stall = stb.stall === i ? -1 : i; $('stablemsg').textContent = ''; drawStable(); const b = $('stalls').children[i]; if (b && document.activeElement && document.activeElement.closest && document.activeElement.closest('#stalls')) b.focus(); }
 $('stablecv').addEventListener('click', e => { const r = e.currentTarget.getBoundingClientRect(), i = stbHit((e.clientX - r.left) * STB.W / r.width, (e.clientY - r.top) * STB.H / r.height); if (i >= 0) stbStall(i); });
 $('stablecopy').addEventListener('click', () => copyCommand('stablecmd', 'stablecopy'));
-$('stablesend').addEventListener('click', () => sendBox('stablecmd', 'stablesend'));
+// a sent command shows in the stable at once, so the choice it came from is put away
+function stbSend(id) { altSaid = Date.now(); say($(id).value, () => { stb.mount = ''; stb.stall = -1; drawStable(); refreshSoon(); }); }
+$('stablesend').addEventListener('click', () => stbSend('stablecmd'));
 setInterval(() => { if (tab === 'stable' && Date.now() - stbSaid > 9000) { stbSaid = 0; $('stablesay').textContent = STB_SAY[Math.floor(Date.now() / 9000) % STB_SAY.length]; stbSaid = Date.now(); } }, 3000);
 // ───────────────────────── animated portraits ─────────────────────────
 function paintAll(ts) {
@@ -3956,13 +4075,12 @@ $('itmenu').addEventListener('click', e => { if (e.target === $('itmenu')) $('it
 $('itmcopy').addEventListener('click', () => copyCommand('itmcmd', 'itmcopy'));
 $('itmsend').addEventListener('click', () => { const v = $('itmcmd').value; if (v) say([v, v.replace('!wear', '!equip')], () => {
   $('itmenu').close(); refreshSoon();
-  playMsg(auth && auth.mock ? 'Preview, not sent.' : 'Sent. The hero wears it here in a few seconds.');
 }); });
 $('itmscopy').addEventListener('click', () => copyCommand('itmscmd', 'itmscopy'));
 $('itmsgo').addEventListener('click', () => {   // Epic and better ask once more; the menu stays open, so several can be sold in a row
   const it = itOpen && itOpen.item; if (!it || !it.id) return;
   if ((A.RARITY[it.rarity] || {}).tier >= 3 && sellSure !== it.id) { sellSure = it.id; return drawItemMenu(); }
-  say(['!sell ' + it.id, '!vendor ' + it.id], () => { selling.set(it.id, Date.now()); sellSure = ''; refreshSoon(); if (itOpen) drawItemMenu(); })
+  say(['!sell ' + it.id, '!vendor ' + it.id], () => { sellSure = ''; refreshSoon(); if (itOpen) drawItemMenu(); })
     .then(() => { if (!isSelling(it)) $('itmsnote').textContent = $('playmsg').textContent; });   // why it was not sent: the play bar is behind the menu
 });
 $('shmclose').addEventListener('click', () => $('shmenu').close());
@@ -3973,7 +4091,7 @@ $('mboxamt').addEventListener('input', () => { const t = mbox && mbox.top, mine 
 $('mboxcopy').addEventListener('click', () => copyCommand('mboxcmd', 'mboxcopy'));
 $('shmgo').addEventListener('click', () => {
   const it = shOpen; if (!it) return;
-  say(['!buy ' + it.id, '!purchase ' + it.id], () => { buying.set(it.id, Date.now()); refreshSoon(); drawShop(); drawShopMenu(); })
+  say(['!buy ' + it.id, '!purchase ' + it.id], () => refreshSoon())
     .then(() => { if (!isBuying(it)) $('shmnote').textContent = $('playmsg').textContent; });
 });
 $('skmenu').addEventListener('click', e => { if (e.target === $('skmenu')) $('skmenu').close(); });   // a tap outside the sheet
@@ -3990,7 +4108,7 @@ $('bsend').addEventListener('click', () => say($('bcmd').value, () => {
 }));
 $('psend').addEventListener('click', () => sendBox('pcmd', 'psend'));
 $('sksend').addEventListener('click', () => sendBox('skcmd', 'sksend'));
-$('ridesend').addEventListener('click', () => sendBox('ridecmd', 'ridesend'));
+$('ridesend').addEventListener('click', () => stbSend('ridecmd'));
 $('joinbtn').addEventListener('click', () => say(ACTS.join));
 $('duel').addEventListener('click', () => openDuel(current));
 $('duelclose').addEventListener('click', () => $('duelmenu').close());
@@ -4005,7 +4123,7 @@ if (inTwitch) document.body.classList.add('ext');
 if (realTwitch && window.Twitch && window.Twitch.ext) hookTwitch(window.Twitch.ext);
 window.chatRaidPanel = { B, openBuilder, drawBuilder, hookTwitch, showHero, heroesOf, load };
 load(true);   // the newest data at once when the page opens
-setInterval(() => load(!document.hidden), 120000);   // every two minutes; the newest only while the page is in view (about 30 asks an hour)
+setInterval(() => load(!document.hidden && apiSpare(40)), 120000);   // every two minutes; the newest only while the page is in view and answers are plenty
 signIn().then(() => { drawPlay(); if (auth && loaded && screen !== 'builder') { current = ''; render(); } });
 setInterval(() => { if (auth && !auth.mock) checkToken(auth.token); }, 3600000);
 })();
