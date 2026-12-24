@@ -234,6 +234,111 @@ const SET_AT = [2, 4, 6];   // how many pieces each bonus needs
 const SET_PROC = { oathsworn: { shield: 0.12, secs: 6 }, nightglass: { speed: 0.4, secs: 4 }, starbound: { chance: 25 } };   // the 4-piece effects, used in game.js
 const raidSetFor = cls => Object.keys(RAID_SETS).find(k => RAID_SETS[k].armor === CLASSES[cls].armor);
 const setPieceName = (id, slot) => RAID_SETS[id].word + ' ' + RAID_SETS[id].pieces[slot];
+// The hero sets (Season 1): three Legendary sets of four pieces, one for each armour type. Hard and Mythic bosses and the last
+// boss of a dungeon run drop them (LSET_DROP in game.js). They are a step on the way to the raid sets: they leave the shoulders
+// and the belt free, so four of these and two raid pieces work together. An item's lset is its set (a raid piece has set).
+// two: stats in %, as a raid set's. The four-piece bonus is counted in lsetStoke and lsetComet in game.js:
+// at: how many attacks, heals (and hits taken, for the plate) or skills it takes.
+const LSET_SLOTS = ['head', 'chest', 'gloves', 'legs'];
+const LSET_COLOR = '#ffb45a';
+const LSET_AT = [2, 4];
+const LSETS = {
+  emberforged: { name: 'Emberforged Bulwark', word: 'Emberforged', armor: 'plate', style: 1, tint: 0, fx: 'fire', proc: 'Meltdown', icon: '🌋', col: '#ff8a2a', extra: 'armor',
+    pieces: { head: 'Visor', chest: 'Forgeplate', gloves: 'Hammerhands', legs: 'Legguards' },
+    two: { hp: 6, armor: 0.5 }, at: 12, mult: 1.5, shield: 0.08, secs: 5,
+    bonus: ['+6% health and +0.5% Armour.', 'Every attack, every heal and every hit you take stokes the forge. At 12 it melts down: the boss takes 150% of your damage and you gain a shield of 8% of your health for 5 seconds.'] },
+  packcaller: { name: 'Regalia of the Pack', word: "Packcaller's", armor: 'leather', style: 2, tint: 2, fx: 'venom', proc: 'Spirit Wolf', icon: '🐺', col: '#8ff0a8', extra: 'speed',
+    pieces: { head: 'Pelt Mask', chest: 'Harness', gloves: 'Claws', legs: 'Striders' },
+    two: { crit: 0.5, speed: 1 }, at: 10, mult: 0.2, heal: 0.1, secs: 8,
+    bonus: ['+0.5% Crit and +1% Attack Speed.', 'Every 10th attack or heal calls a spirit wolf for 8 seconds. Each second it bites the boss for 20% of your damage and heals the most hurt hero for half as much.'] },
+  cometcaller: { name: 'Vestments of the Comet', word: "Cometcaller's", armor: 'cloth', style: 1, tint: 4, fx: 'arcane', proc: 'Comets', icon: '☄️', col: '#ff9ae0', extra: 'haste',
+    pieces: { head: 'Circlet', chest: 'Robe', gloves: 'Fingerwraps', legs: 'Skirts' },
+    two: { haste: 1, crit: 0.5 }, at: 3, mult: 0.5, heal: 0.25,
+    bonus: ['+1% Haste and +0.5% Crit.', 'Every skill you use sets a comet circling you. The third brings all three down: each hits the boss for 50% of your damage and heals the most hurt hero for half as much.'] },
+};
+const lsetFor = cls => Object.keys(LSETS).find(k => LSETS[k].armor === CLASSES[cls].armor);
+const lsetPieceName = (id, slot) => LSETS[id].word + ' ' + LSETS[id].pieces[slot];
+const lsetCount = (d, id) => LSET_SLOTS.reduce((n, s) => n + (d && d.gear && d.gear[s] && d.gear[s].lset === id ? 1 : 0), 0);
+function lsetOf(d) {   // the hero set the hero wears: { id, n }, or null
+  let best = null;
+  for (const id in LSETS) { const n = lsetCount(d, id); if (n && (!best || n > best.n)) best = { id, n }; }
+  return best;
+}
+// Storied items (Season 1): made by hand, each with a name, a look and a line of its own. NAMED_DROP in game.js says how often
+// a drop is one. THE RULE: every class can use exactly three in each rarity, one weapon and two others, so no class has more to
+// find than another. An armour piece, cloak, ring or trinket serves the three classes of its main stat (stat); a weapon the
+// classes that carry its type, or only those in cls. chatRaid.namedCheck() counts them: run it after adding one.
+// extra: the extra stats it always has, eff: its effect (EFFECTS above; from Rare up, it counts as one extra stat), fx: its
+// element (Legendary and Mythic). Its numbers are rolled as any item's of its rarity and item level (makeNamed in game.js).
+const NAMED = {
+  // Uncommon
+  lastcall:   { rarity: 'uncommon', name: "The Innkeeper's Last Call", slot: 'weapon', type: 'mace', stat: 'str', style: 0, tint: 3, extra: ['cdmg'], text: 'Everybody out.' },
+  sparemitts: { rarity: 'uncommon', name: "Blacksmith's Spare Mitts", slot: 'gloves', stat: 'str', style: 3, tint: 7, extra: ['armor'], text: 'Only slightly on fire.' },
+  helping:    { rarity: 'uncommon', name: 'Belt of the Second Helping', slot: 'belt', stat: 'str', style: 2, tint: 3, extra: ['hit'], text: 'It has one more hole than it used to.' },
+  squirrel:   { rarity: 'uncommon', name: 'Squirrelbane', slot: 'weapon', type: 'bow', stat: 'agi', style: 0, tint: 2, extra: ['speed'], text: 'The squirrels are winning.' },
+  spoon:      { rarity: 'uncommon', name: 'Suspiciously Sharp Spoon', slot: 'weapon', type: 'dagger', stat: 'agi', cls: ['rogue'], style: 0, tint: 6, extra: ['crit'], text: 'Nobody checks the spoons.' },
+  walking:    { rarity: 'uncommon', name: 'Walking Stick of Walking', slot: 'weapon', type: 'staff', stat: 'agi', cls: ['druid'], style: 1, tint: 2, extra: ['haste'], text: 'Does what it says.' },
+  practice:   { rarity: 'uncommon', name: "Pickpocket's Practice Gloves", slot: 'gloves', stat: 'agi', style: 2, tint: 7, extra: ['speed'], text: 'The bells have been taken off.' },
+  rope:       { rarity: 'uncommon', name: 'Rope That Was Right There', slot: 'belt', stat: 'agi', style: 0, tint: 3, extra: ['crit'], text: 'Something was tied to it a moment ago.' },
+  broom:      { rarity: 'uncommon', name: 'Broom of Minor Sweeping', slot: 'weapon', type: 'staff', stat: 'int', style: 2, tint: 0, extra: ['haste'], text: 'It cannot fly. Everyone asks.' },
+  inkmitts:   { rarity: 'uncommon', name: 'Ink-Stained Mittens', slot: 'gloves', stat: 'int', style: 0, tint: 1, extra: ['speed'], text: 'The spell was almost right.' },
+  bookmark:   { rarity: 'uncommon', name: 'Bookmark Sash', slot: 'belt', stat: 'int', style: 1, tint: 0, extra: ['haste'], text: 'Still holds the page.' },
+  // Rare
+  watchfire:  { rarity: 'rare', name: 'Watchfire Blade', slot: 'weapon', type: 'sword', stat: 'str', style: 2, tint: 0, extra: ['crit'], eff: 'searing', text: 'Kept warm through every night shift.' },
+  stormhatchet: { rarity: 'rare', name: "Stormchaser's Hatchet", slot: 'weapon', type: 'axe', stat: 'str', cls: ['shaman'], style: 4, tint: 5, extra: ['crit'], eff: 'static', text: 'Do not hold it up on a hill.' },
+  mule:       { rarity: 'rare', name: 'Greaves of the Stubborn Mule', slot: 'legs', stat: 'str', style: 2, tint: 3, extra: ['armor'], eff: 'thorns', text: 'They have never taken a step back.' },
+  laststand:  { rarity: 'rare', name: 'Last Stand Signet', slot: 'ring', stat: 'str', style: 1, tint: 0, extra: ['crit'], eff: 'berserk', text: 'Worn by the one who stayed behind.' },
+  frostfeather: { rarity: 'rare', name: 'Frostfeather', slot: 'weapon', type: 'bow', stat: 'agi', style: 3, tint: 1, extra: ['speed'], eff: 'iceblast', text: 'Its arrows arrive before the cold does.' },
+  mosquito:   { rarity: 'rare', name: 'The Mosquito', slot: 'weapon', type: 'dagger', stat: 'agi', cls: ['rogue'], style: 3, tint: 0, extra: ['speed'], eff: 'leech', text: 'You only hear it once.' },
+  beehive:    { rarity: 'rare', name: 'Beehive on a Stick', slot: 'weapon', type: 'mace', stat: 'agi', cls: ['druid'], style: 3, tint: 3, extra: ['crit'], eff: 'envenom', text: 'The bees agreed to this.' },
+  quickexit:  { rarity: 'rare', name: 'Breeches of the Quick Exit', slot: 'legs', stat: 'agi', style: 0, tint: 4, extra: ['speed'], eff: 'shadowstep', text: 'Which way did they go?' },
+  gambler:    { rarity: 'rare', name: "Gambler's Lucky Loop", slot: 'ring', stat: 'agi', style: 2, tint: 3, extra: ['crit'], eff: 'frenzy', text: 'It lands on the same side every time.' },
+  vespers:    { rarity: 'rare', name: 'Vespers', slot: 'weapon', type: 'mace', stat: 'int', style: 2, tint: 6, extra: ['haste'], eff: 'radiance', text: 'It rings when nobody touches it.' },
+  letteropener: { rarity: 'rare', name: 'Letter Opener of Doom', slot: 'weapon', type: 'dagger', stat: 'int', style: 1, tint: 4, extra: ['crit'], eff: 'voidecho', text: 'Bad news travels fast.' },
+  insight:    { rarity: 'rare', name: 'Trousers of Sudden Insight', slot: 'legs', stat: 'int', style: 0, tint: 1, extra: ['haste'], eff: 'secondwind', text: 'It always comes to you while sitting down.' },
+  betteridea: { rarity: 'rare', name: 'Echo of a Better Idea', slot: 'ring', stat: 'int', style: 3, tint: 5, extra: ['haste'], eff: 'echo', text: 'Say it again, slower.' },
+  // Epic
+  argument:   { rarity: 'epic', name: "Gravedigger's Argument", slot: 'weapon', type: 'mace', stat: 'str', style: 0, tint: 7, extra: ['crit'], eff: 'voidecho', text: 'It always has the last word.' },
+  laststanding: { rarity: 'epic', name: 'Helm of the Last One Standing', slot: 'head', stat: 'str', style: 3, tint: 6, extra: ['armor'], eff: 'secondwind', text: 'The dents are a list of names.' },
+  drumbearer: { rarity: 'epic', name: "Drumbearer's Pauldrons", slot: 'shoulders', stat: 'str', style: 2, tint: 0, extra: ['hit'], eff: 'warsong', text: 'The left one still keeps time.' },
+  thornwhisper: { rarity: 'epic', name: 'Thornwhisper', slot: 'weapon', type: 'bow', stat: 'agi', style: 1, tint: 2, extra: ['speed'], eff: 'envenom', text: 'Grown, not made.' },
+  excuse:     { rarity: 'epic', name: 'The Twelfth Excuse', slot: 'weapon', type: 'dagger', stat: 'agi', cls: ['rogue'], style: 1, tint: 5, extra: ['crit'], eff: 'static', text: 'The first eleven did not work.' },
+  owleyed:    { rarity: 'epic', name: 'Owl-Eyed Moonstaff', slot: 'weapon', type: 'staff', stat: 'agi', cls: ['druid'], style: 0, tint: 3, extra: ['haste'], eff: 'missiles', text: 'It blinks when you are not looking.' },
+  unseenguest: { rarity: 'epic', name: 'Hood of the Unseen Guest', slot: 'head', stat: 'agi', style: 3, tint: 7, extra: ['crit'], eff: 'shadowstep', text: 'There was one chair too many at the table.' },
+  patientwolf: { rarity: 'epic', name: 'Mantle of the Patient Wolf', slot: 'shoulders', stat: 'agi', style: 2, tint: 6, extra: ['cdmg'], eff: 'vengeance', text: 'It can wait longer than you can run.' },
+  longnight:  { rarity: 'epic', name: 'Lantern of the Long Night', slot: 'weapon', type: 'staff', stat: 'int', style: 1, tint: 3, extra: ['haste'], eff: 'radiance', text: 'Lit once. Never put out.' },
+  manners:    { rarity: 'epic', name: "Tiara of Winter's Manners", slot: 'head', stat: 'int', style: 1, tint: 1, extra: ['speed'], eff: 'frostward', text: 'Cold, but very polite about it.' },
+  choirmaster: { rarity: 'epic', name: "Choirmaster's Mantle", slot: 'shoulders', stat: 'int', style: 2, tint: 0, extra: ['haste'], eff: 'warsong', text: 'From the top, everyone.' },
+  // Legendary
+  sunder:     { rarity: 'legendary', name: 'Sunder, the Unanswered', slot: 'weapon', type: 'sword', stat: 'str', style: 0, tint: 0, fx: 'blood', extra: ['crit', 'cdmg'], eff: 'leech', text: 'It asked one question. No army had a reply.' },
+  quarrel:    { rarity: 'legendary', name: "The Skyfather's Quarrel", slot: 'weapon', type: 'axe', stat: 'str', cls: ['shaman'], style: 2, tint: 1, fx: 'thunder', extra: ['crit', 'speed'], eff: 'static', text: 'Thrown down in anger, never picked up again.' },
+  unbroken:   { rarity: 'legendary', name: 'Band of the Unbroken Line', slot: 'ring', stat: 'str', style: 2, tint: 3, fx: 'holy', extra: ['crit', 'armor'], eff: 'berserk', text: 'Nine hundred stood. Nine hundred stand.' },
+  oldmountain: { rarity: 'legendary', name: 'Heart of the Old Mountain', slot: 'trinket', stat: 'str', style: 1, tint: 0, fx: 'fire', extra: ['crit', 'armor'], eff: 'frenzy', text: 'It beats once a year. You were there.' },
+  farewell:   { rarity: 'legendary', name: 'Farewell', slot: 'weapon', type: 'bow', stat: 'agi', style: 0, tint: 6, fx: 'frost', extra: ['crit', 'speed'], eff: 'iceblast', text: 'It is only ever said once.' },
+  quietus:    { rarity: 'legendary', name: 'Quietus', slot: 'weapon', type: 'dagger', stat: 'agi', cls: ['rogue'], style: 2, tint: 7, fx: 'shadow', extra: ['crit', 'cdmg'], eff: 'voidecho', text: 'The silence afterwards is the loud part.' },
+  elderbloom: { rarity: 'legendary', name: 'Elderbloom', slot: 'weapon', type: 'staff', stat: 'agi', cls: ['druid'], style: 2, tint: 2, fx: 'venom', extra: ['crit', 'haste'], eff: 'envenom', text: 'It flowers once every hundred years, and it is not gentle.' },
+  ninthlife:  { rarity: 'legendary', name: 'Coil of the Ninth Life', slot: 'ring', stat: 'agi', style: 1, tint: 4, fx: 'shadow', extra: ['crit', 'speed'], eff: 'momentum', text: 'The other eight were practice.' },
+  firsthunt:  { rarity: 'legendary', name: 'Eye of the First Hunt', slot: 'trinket', stat: 'agi', style: 0, tint: 0, fx: 'blood', extra: ['crit', 'cdmg'], eff: 'frenzy', text: 'It still follows whatever runs.' },
+  matins:     { rarity: 'legendary', name: 'Matins, the Morning Bell', slot: 'weapon', type: 'mace', stat: 'int', style: 1, tint: 3, fx: 'holy', extra: ['crit', 'haste'], eff: 'radiance', text: 'Every night has ended so far.' },
+  pagethirteen: { rarity: 'legendary', name: 'Page Thirteen', slot: 'weapon', type: 'dagger', stat: 'int', style: 0, tint: 4, fx: 'arcane', extra: ['crit', 'power'], eff: 'missiles', text: 'Cut from the book so that nobody would read it.' },
+  unfinished: { rarity: 'legendary', name: 'Ring of Unfinished Sentences', slot: 'ring', stat: 'int', style: 3, tint: 1, fx: 'arcane', extra: ['crit', 'haste'], eff: 'echo', text: 'And then the wizard said' },
+  mothamber:  { rarity: 'legendary', name: 'Moth in Amber', slot: 'trinket', stat: 'int', style: 3, tint: 3, fx: 'thunder', extra: ['crit', 'speed'], eff: 'momentum', text: 'Its wings have never stopped.' },
+  // Mythic
+  kingdomfall: { rarity: 'mythic', name: 'Kingdomfall', slot: 'weapon', type: 'mace', stat: 'str', style: 0, tint: 3, fx: 'fire', extra: ['crit', 'cdmg'], eff: 'searing', text: 'Seven crowns were melted into its head.' },
+  thousanddents: { rarity: 'mythic', name: 'Cuirass of a Thousand Dents', slot: 'chest', stat: 'str', style: 3, tint: 7, fx: 'blood', extra: ['crit', 'armor'], eff: 'vengeance', text: 'The thousand and first is yours to give.' },
+  finalcharge: { rarity: 'mythic', name: 'Banner of the Final Charge', slot: 'back', stat: 'str', style: 3, tint: 0, fx: 'thunder', extra: ['crit', 'armor'], eff: 'warsong', text: 'It was never lowered.' },
+  horizon:    { rarity: 'mythic', name: "Horizon's End", slot: 'weapon', type: 'bow', stat: 'agi', style: 2, tint: 0, fx: 'fire', extra: ['crit', 'cdmg'], eff: 'searing', text: 'What it shoots at sets, like the sun.' },
+  secondshadow: { rarity: 'mythic', name: 'The Second Shadow', slot: 'weapon', type: 'dagger', stat: 'agi', cls: ['rogue'], style: 1, tint: 4, fx: 'shadow', extra: ['crit', 'speed'], eff: 'voidecho', text: 'Count them again.' },
+  worldseed:  { rarity: 'mythic', name: 'The Last Worldseed', slot: 'weapon', type: 'mace', stat: 'agi', cls: ['druid'], style: 1, tint: 2, fx: 'venom', extra: ['crit', 'haste'], eff: 'radiance', text: 'Plant it only when everything else is gone.' },
+  vanishing:  { rarity: 'mythic', name: 'Vest of the Vanishing Act', slot: 'chest', stat: 'agi', style: 3, tint: 4, fx: 'arcane', extra: ['crit', 'speed'], eff: 'shadowstep', text: 'The crowd is still waiting for the second half.' },
+  emptyroad:  { rarity: 'mythic', name: 'Cloak of the Empty Road', slot: 'back', stat: 'agi', style: 0, tint: 6, fx: 'frost', extra: ['crit', 'speed'], eff: 'frostward', text: 'Snow falls behind it and covers the tracks.' },
+  lastlight:  { rarity: 'mythic', name: 'The Last Light of Aldrun', slot: 'weapon', type: 'staff', stat: 'int', style: 1, tint: 6, fx: 'holy', extra: ['crit', 'haste'], eff: 'radiance', text: 'The city fell. The lamp did not.' },
+  frozenhour: { rarity: 'mythic', name: 'Robe of the Frozen Hour', slot: 'chest', stat: 'int', style: 3, tint: 1, fx: 'frost', extra: ['crit', 'haste'], eff: 'frostward', text: 'It is always eleven to midnight.' },
+  fallingchoir: { rarity: 'mythic', name: 'Veil of the Falling Choir', slot: 'back', stat: 'int', style: 1, tint: 4, fx: 'shadow', extra: ['crit', 'speed'], eff: 'warsong', text: 'They sang all the way down.' },
+};
+const NAMED_COLOR = '#d8c08a';
+const namedType = N => N.slot === 'weapon' ? N.type : N.slot === 'back' ? 'cloak' : N.slot === 'ring' || N.slot === 'trinket' ? N.slot : CLASSES[CLASS_KEYS.find(k => CLASSES[k].stat === N.stat)].armor;
+const namedClasses = N => CLASS_KEYS.filter(k => CLASSES[k].stat === N.stat && (N.cls ? N.cls.includes(k) : N.slot !== 'weapon' || CLASSES[k].weapons.includes(N.type)));
 const setCount = (d, id) => SET_SLOTS.reduce((n, s) => n + (d && d.gear && d.gear[s] && d.gear[s].set === id ? 1 : 0), 0);
 function setOf(d) {   // the raid set the hero wears most of: { id, n }, or null
   let best = null;
@@ -247,8 +352,17 @@ const skillSlots = d => { const s = setOf(d); return s && s.n >= 6 ? 3 : 2; };  
 // The altar (Season 1): three spare items of one rarity burn, and one random item of that rarity comes out (game.js
 // sacrificeCmd). These can go on it: gear from Uncommon to Mythic, but no Unique, raid set piece, moon item, pet or special item.
 const ALTAR_RARITIES = ['uncommon', 'rare', 'epic', 'legendary', 'mythic'];
-const altarOK = it => !!it && ALTAR_RARITIES.includes(it.rarity) && it.slot !== 'pet' && it.slot !== 'special' && !it.set && !it.moon && !it.unique;
-const beats = (old, it) => !old || (it.set ? old.set !== it.set || old.power < it.power : !old.set && old.power < it.power);
+const altarOK = it => !!it && ALTAR_RARITIES.includes(it.rarity) && it.slot !== 'pet' && it.slot !== 'special' && !it.set && !it.lset && !it.moon && !it.unique;
+// A hero set piece (lset) goes on by its power like anything else, but also over any item up to Legendary when the hero already
+// wears a piece of its set; and while two or more are worn, no ordinary item takes a piece's place. d: the hero.
+const beats = (old, it, d) => {
+  if (!old) return true;
+  if (it.set) return old.set !== it.set || old.power < it.power;
+  if (old.set) return false;
+  if (it.lset) return old.power < it.power || (!!d && old.lset !== it.lset && RARITY_KEYS.indexOf(old.rarity) <= RARITY_KEYS.indexOf('legendary') && lsetCount(d, it.lset) >= 1);
+  if (old.lset && d && lsetCount(d, old.lset) >= 2) return false;
+  return old.power < it.power;
+};
 const cap = s => s[0].toUpperCase() + s.slice(1);
 const typeLabel = it => it.slot === 'weapon' ? cap(it.type) : it.slot === 'trinket' ? 'Trinket' : it.slot === 'pet' ? 'Pet' : it.slot === 'special' ? (SPECIAL_DATA[it.type] ? SPECIAL_CLASS[SPECIAL_DATA[it.type].cls].word : 'Special') : it.slot === 'ring' ? 'Ring' : it.slot === 'back' ? 'Cloak' : `${cap(it.type)} ${cap(it.slot)}`;
 const MAX_LEVEL = 60;
@@ -403,6 +517,14 @@ function itemLines(it, cls, level, d) {
   const EF = effectOf(it); if (EF) out.push({ k: 'unique', text: `${EF.E.icon} ${EF.E.name}: ${EF.E.text(EF.v)}`, color: FX[EF.E.fx] });
   const MG = moonGear(it), GF = gearFrom(MG); if (MG && MG.proc) out.push({ k: 'unique', text: GF.word + ': ' + MG.text(MG.chance), color: GF.color });
   if (MG) out.push({ k: 'fx', text: `Only ${GF.who} drops it.`, color: GF.color });
+  const LS = it.lset && LSETS[it.lset];
+  if (LS) {   // a hero set: like a raid set below, with four pieces
+    const n = d ? lsetCount(d, it.lset) : 0, lit = s => (d && d.gear && d.gear[s] && d.gear[s].lset === it.lset ? '#ffe9a8' : '#7d7668');
+    out.push({ k: 'set', text: LS.name, color: LSET_COLOR, right: d ? `${n}/4` : 'Hero Set', rcolor: LSET_COLOR });
+    if (d) for (let i = 0; i < 4; i += 2) { const p = LSET_SLOTS[i], q = LSET_SLOTS[i + 1]; out.push({ k: 'setp', text: LS.pieces[p], color: lit(p), right: LS.pieces[q], rcolor: lit(q) }); }
+    LS.bonus.forEach((b, i) => out.push({ k: 'equip', text: `(${LSET_AT[i]}) Set: ${b}`, color: n >= LSET_AT[i] ? '#1eff00' : '#8d8578' }));
+  }
+  const NM = it.named && NAMED[it.named]; if (NM) out.push({ k: 'fx', text: '“' + NM.text + '”', color: NAMED_COLOR });
   const RS = it.set && RAID_SETS[it.set];
   if (RS) {   // the set: its name, the bonuses (green when on) and, for a hero, the six pieces two to a row (the worn ones lit)
     const n = d ? setCount(d, it.set) : 0, lit = s => (d && d.gear && d.gear[s] && d.gear[s].set === it.set ? '#ffe9a8' : '#7d7668');
@@ -435,6 +557,8 @@ function statsOf(d, noPet, owner) {
   const pet = noPet ? null : petBuff(d.gear.pet), sb = noPet ? null : specialBuff(d.gear.special), spec = sb && sb.cls === d.cls ? sb : null, up = kind => (pet && pet.kind === kind ? pet.v : 0);
   const set = noPet ? null : setOf(d), T = (set && set.n >= 2 && RAID_SETS[set.id].two) || {};   // a raid set's 2-piece bonus: not in the boss's sizing either
   crit += T.crit || 0; haste += T.haste || 0; speed += T.speed || 0; armor += T.armor || 0;
+  const lset = noPet ? null : lsetOf(d), T4 = (lset && lset.n >= 2 && LSETS[lset.id].two) || {};   // and a hero set's
+  crit += T4.crit || 0; haste += T4.haste || 0; speed += T4.speed || 0; armor += T4.armor || 0;
   crit += en.crit || 0; haste += en.haste || 0; cdmg += en.cdmg || 0; armor += en.armor || 0; speed += en.speed || 0; hit += en.hit || 0; power += en.power || 0;
   const stb = noPet ? {} : stableBuffs(owner || d);   // the mounts in the stable (under the caps)
   crit += stb.crit || 0; haste += stb.haste || 0; cdmg += stb.cdmg || 0; armor += stb.armor || 0; speed += stb.speed || 0; power += stb.power || 0;
@@ -442,7 +566,7 @@ function statsOf(d, noPet, owner) {
   const spellPow = K.stat === 'int'; power = pct1(Math.min(POWER_CAP * SPELL_K, power));
   crit = pct1(crit + (over.crit || 0)); haste = pct1(haste + (over.haste || 0)); cdmg = pct1(cdmg + (over.cdmg || 0)); armor = pct1(armor + (over.armor || 0)); speed = pct1(speed + (over.speed || 0)); power = pct1(power + (over.power || 0));
   main *= 1 + ((en.main || 0) + (over.main || 0)) / 100; const hpUp = 1 + ((en.hp || 0) + (over.hp || 0)) / 100;
-  return { sta: Math.round(sta), main: Math.round(main), gearShare: sta > 0 ? staGear / sta : 0, stat: K.stat, pet, spec, set, hp: Math.round(sta * STAT_K * 10 * (1 + up('hp') / 100) * (1 + (T.hp || 0) / 100) * (1 + (stb.hp || 0) / 100) * hpUp), dmg: Math.round(main * STAT_K), spell: spellPow ? 1 + power / 100 : 1, attack: spellPow ? 1 : 1 + power / 100, powerPct: power, powerName: powerName(K.stat), critPct: crit, crit: crit / 100, hastePct: haste, haste: haste / 100, speedPct: speed, speed: speed / 100, speedName: speedName(K.stat),
+  return { sta: Math.round(sta), main: Math.round(main), gearShare: sta > 0 ? staGear / sta : 0, stat: K.stat, pet, spec, set, lset, hp: Math.round(sta * STAT_K * 10 * (1 + up('hp') / 100) * (1 + (T.hp || 0) / 100) * (1 + (T4.hp || 0) / 100) * (1 + (stb.hp || 0) / 100) * hpUp), dmg: Math.round(main * STAT_K), spell: spellPow ? 1 + power / 100 : 1, attack: spellPow ? 1 : 1 + power / 100, powerPct: power, powerName: powerName(K.stat), critPct: crit, crit: crit / 100, hastePct: haste, haste: haste / 100, speedPct: speed, speed: speed / 100, speedName: speedName(K.stat),
     critMult: CRIT_MULT + cdmg / 100, critDmgPct: pct1(CRIT_MULT * 100 + cdmg), armorPct: armor, armor: armor / 100, hitPct: hit };   // critMult: what a critical hit multiplies damage by
 }
 const heroHeight = d => { const L = lookOf(d); return 46 * RACES[d.race].h * HEIGHTS[L.height][1] + RACES[d.race].head * 2 * HEAD_SIZES[L.head][1]; };
@@ -5936,7 +6060,7 @@ function tipAura(cv, tip, it, ts) {
   return true;
 }
 
-window.ChatRaidArt = { SLAY_BOSSES, SLAY_IDS, ACH_MOUNT, STABLE_BUFF, STALLS, stallsBought, stallOpen, stallNextBuy, stableOf, stableBuffs, paintHero, tipAura, LEGACY, legacyOf, legacyT, legacyMark, sealTag, founderT, shownPet, gildOn, FOX_PET, FOX_ITEM, FOUNDER_LOOKS, ACH, ACH_BY, ROMAN, TITLES, TITLE_FRAMES, drawTitle, titleKey, achValue, achStep, achTitles, wornTitle, RAID_SETS, SET_SLOTS, SET_HIT, SET_COLOR, SET_AT, SET_PROC, raidSetFor, setPieceName, setCount, setOf, skillSlots, beats, sellPrice, buyPrice, SHOP_SEASON, SHOP_FREE, SHOP_KEYS, DAY_MS, seasonDay, dayKey, streamDay, shopTier, shopNextTier, tierTop, backOdds, shopKeyCount, shopKeyHas, MBOX, boxOdds, boxDay, goldOf, ITEM_SLOTS, slotsFor, SLOT_WEIGHT, HASTE_CAP, HIT_CAP, MISS, RINGS, CLOAKS, SKILLS, SKILL_UNLOCKS, skillStat, skillList, activeSkills, autoSkills, drawSkillIcon,
+window.ChatRaidArt = { SLAY_BOSSES, SLAY_IDS, ACH_MOUNT, STABLE_BUFF, STALLS, stallsBought, stallOpen, stallNextBuy, stableOf, stableBuffs, paintHero, tipAura, LEGACY, legacyOf, legacyT, legacyMark, sealTag, founderT, shownPet, gildOn, FOX_PET, FOX_ITEM, FOUNDER_LOOKS, ACH, ACH_BY, ROMAN, TITLES, TITLE_FRAMES, drawTitle, titleKey, achValue, achStep, achTitles, wornTitle, LSETS, LSET_SLOTS, LSET_AT, LSET_COLOR, lsetFor, lsetPieceName, lsetCount, lsetOf, NAMED, NAMED_COLOR, namedType, namedClasses, RAID_SETS, SET_SLOTS, SET_HIT, SET_COLOR, SET_AT, SET_PROC, raidSetFor, setPieceName, setCount, setOf, skillSlots, beats, sellPrice, buyPrice, SHOP_SEASON, SHOP_FREE, SHOP_KEYS, DAY_MS, seasonDay, dayKey, streamDay, shopTier, shopNextTier, tierTop, backOdds, shopKeyCount, shopKeyHas, MBOX, boxOdds, boxDay, goldOf, ITEM_SLOTS, slotsFor, SLOT_WEIGHT, HASTE_CAP, HIT_CAP, MISS, RINGS, CLOAKS, SKILLS, SKILL_UNLOCKS, skillStat, skillList, activeSkills, autoSkills, drawSkillIcon,
   RACES, RACE_KEYS, CLASSES, CLASS_KEYS, SLOTS, SLOT_NAMES, ICONS, RARITY, RARITY_KEYS, MAX_LEVEL, xpNeed, typeLabel, gearPower, itemLevel, heroItemLevel, itemKey, allItems, ownedCopy, itemsFor, itemReq, itemLines, fillTip, STATS, rollStats, itemStats, STAT_K, pct1, mainStat, statLine, statsOf, heroHeight, shade,
   starterName, BODIES, HAIR_STYLES, HAIR_COLORS, BEARDS, EYES, MARKS, DYES, BUILDS, HEIGHTS, FACES, FEATURE, FEATURE_SIZES, ACCESSORIES, ACCENTS, PET_DATA, PET_KINDS, petsOf, petBuff, makePet, SPECIAL_CLASS, SPECIAL_DATA, SPECIAL_KINDS, SPECIAL_RAR, specialsOf, specialBuff, makeSpecial, drawCompanion: (c, it, t, seed, p) => { ctx = c; return drawCompanion(it, t, seed, p); }, HEAD_SIZES, JAWS, EYE_SHAPES, BROWS, NOSES, RAGS, RAG_STYLES, FEET,
   LOOK_FIELDS, defaultLook, lookOf, relook, encodeLook, decodeLook, drawHero, drawCat, drawItem, drawItemIcon, itemIcon, iconEl, mountIcon, mountIconEl, itemAura, hasAura, UNIQUES, MOON_GEAR, MOON_COLOR, LEVI_COLOR, gearFrom, moonGear, MOUNTS, MOUNT_IDS, mountRaise, mountBob, mountLean, drawMount: (c, ...a) => { ctx = c; return drawMount(...a); }, drawMounted, FX, TINTS, BASE_CRIT, CRIT_CAP, CRIT_MULT, CDMG_CAP, ARMOR_CAP, SPEED_CAP, POWER_CAP, SPELL_K, ALTAR_RARITIES, altarOK, ELEMENTALS, ENCH_TIERS, ENCH_ON, ENCHANTS, ENCH_START, enchOf, enchFits, enchParts, enchColor, EFFECTS, EFFECT_KIND, effectOf, WEAPON_NAMES, ARMOR_NAMES, TRINKETS };

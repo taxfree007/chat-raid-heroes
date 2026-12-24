@@ -128,10 +128,12 @@ function act(F) {
     case 'spark': if (rolled(U)) starSpark(F, U); break;   // the Seal of the Waking Star
   }
   if (Math.random() < during(a, 'wind')) { const [d2, c2] = rollHit(a, st, rand(0.8, 1.2)); strike(F, d2, c2, a.spec ? a.spec.name : 'Windfury'); say(F, 'Windfury!', '#8fffe0'); }
+  lsetStep(F, false);
 }
 function healCast(F, st) {   // an automatic heal (nobody to heal on the dummy, but Unique items still roll)
   heal(F, st.dmg * 1.2);
   for (const U of uniquesOf(F.a)) { if (U.proc === 'grove' && rolled(U)) grove(F, st, U); else if (U.proc === 'spark' && rolled(U)) starSpark(F, U); }
+  lsetStep(F, false);
 }
 function starSpark(F, U) {   // the Seal of the Waking Star: every skill 1.5 seconds closer to ready
   const a = F.a; for (let i = 0; a.cd && i < a.cd.length; i++) if (a.cd[i] > 0) a.cd[i] = Math.max(0.01, a.cd[i] - 1.5);
@@ -230,6 +232,16 @@ function useSkill(F, i) {
   skillForm(a, S);
   CAST[S.id](F, a.st, S);
   setProc(F, i);
+  lsetStep(F, true);
+}
+function lsetStep(F, skill) {   // a hero set's 4-piece bonus (lsetStoke and lsetComet in game.js)
+  const a = F.a, L = a.st.lset; if (!L || L.n < 4) return;
+  const LS = A.LSETS[L.id]; if ((L.id === 'cometcaller') !== skill || (L.id === 'packcaller' && a.wolfT > F.b.t)) return;
+  a.lsN = (a.lsN || 0) + 1; if (a.lsN < LS.at) return;
+  a.lsN = 0; say(F, LS.icon + ' ' + LS.proc + '!', LS.col);
+  if (L.id === 'packcaller') { a.wolfT = F.b.t + LS.secs; minion(F, a.st, LS.secs, 1, LS.mult, LS.proc); }
+  else if (skill) for (let i = 0; i < 3; i++) later(F, 0.25 + 0.22 * i, () => { const [dmg, crit] = rollHit(a, a.st, LS.mult); hitBoss(F, dmg, crit, LS.proc); });
+  else later(F, 0.05, () => hit(F, a.st, LS.mult, LS.proc));
 }
 function setProc(F, i) {   // a raid set's 4-piece bonus
   const a = F.a, set = a.st.set; if (!set || set.n < 4) return;

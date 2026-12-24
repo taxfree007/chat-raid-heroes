@@ -291,6 +291,32 @@ function raidSets(box) {   // the raid sets: only a big raid's last boss drops t
     para(box, S.bonus.map((b, i) => `${A.SET_AT[i]} pieces: ${b}`).join(' '), 'btext dim');
   }
 }
+function heroSets(box) {   // the Legendary sets of four
+  const all = Object.keys(A.CLASSES);
+  for (const [id, S] of Object.entries(A.LSETS)) {
+    const who = all.filter(k => A.CLASSES[k].armor === S.armor);
+    box.appendChild(el('h3', 'bsub', `${S.name} · ${whoText(who)}`));
+    const forms = el('div', 'bownforms');
+    for (const slot of A.LSET_SLOTS) forms.appendChild(itemTile({ slot, type: S.armor, rarity: 'legendary', style: S.style, tint: S.tint, fx: S.fx, lset: id }, who[0], A.lsetPieceName(id, slot), '', A.LSET_COLOR));
+    box.appendChild(forms);
+    para(box, S.bonus.map((b, i) => `${A.LSET_AT[i]} pieces: ${b}`).join(' '), 'btext dim');
+  }
+}
+function storied(box, q) {   // the storied items (NAMED), best rarity first; how many were shown
+  let n = 0;
+  for (const r of A.RARITY_KEYS.slice().reverse()) {
+    const list = Object.values(A.NAMED).filter(N => N.rarity === r && (!lootSlot || (lootSlot === N.slot)) && (!q || q.split(/\s+/).every(w => [N.name, r, SLOT_NAME[N.slot], whoText(A.namedClasses(N)), 'storied'].join(' ').toLowerCase().includes(w))));
+    if (!list.length) continue;
+    const h = el('h3', 'bsub', A.RARITY[r].name); h.style.color = A.RARITY[r].color; box.appendChild(h);
+    const forms = el('div', 'bownforms');
+    for (const N of list) {
+      const who = A.namedClasses(N), E = N.eff && A.effectOf({ eff: N.eff, rarity: r }), f = itemTile({ slot: N.slot, type: A.namedType(N), rarity: r, style: N.style, tint: N.tint, fx: N.fx }, who[0], N.name, whoText(who) + (E ? ' · ' + E.E.icon + ' ' + E.E.name : ''), A.RARITY[r].color);
+      f.title = '“' + N.text + '”' + (E ? '\n' + E.E.name + ': ' + E.E.text(E.v) : ''); forms.appendChild(f); n++;
+    }
+    box.appendChild(forms);
+  }
+  return n;
+}
 function moonLoot(box, e) {   // a world boss's own treasures (MOON_GEAR: from tells whose they are; none is Morrowmaw)
   if (!ART || !A.MOON_GEAR) return;
   const forms = el('div', 'bownforms'), all = Object.keys(A.CLASSES);
@@ -354,6 +380,15 @@ function drawLoot(box, q) {
       head.appendChild(tx); row.appendChild(head);
       const items = el('div', 'blitems'); mountCell(items, b); row.appendChild(items); box.appendChild(row); shown++;
     }
+  }
+  if (!q && (!lootSlot || A.LSET_SLOTS.includes(lootSlot))) {
+    const h = el('h2', 'bgrp', 'Hero sets'); h.style.setProperty('--c', A.LSET_COLOR); box.appendChild(h); shown++;
+    para(box, 'Three Legendary sets of four pieces. Hard and Mythic bosses drop one now and then, and the last boss of a medium, long or deep dungeon run half of the time.', 'btext dim');
+    heroSets(box);
+  }
+  if (lootSlot !== 'mount') {
+    const h = el('h2', 'bgrp', 'Storied items'), hold = el('div'); h.style.setProperty('--c', A.NAMED_COLOR);
+    const n = storied(hold, q); if (n) { box.appendChild(h); para(box, 'Found anywhere, now and then, in place of an ordinary item. Every class can use three of each rarity.', 'btext dim'); box.appendChild(hold); shown += n; }
   }
   if (!shown) box.appendChild(el('p', 'dim', 'Nothing by that name. Try a dungeon, a boss or a slot.'));
   const more = el('p', 'btext dim'); more.append('🏆 marks a boss mount: it drops 1% of the times that boss falls, to one hero of the fight who does not have it yet. Every other boss drops random loot of its difficulty. The big raids\' last bosses drop the raid sets, and the Hungering Moon drops treasures of its own: open ');
