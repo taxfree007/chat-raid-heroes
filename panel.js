@@ -1261,7 +1261,7 @@ function shopNo(it, k) {
     const h = heroesOf(k).find(x => !x.on && it.classes.includes(x.d.cls));
     return `A ${A.CLASSES[d.cls].name} can't use this.` + (h ? ` Hero ${h.n + 1}, the ${A.CLASSES[h.d.cls].name}, can: select that hero first.` : '');
   }
-  const own = A.ownedCopy(d, it); if (own && A.itemLevel(own) >= A.itemLevel(it)) return 'This hero already has this item.';
+  const own = A.ownedCopy(d, it); if (own && A.baseLevel(own) >= A.baseLevel(it)) return 'This hero already has this item.';
   if (gold < price) return `It costs ${price} gold and ${me ? 'you have' : d.name + ' has'} ${gold}.`;
   if (shop.bag && (d.bag || []).filter(x => x && x.slot === it.slot).length >= shop.bag) return 'The bag is full for this slot. Sell a spare item first.';
   return '';

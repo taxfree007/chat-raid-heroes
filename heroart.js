@@ -398,9 +398,13 @@ const xpNeed = lvl => { const C = XP_CURVE; return Math.round((C.first + C.step 
 const gearPower = d => SLOTS.reduce((p, s) => p + (d.gear[s] ? d.gear[s].power : 0), 0);
 // An item's level is its strength before the slot's share is taken: a ring carries half of what a chest piece does,
 // but both can be level 50. Items made before levels were stored get theirs worked back from their power.
+// An enchant adds a little on top (ENCH_TIERS lvl). baseLevel is the item's own, without its enchant: for comparing copies of
+// an item, for what the altar gives back and for how strong a Hard boss gets, so that enchanting never works against a hero.
 // A hero's item level is the levels of everything it wears added up.
-const itemLevel = it => (it ? it.ilvl || Math.max(1, Math.round((it.power || 0) / (SLOT_WEIGHT[it.slot] || 1))) : 0);
+const baseLevel = it => (it ? it.ilvl || Math.max(1, Math.round((it.power || 0) / (SLOT_WEIGHT[it.slot] || 1))) : 0);
+const itemLevel = it => { const E = enchOf(it); return baseLevel(it) + (E ? ENCH_TIERS[E.tier].lvl : 0); };
 const heroItemLevel = d => SLOTS.reduce((p, s) => p + itemLevel(d.gear && d.gear[s]), 0);
+const heroBaseLevel = d => SLOTS.reduce((p, s) => p + baseLevel(d.gear && d.gear[s]), 0);
 // A hero keeps every item it wins: what it wears is in d.gear, the rest in d.bag. Two items are the same item when
 // their name, kind, rarity and element all match, and a hero holds only one of each.
 const itemKey = it => [it.slot, it.type, it.rarity, it.name, it.fx || ''].join('|');
@@ -1144,7 +1148,7 @@ const ELEMENTALS = {
   arcane: { name: 'Arcane', color: FX.arcane }, venom: { name: 'Venom', color: FX.venom }, thunder: { name: 'Thunder', color: FX.thunder }, blood: { name: 'Blood', color: FX.blood },
   starheart: { name: 'Starheart', color: '#ffd84a', rare: true }, voidheart: { name: 'Voidheart', color: '#8f5cff', rare: true },
 };
-const ENCH_TIERS = { minor: { name: 'Minor', color: '#1eff00' }, greater: { name: 'Greater', color: '#4aa3ff' }, legendary: { name: 'Legendary', color: '#ff8000' } };
+const ENCH_TIERS = { minor: { name: 'Minor', color: '#1eff00', lvl: 2 }, greater: { name: 'Greater', color: '#4aa3ff', lvl: 3 }, legendary: { name: 'Legendary', color: '#ff8000', lvl: 5 } };   // lvl: item levels it adds to its item
 const ENCH_ON = { weapon: { name: 'Weapon', slots: ['weapon'] }, armor: { name: 'Armour', slots: ['head', 'shoulders', 'chest', 'legs', 'back', 'gloves', 'belt'] }, jewel: { name: 'Ring or trinket', slots: ['ring', 'trinket'] } };
 const ENCHANTS = {
   emberglow: { name: 'Emberglow', tier: 'minor', el: 'fire', on: 'weapon', fx: { cdmg: 10 }, cost: { fire: 4 } },
@@ -1183,6 +1187,7 @@ function enchParts(E, cls) {   // what it does, in words: ['+2% Crit Damage', ..
   if (f.haste) out.push(`+${f.haste}% Haste`);
   if (f.hit) out.push(`+${f.hit}% Hit`);
   if (f.armor) out.push(`+${f.armor}% Armour`);
+  out.push(`+${ENCH_TIERS[E.tier].lvl} Item Level`);
   return out;
 }
 // item.tint picks an accent: trims, plumes, sashes and grips (TINTS), and the gems of rare and epic items (GEMS)
@@ -6099,7 +6104,7 @@ function tipAura(cv, tip, it, ts) {
 }
 
 window.ChatRaidArt = { SLAY_BOSSES, SLAY_IDS, ACH_MOUNT, STABLE_BUFF, STALLS, stallsBought, stallOpen, stallNextBuy, stableOf, stableBuffs, paintHero, tipAura, LEGACY, legacyOf, legacyT, legacyMark, sealTag, founderT, shownPet, gildOn, FOX_PET, FOX_ITEM, FOUNDER_LOOKS, ACH, ACH_BY, ROMAN, TITLES, TITLE_FRAMES, drawTitle, titleKey, achValue, achStep, achTitles, wornTitle, LSETS, LSET_SLOTS, LSET_AT, LSET_COLOR, lsetFor, lsetPieceName, lsetCount, lsetOf, NAMED, NAMED_COLOR, namedType, namedClasses, RAID_SETS, SET_SLOTS, SET_HIT, SET_COLOR, SET_AT, SET_PROC, raidSetFor, setPieceName, setCount, setOf, skillSlots, beats, sellPrice, buyPrice, SHOP_SEASON, SHOP_FREE, SHOP_KEYS, DAY_MS, seasonDay, dayKey, streamDay, shopTier, shopNextTier, tierTop, backOdds, shopKeyCount, shopKeyHas, MBOX, boxOdds, boxDay, goldOf, ITEM_SLOTS, slotsFor, SLOT_WEIGHT, HASTE_CAP, HIT_CAP, MISS, RINGS, CLOAKS, SKILLS, SKILL_UNLOCKS, skillStat, skillList, activeSkills, autoSkills, drawSkillIcon,
-  RACES, RACE_KEYS, CLASSES, CLASS_KEYS, SLOTS, SLOT_NAMES, ICONS, RARITY, RARITY_KEYS, MAX_LEVEL, xpNeed, typeLabel, gearPower, itemLevel, heroItemLevel, itemKey, allItems, ownedCopy, itemsFor, itemReq, itemLines, fillTip, STATS, rollStats, itemStats, STAT_K, pct1, mainStat, statLine, statsOf, heroHeight, shade,
+  RACES, RACE_KEYS, CLASSES, CLASS_KEYS, SLOTS, SLOT_NAMES, ICONS, RARITY, RARITY_KEYS, MAX_LEVEL, xpNeed, typeLabel, gearPower, itemLevel, heroItemLevel, baseLevel, heroBaseLevel, itemKey, allItems, ownedCopy, itemsFor, itemReq, itemLines, fillTip, STATS, rollStats, itemStats, STAT_K, pct1, mainStat, statLine, statsOf, heroHeight, shade,
   starterName, BODIES, HAIR_STYLES, HAIR_COLORS, BEARDS, EYES, MARKS, DYES, BUILDS, HEIGHTS, FACES, FEATURE, FEATURE_SIZES, ACCESSORIES, ACCENTS, PET_DATA, PET_KINDS, petsOf, petBuff, makePet, SPECIAL_CLASS, SPECIAL_DATA, SPECIAL_KINDS, SPECIAL_RAR, specialsOf, specialBuff, makeSpecial, drawCompanion: (c, it, t, seed, p) => { ctx = c; return drawCompanion(it, t, seed, p); }, HEAD_SIZES, JAWS, EYE_SHAPES, BROWS, NOSES, RAGS, RAG_STYLES, FEET,
   LOOK_FIELDS, defaultLook, lookOf, relook, encodeLook, decodeLook, drawHero, drawCat, drawItem, drawItemIcon, itemIcon, iconEl, mountIcon, mountIconEl, itemAura, hasAura, UNIQUES, MOON_GEAR, MOON_COLOR, LEVI_COLOR, gearFrom, moonGear, MOUNTS, MOUNT_IDS, mountRaise, mountBob, mountLean, drawMount: (c, ...a) => { ctx = c; return drawMount(...a); }, drawMounted, FX, TINTS, BASE_CRIT, CRIT_CAP, CRIT_MULT, CDMG_CAP, ARMOR_CAP, SPEED_CAP, POWER_CAP, SPELL_K, ALTAR_RARITIES, altarOK, ALTAR_UP, ALTAR_CORRUPT, CORRUPT, CORRUPT_LVL, CORRUPT_COLOR, corruptOf, corrupts, ELEMENTALS, ENCH_TIERS, ENCH_ON, ENCHANTS, ENCH_START, enchOf, enchFits, enchParts, enchColor, EFFECTS, EFFECT_KIND, effectOf, WEAPON_NAMES, ARMOR_NAMES, TRINKETS };
 })();
