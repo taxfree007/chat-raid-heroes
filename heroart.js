@@ -353,6 +353,30 @@ const skillSlots = d => { const s = setOf(d); return s && s.n >= 6 ? 3 : 2; };  
 // sacrificeCmd). These can go on it: gear from Uncommon to Mythic, but no Unique, raid set piece, moon item, pet or special item.
 const ALTAR_RARITIES = ['uncommon', 'rare', 'epic', 'legendary', 'mythic'];
 const altarOK = it => !!it && ALTAR_RARITIES.includes(it.rarity) && it.slot !== 'pet' && it.slot !== 'special' && !it.set && !it.lset && !it.moon && !it.unique;
+// What the altar gives back (Season 1). ALTAR_UP % of the time the new item is one rarity higher than the three given up. Mythic is
+// as high as it goes: the altar never makes a Unique. In a roll of its own, so with luck both, ALTAR_CORRUPT % of the time the item
+// comes out corrupted: its item level is CORRUPT_LVL times as high (its main stat and Stamina with it) and it carries one of the
+// effects in CORRUPT, picked at random (it.corrupt). v: the numbers by rarity, Uncommon to Mythic, as in EFFECTS. Four are stats
+// with a price (own: what v is, price: what it costs, in %; statsOf adds them, past the caps); the other four happen in fights
+// (game.js: effStrike, effHurt, gravePact). Two of the same do not add up: the best counts. A corrupted item can have an effect of
+// its own and an enchant as well.
+const ALTAR_UP = 15, ALTAR_CORRUPT = 15, CORRUPT_LVL = 1.1, CORRUPT_COLOR = '#b8f02e';
+const CORRUPT = {
+  blood:    { name: 'Blood Price', icon: '🩸', v: [3, 4, 5, 6, 8], own: 'dmg', price: { hp: 4 }, text: v => `You do ${v}% more damage and healing, but have 4% less health.` },
+  whispers: { name: 'Maddening Whispers', icon: '👂', v: [2, 3, 4, 5, 6], own: 'haste', price: { armor: 2 }, text: v => `+${v}% Haste, past the cap, but you take 2% more damage.` },
+  gaze:     { name: 'Hollow Gaze', icon: '👁️', v: [2, 2.5, 3, 4, 5], own: 'crit', price: { hp: 3 }, text: v => `+${v}% Crit, past the cap, but you have 3% less health.` },
+  flesh:    { name: 'Twisted Flesh', icon: '🫀', v: [4, 5, 6, 8, 10], own: 'hp', price: { dmg: 2 }, text: v => `You have ${v}% more health, but do 2% less damage and healing.` },
+  maw:      { name: 'Hungering Maw', icon: '🦷', v: [3, 4, 5, 6, 8], text: v => `${v}% chance on an attack or heal that a maw bites the boss for 150% of your damage and heals you for half of that.` },
+  doom:     { name: 'Creeping Doom', icon: '💀', v: [4, 5, 6, 8, 10], text: v => `${v}% chance on an attack or heal to doom the boss: 25% of your damage each second for 5 seconds.` },
+  tendrils: { name: 'Grasping Tendrils', icon: '🐙', v: [6, 8, 10, 12, 15], text: v => `${v}% chance when you are hit that tendrils seize the boss: its swings do 25% less for 4 seconds.` },
+  pact:     { name: 'Grave Pact', icon: '⚰️', v: [15, 20, 25, 30, 40], text: v => `Once a fight, ${v}% chance to rise again with 30% health when you would fall.` },
+};
+const corruptOf = it => { const C = it && it.corrupt && CORRUPT[it.corrupt], i = C && EFFECT_RAR[it.rarity]; return C && i != null ? { id: it.corrupt, C, v: C.v[i] } : null; };
+function corrupts(d) {   // id → value of every corruption a hero wears
+  const out = {}, g = d && d.gear; if (!g) return out;
+  for (const s in g) { const c = corruptOf(g[s]); if (c && !(out[c.id] >= c.v)) out[c.id] = c.v; }
+  return out;
+}
 // A hero set piece (lset) goes on by its power like anything else, but also over any item up to Legendary when the hero already
 // wears a piece of its set; and while two or more are worn, no ordinary item takes a piece's place. d: the hero.
 const beats = (old, it, d) => {
@@ -436,6 +460,7 @@ function statLine(it, cls, short) {
   if (g.armor) out.push(`+${g.armor}% Armour`);
   const E = enchOf(it); if (E) out.push(short ? '✦ ' + E.name : `✦ ${E.name} (${enchParts(E, cls).join(', ')})`);
   const EF = effectOf(it); if (EF) out.push(short ? EF.E.icon + ' ' + EF.E.name : `${EF.E.icon} ${EF.E.name}: ${EF.E.text(EF.v)}`);
+  const CO = corruptOf(it); if (CO) out.push(short ? CO.C.icon + ' ' + CO.C.name : `${CO.C.icon} Corrupted, ${CO.C.name}: ${CO.C.text(CO.v)}`);
   return out.join(short ? ' ' : ' · ');
 }
 const sellPrice = it => ((it && RARITY[it.rarity] && RARITY[it.rarity].gold) || 1) * (it && it.slot === 'pet' ? 2 : it && it.slot === 'special' ? 3 : 1);   // pets are rarer, so worth twice as much, and special items three times
@@ -515,6 +540,7 @@ function itemLines(it, cls, level, d) {
   }
   const U = it.rarity === 'unique' && UNIQUES[it.unique]; if (U) out.push({ k: 'unique', text: 'Unique: ' + U.text(U.chance), color: R.color });
   const EF = effectOf(it); if (EF) out.push({ k: 'unique', text: `${EF.E.icon} ${EF.E.name}: ${EF.E.text(EF.v)}`, color: FX[EF.E.fx] });
+  const CO = corruptOf(it); if (CO) out.push({ k: 'unique', text: `${CO.C.icon} Corrupted, ${CO.C.name}: ${CO.C.text(CO.v)}`, color: CORRUPT_COLOR });
   const MG = moonGear(it), GF = gearFrom(MG); if (MG && MG.proc) out.push({ k: 'unique', text: GF.word + ': ' + MG.text(MG.chance), color: GF.color });
   if (MG) out.push({ k: 'fx', text: `Only ${GF.who} drops it.`, color: GF.color });
   const LS = it.lset && LSETS[it.lset];
@@ -566,7 +592,10 @@ function statsOf(d, noPet, owner) {
   const spellPow = K.stat === 'int'; power = pct1(Math.min(POWER_CAP * SPELL_K, power));
   crit = pct1(crit + (over.crit || 0)); haste = pct1(haste + (over.haste || 0)); cdmg = pct1(cdmg + (over.cdmg || 0)); armor = pct1(armor + (over.armor || 0)); speed = pct1(speed + (over.speed || 0)); power = pct1(power + (over.power || 0));
   main *= 1 + ((en.main || 0) + (over.main || 0)) / 100; const hpUp = 1 + ((en.hp || 0) + (over.hp || 0)) / 100;
-  return { sta: Math.round(sta), main: Math.round(main), gearShare: sta > 0 ? staGear / sta : 0, stat: K.stat, pet, spec, set, lset, hp: Math.round(sta * STAT_K * 10 * (1 + up('hp') / 100) * (1 + (T.hp || 0) / 100) * (1 + (T4.hp || 0) / 100) * (1 + (stb.hp || 0) / 100) * hpUp), dmg: Math.round(main * STAT_K), spell: spellPow ? 1 + power / 100 : 1, attack: spellPow ? 1 : 1 + power / 100, powerPct: power, powerName: powerName(K.stat), critPct: crit, crit: crit / 100, hastePct: haste, haste: haste / 100, speedPct: speed, speed: speed / 100, speedName: speedName(K.stat),
+  const co = { dmg: 0, hp: 0, crit: 0, haste: 0, armor: 0 };   // corrupted items: past the caps, and not in the boss's sizing
+  if (!noPet) { const X = corrupts(d); for (const id in X) { const C = CORRUPT[id]; if (!C.own) continue; co[C.own] += X[id]; for (const k in C.price) co[k] -= C.price[k]; } }
+  crit = pct1(crit + co.crit); haste = pct1(haste + co.haste); armor = pct1(armor + co.armor); main *= 1 + co.dmg / 100;
+  return { sta: Math.round(sta), main: Math.round(main), gearShare: sta > 0 ? staGear / sta : 0, stat: K.stat, pet, spec, set, lset, hp: Math.round(sta * STAT_K * 10 * (1 + up('hp') / 100) * (1 + (T.hp || 0) / 100) * (1 + (T4.hp || 0) / 100) * (1 + (stb.hp || 0) / 100) * hpUp * (1 + co.hp / 100)), dmg: Math.round(main * STAT_K), spell: spellPow ? 1 + power / 100 : 1, attack: spellPow ? 1 : 1 + power / 100, powerPct: power, powerName: powerName(K.stat), critPct: crit, crit: crit / 100, hastePct: haste, haste: haste / 100, speedPct: speed, speed: speed / 100, speedName: speedName(K.stat),
     critMult: CRIT_MULT + cdmg / 100, critDmgPct: pct1(CRIT_MULT * 100 + cdmg), armorPct: armor, armor: armor / 100, hitPct: hit };   // critMult: what a critical hit multiplies damage by
 }
 const heroHeight = d => { const L = lookOf(d); return 46 * RACES[d.race].h * HEIGHTS[L.height][1] + RACES[d.race].head * 2 * HEAD_SIZES[L.head][1]; };
@@ -4945,10 +4974,19 @@ const ICON = (() => {
     const c = cv.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(ic, 0, 0, n, n); return cv;
   }
   const made = new Map();
+  function rot(cv) {   // a corrupted item: dark veins with a sickly glow creep in from the corners of its icon
+    const c = cv.getContext('2d'), n = cv.width; c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.scale(n / 100, n / 100); c.lineCap = c.lineJoin = 'round';
+    const veins = [[7, 93, 20, 84, 24, 70, 36, 63], [20, 84, 34, 82, 42, 88], [93, 7, 81, 15, 77, 30, 65, 36], [81, 15, 67, 14, 58, 9], [93, 93, 84, 82, 72, 80, 66, 70], [84, 82, 86, 68, 92, 60], [7, 40, 15, 46, 14, 57]];
+    for (const [col, w, blur] of [['#16240a', 5, 0], [CORRUPT_COLOR, 1.8, 5]]) {
+      c.strokeStyle = col; c.lineWidth = w; c.shadowColor = CORRUPT_COLOR; c.shadowBlur = blur * n / 100;
+      for (const p of veins) { c.beginPath(); c.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); c.stroke(); }
+    }
+    c.restore();
+  }
   function itemIcon(it, cls) {
-    const key = [it.slot, it.type, it.rarity, it.style, it.tint, it.fx, cls].join('|');
+    const key = [it.slot, it.type, it.rarity, it.style, it.tint, it.fx, cls, it.corrupt ? 'c' : ''].join('|');
     let cv = made.get(key);
-    if (!cv) { if (made.size > 400) made.clear(); cv = make(it, cls); made.set(key, cv); }
+    if (!cv) { if (made.size > 400) made.clear(); cv = make(it, cls); if (it.corrupt) rot(cv); made.set(key, cv); }
     return cv;
   }
   // the icon in a box w × h (a square as big as fits, in the middle); bare: without the Unique or Mythic aura
@@ -6063,5 +6101,5 @@ function tipAura(cv, tip, it, ts) {
 window.ChatRaidArt = { SLAY_BOSSES, SLAY_IDS, ACH_MOUNT, STABLE_BUFF, STALLS, stallsBought, stallOpen, stallNextBuy, stableOf, stableBuffs, paintHero, tipAura, LEGACY, legacyOf, legacyT, legacyMark, sealTag, founderT, shownPet, gildOn, FOX_PET, FOX_ITEM, FOUNDER_LOOKS, ACH, ACH_BY, ROMAN, TITLES, TITLE_FRAMES, drawTitle, titleKey, achValue, achStep, achTitles, wornTitle, LSETS, LSET_SLOTS, LSET_AT, LSET_COLOR, lsetFor, lsetPieceName, lsetCount, lsetOf, NAMED, NAMED_COLOR, namedType, namedClasses, RAID_SETS, SET_SLOTS, SET_HIT, SET_COLOR, SET_AT, SET_PROC, raidSetFor, setPieceName, setCount, setOf, skillSlots, beats, sellPrice, buyPrice, SHOP_SEASON, SHOP_FREE, SHOP_KEYS, DAY_MS, seasonDay, dayKey, streamDay, shopTier, shopNextTier, tierTop, backOdds, shopKeyCount, shopKeyHas, MBOX, boxOdds, boxDay, goldOf, ITEM_SLOTS, slotsFor, SLOT_WEIGHT, HASTE_CAP, HIT_CAP, MISS, RINGS, CLOAKS, SKILLS, SKILL_UNLOCKS, skillStat, skillList, activeSkills, autoSkills, drawSkillIcon,
   RACES, RACE_KEYS, CLASSES, CLASS_KEYS, SLOTS, SLOT_NAMES, ICONS, RARITY, RARITY_KEYS, MAX_LEVEL, xpNeed, typeLabel, gearPower, itemLevel, heroItemLevel, itemKey, allItems, ownedCopy, itemsFor, itemReq, itemLines, fillTip, STATS, rollStats, itemStats, STAT_K, pct1, mainStat, statLine, statsOf, heroHeight, shade,
   starterName, BODIES, HAIR_STYLES, HAIR_COLORS, BEARDS, EYES, MARKS, DYES, BUILDS, HEIGHTS, FACES, FEATURE, FEATURE_SIZES, ACCESSORIES, ACCENTS, PET_DATA, PET_KINDS, petsOf, petBuff, makePet, SPECIAL_CLASS, SPECIAL_DATA, SPECIAL_KINDS, SPECIAL_RAR, specialsOf, specialBuff, makeSpecial, drawCompanion: (c, it, t, seed, p) => { ctx = c; return drawCompanion(it, t, seed, p); }, HEAD_SIZES, JAWS, EYE_SHAPES, BROWS, NOSES, RAGS, RAG_STYLES, FEET,
-  LOOK_FIELDS, defaultLook, lookOf, relook, encodeLook, decodeLook, drawHero, drawCat, drawItem, drawItemIcon, itemIcon, iconEl, mountIcon, mountIconEl, itemAura, hasAura, UNIQUES, MOON_GEAR, MOON_COLOR, LEVI_COLOR, gearFrom, moonGear, MOUNTS, MOUNT_IDS, mountRaise, mountBob, mountLean, drawMount: (c, ...a) => { ctx = c; return drawMount(...a); }, drawMounted, FX, TINTS, BASE_CRIT, CRIT_CAP, CRIT_MULT, CDMG_CAP, ARMOR_CAP, SPEED_CAP, POWER_CAP, SPELL_K, ALTAR_RARITIES, altarOK, ELEMENTALS, ENCH_TIERS, ENCH_ON, ENCHANTS, ENCH_START, enchOf, enchFits, enchParts, enchColor, EFFECTS, EFFECT_KIND, effectOf, WEAPON_NAMES, ARMOR_NAMES, TRINKETS };
+  LOOK_FIELDS, defaultLook, lookOf, relook, encodeLook, decodeLook, drawHero, drawCat, drawItem, drawItemIcon, itemIcon, iconEl, mountIcon, mountIconEl, itemAura, hasAura, UNIQUES, MOON_GEAR, MOON_COLOR, LEVI_COLOR, gearFrom, moonGear, MOUNTS, MOUNT_IDS, mountRaise, mountBob, mountLean, drawMount: (c, ...a) => { ctx = c; return drawMount(...a); }, drawMounted, FX, TINTS, BASE_CRIT, CRIT_CAP, CRIT_MULT, CDMG_CAP, ARMOR_CAP, SPEED_CAP, POWER_CAP, SPELL_K, ALTAR_RARITIES, altarOK, ALTAR_UP, ALTAR_CORRUPT, CORRUPT, CORRUPT_LVL, CORRUPT_COLOR, corruptOf, corrupts, ELEMENTALS, ENCH_TIERS, ENCH_ON, ENCHANTS, ENCH_START, enchOf, enchFits, enchParts, enchColor, EFFECTS, EFFECT_KIND, effectOf, WEAPON_NAMES, ARMOR_NAMES, TRINKETS };
 })();

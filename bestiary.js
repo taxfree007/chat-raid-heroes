@@ -390,6 +390,11 @@ function drawLoot(box, q) {
     const h = el('h2', 'bgrp', 'Storied items'), hold = el('div'); h.style.setProperty('--c', A.NAMED_COLOR);
     const n = storied(hold, q); if (n) { box.appendChild(h); para(box, 'Found anywhere, now and then, in place of an ordinary item. Every class can use three of each rarity.', 'btext dim'); box.appendChild(hold); shown += n; }
   }
+  if (!q && !lootSlot) {
+    const h = el('h2', 'bgrp', 'Corrupted items'), r = v => (v[0] === v[4] ? v[0] : `${v[0]} to ${v[4]}`); h.style.setProperty('--c', A.CORRUPT_COLOR); box.appendChild(h);
+    para(box, `Only the altar makes them. Three items burnt on it give one back: ${A.ALTAR_UP}% of the time a rarity higher, and ${A.ALTAR_CORRUPT}% of the time corrupted, with a higher item level and one of these at random. With luck it is both. The numbers grow with the rarity, Uncommon to Mythic.`, 'btext dim');
+    for (const C of Object.values(A.CORRUPT)) para(box, `${C.icon} ${C.name}: ${C.text(r(C.v))}`, 'btext');
+  }
   if (!shown) box.appendChild(el('p', 'dim', 'Nothing by that name. Try a dungeon, a boss or a slot.'));
   const more = el('p', 'btext dim'); more.append('🏆 marks a boss mount: it drops 1% of the times that boss falls, to one hero of the fight who does not have it yet. Every other boss drops random loot of its difficulty. The big raids\' last bosses drop the raid sets, and the Hungering Moon drops treasures of its own: open ');
   for (const [i, id] of ['dravaxis', 'vaelsorrow', 'morrowmaw'].entries()) {

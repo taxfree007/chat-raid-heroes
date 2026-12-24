@@ -2400,7 +2400,7 @@ function duelList() {
 }
 // ───────────────────────── the altar (Sacrifice tab) ─────────────────────────
 // Season 1. Three spare items of one rarity from one hero's bag go on the altar, and !sacrifice burns them in the
-// game, which gives that hero one random item of that rarity for its class (game.js sacrificeCmd; what may go on the
+// game, which gives that hero one random item for its class, of that rarity or one higher, now and then corrupted (game.js sacrificeCmd; what may go on the
 // altar: A.altarOK). The page plays the ritual: the offerings catch fire and spiral into an ember, which glows until
 // the new item (marked with rite) turns up in the data; then it bursts and the item rises in a beam of its rarity's
 // colour. A viewer who is not logged in copies the command instead, and the page plays it all once the item turns up.
@@ -2433,11 +2433,14 @@ const altHero = () => heroesOf(alt.login).find(x => x.n === alt.n) || null;
 const altSpare = h => (h && Array.isArray(h.d.bag) ? h.d.bag.filter(A.altarOK) : []);
 const altAll = h => (h ? [...(h.d.bag || []), ...Object.values(h.d.gear || {})].filter(x => x && x.id) : []);
 const altPicked = h => alt.picks.map(id => altSpare(h).find(x => x.id === id)).filter(Boolean);
+const altColor = it => (it.corrupt ? A.CORRUPT_COLOR : A.RARITY[it.rarity].color);   // a corrupted item comes out in its own light
+const altUp = it => alt.items.length > 0 && A.RARITY_KEYS.indexOf(it.rarity) > A.RARITY_KEYS.indexOf(alt.items[0].it.rarity);   // it went up a rarity
 function altPhase(p) {
   alt.phase = p; alt.t0 = performance.now();
-  if (p === 'reveal') { altFlash(1, 700); alt.shake = 12; altBurst(ALT.cx, ALT.orb, A.RARITY[alt.found.it.rarity].color, 90, 420); altBurst(ALT.cx, ALT.orb, '#ffffff', 40, 300); }
+  if (p === 'reveal') { altFlash(1, 700); alt.shake = 12; altBurst(ALT.cx, ALT.orb, altColor(alt.found.it), 90, 420); altBurst(ALT.cx, ALT.orb, '#ffffff', 40, 300); }
   altCaption(); altCtl();
 }
+$('altarodds').textContent = `${A.ALTAR_UP}% chance to go up a rarity, as far as Mythic. ${A.ALTAR_CORRUPT}% chance to come out corrupted: a higher item level and a random dark effect. With luck, both.`;
 function drawAltar() {
   const k = altWho();
   if (k !== alt.login && !altBusy()) { alt.login = k; alt.n = -1; alt.picks = []; }
@@ -2505,6 +2508,9 @@ function altCaption() {
   if ((P === 'reveal' || P === 'done') && alt.found) {
     const it = alt.found.it, R = A.RARITY[it.rarity];
     line(`${it.icon || A.ICONS[it.slot]} ${it.name}`, true, R.color);
+    const CO = A.corruptOf(it);
+    if (altUp(it)) line(`Up a rarity: ${R.name}!`, false, R.color);
+    if (CO) line(`${CO.C.icon} Corrupted, ${CO.C.name}: ${CO.C.text(CO.v)}`, false, A.CORRUPT_COLOR);
     return;
   }
   if (P === 'watch') return line('Waiting for your !sacrifice in chat…');
@@ -2576,7 +2582,7 @@ function altTick(ts) {
   e = (ts - alt.t0) / 1000;
   const P = alt.phase, h = altHero();
   const offer = ['watch', 'burn'].includes(P) ? alt.items : P === 'idle' && h ? altPicked(h).map(it => ({ it, cls: h.d.cls })) : [];
-  const rc = alt.found ? A.RARITY[alt.found.it.rarity].color : offer[0] ? A.RARITY[offer[0].it.rarity].color : '#ff7a2a';
+  const rc = alt.found ? altColor(alt.found.it) : offer[0] ? A.RARITY[offer[0].it.rarity].color : '#ff7a2a';
   const bp = P === 'burn' ? Math.min(1, e / ALT.burn) : 0;   // how far the burning is
   const want = P === 'burn' ? 0.6 + bp : P === 'wait' ? 1.1 : P === 'reveal' ? 0.9 : P === 'done' ? 0.5 : offer.length === 3 ? 0.45 : 0.15 + offer.length * 0.08;
   alt.heat += (want - alt.heat) * Math.min(1, dt * 3);
@@ -3392,7 +3398,7 @@ function altSay() {
   const h = altHero(), P = alt.phase, picked = altPicked(h), R = picked[0] && A.RARITY[picked[0].rarity];
   let s = ALT_TALK[Math.floor(Date.now() / 12000) % ALT_TALK.length];
   if (!h) s = 'Who goes there? Find your hero first, or log in with Twitch.';
-  else if ((P === 'reveal' || P === 'done') && alt.found) s = `${A.RARITY[alt.found.it.rarity].name}! The fire smiles on you.`;
+  else if ((P === 'reveal' || P === 'done') && alt.found) s = alt.found.it.corrupt && altUp(alt.found.it) ? `${A.RARITY[alt.found.it.rarity].name}! And something came back with it…` : alt.found.it.corrupt ? 'That… was not me. Something else is in the fire.' : altUp(alt.found.it) ? `${A.RARITY[alt.found.it.rarity].name}! The fire has raised it up!` : 'From ash, a new blade. Or boots. Usually boots.';
   else if (P === 'watch') s = 'Say the word in chat, and the fire will hear you.';
   else if (P === 'burn') s = 'Burn… burn…';
   else if (P === 'wait') s = 'The flames are forging something. Patience.';
