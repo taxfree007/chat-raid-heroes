@@ -43,8 +43,8 @@ async function load() {
   const j = await r.json(); chars = {};
   for (const k of Object.keys(j.chars || {})) if (valid(j.chars[k])) { chars[k.toLowerCase()] = j.chars[k]; A.legacyMark(k, j.chars[k]); }   // the beta's founders have the Founder title
   updated = +j.updated || 0;
-  P = Object.keys(chars).map(k => { const c = chars[k]; return { k, c, steps: A.ACH.reduce((p, X) => p + A.achStep(X, A.achValue(c, X)), 0), titles: A.achTitles(c) }; });
-  reach = {}; for (const X of A.ACH) reach[X.id] = X.steps.map((n, i) => P.filter(p => A.achStep(X, A.achValue(p.c, X)) > i).length);
+  P = Object.keys(chars).map(k => { const c = chars[k]; return { k, c, steps: A.ACH.reduce((p, X) => p + A.achStep(X, A.achValue(c, X), c), 0), titles: A.achTitles(c) }; });
+  reach = {}; for (const X of A.ACH) reach[X.id] = X.steps.map((n, i) => P.filter(p => A.achStep(X, A.achValue(p.c, X), p.c) > i).length);
   holders = {}; for (const T of Object.values(A.TITLES)) holders[T.key] = P.filter(p => p.titles.some(t => t.key === T.key));
 }
 const ALL_STEPS = A.ACH.reduce((p, X) => p + X.steps.length, 0);
@@ -84,8 +84,8 @@ function shine(ts) {
   requestAnimationFrame(shine);
 }
 // A medal: tier 0 not started, 1 to 3 the step reached, 4 every step; p: how far to the next step, in %
-function medal(X, v) {
-  const s = A.achStep(X, v), len = X.steps.length, top = s >= len, next = X.steps[s], prev = s ? X.steps[s - 1] : 0;
+function medal(X, v, c) {
+  const s = A.achStep(X, v, c), len = X.steps.length, top = s >= len, next = X.steps[s], prev = s ? X.steps[s - 1] : 0;
   const m = el('div', 'medal m' + (top ? 4 : s)); m.setAttribute('aria-hidden', 'true');
   m.style.setProperty('--p', top ? 100 : Math.round(Math.max(0, Math.min(1, (v - prev) / (next - prev))) * 100));
   m.append(el('span', '', ICON[X.id] || '🏅'), el('i', '', A.ROMAN[s] || ''));
@@ -114,9 +114,9 @@ function drawMe() {
   } else head.appendChild(el('p', 'dim', text ? `No player named "${text}" this season yet. Every achievement is shown below with what it takes.` : 'Type your Twitch name to see how far you are. Every achievement is shown below with what it takes.'));
   box.textContent = '';
   for (const X of A.ACH) {
-    const v = c ? A.achValue(c, X) : 0, s = A.achStep(X, v), len = X.steps.length, next = X.steps[s];
+    const v = c ? A.achValue(c, X) : 0, s = A.achStep(X, v, c), len = X.steps.length, next = X.steps[s];
     const b = el('button', 'mtile' + (s >= len ? ' max' : '')); b.type = 'button';
-    b.append(medal(X, v), el('b', '', X.name));
+    b.append(medal(X, v, c), el('b', '', X.name));
     const pips = el('span', 'pips'); for (let i = 1; i <= len; i++) pips.appendChild(el('i', i <= s ? 'on' : '', A.ROMAN[i])); b.appendChild(pips);
     b.appendChild(el('small', '', !c ? `${achNum(X.steps[0])} ${X.text} for step I` : next ? `${achNum(v)} / ${achNum(next)} ${X.text}` : `${achNum(v)} ${X.text}`));
     const nt = Object.keys(X.titles).map(Number).find(i => i > s);   // the next title it gives
@@ -187,12 +187,12 @@ function drawTop() {
 function sheet(title) { $('astitle').textContent = title; const b = $('asbody'); b.textContent = ''; return b; }
 function show() { const d = $('asheet'); if (!d.open) d.showModal(); d.scrollTop = 0; }
 function openAch(X, k) {
-  const c = k && chars[k], v = c ? A.achValue(c, X) : 0, s = A.achStep(X, v), body = sheet(X.name), n = P.length;
+  const c = k && chars[k], v = c ? A.achValue(c, X) : 0, s = A.achStep(X, v, c), body = sheet(X.name), n = P.length;
   const top = el('div', 'stop'), info = el('div');
   info.appendChild(el('div', 'sname', X.name));
   info.appendChild(el('p', 'dim', c ? `${c.name}: ${achNum(v)} ${X.text} · step ${s} of ${X.steps.length}` : `Counts ${X.text}, all of a player's heroes together.`));
   if (X.level) info.appendChild(el('p', 'dim', `A hero counts once it reaches level ${X.level}.`));
-  top.append(medal(X, v), info); body.appendChild(top);
+  top.append(medal(X, v, c), info); body.appendChild(top);
   body.appendChild(el('h3', 'sh', 'The steps'));
   const lad = el('div', 'ladder');
   X.steps.forEach((need, i) => {
@@ -200,7 +200,7 @@ function openAch(X, k) {
     if (X.titles[i + 1]) { const T = A.TITLES[A.titleKey(X.titles[i + 1])]; if (T) { w.appendChild(el('br')); w.appendChild(tag(T)); } }
     const MM = X.mounts && A.MOUNTS[X.mounts[i + 1]]; if (MM) { w.appendChild(el('br')); w.appendChild(el('span', 'amount', `🐎 ${MM.name}, a mount`)); }
     r.append(el('span', 'rn', A.ROMAN[i + 1]), w, el('span', 'rh', reach[X.id][i] ? `${fmt(reach[X.id][i])} of ${fmt(n)} players` : 'No one yet'));
-    if (c) { const bar = el('div', 'rbar'), f = el('i'); f.style.width = Math.min(100, v / need * 100) + '%'; bar.appendChild(f); r.appendChild(bar); }
+    if (c) { const bar = el('div', 'rbar'), f = el('i'); f.style.width = (s > i ? 100 : Math.min(100, v / need * 100)) + '%'; bar.appendChild(f); r.appendChild(bar); }
     lad.appendChild(r);
   });
   body.appendChild(lad);
@@ -215,7 +215,7 @@ function openAch(X, k) {
   if (!best.length) body.appendChild(el('p', 'dim', 'Nobody has started on this one yet.'));
   best.slice(0, 5).forEach((x, i) => {
     const r = el('div', 'row' + (x.p.k === k ? ' me' : '')), nm = el('span', 'rn', x.p.c.name), val = el('span', 'rp', achNum(x.v));
-    nm.style.color = A.CLASSES[x.p.c.cls].color; nm.appendChild(el('span', 'rs', `Step ${A.achStep(X, x.v)} of ${X.steps.length}`));
+    nm.style.color = A.CLASSES[x.p.c.cls].color; nm.appendChild(el('span', 'rs', `Step ${A.achStep(X, x.v, x.p.c)} of ${X.steps.length}`));
     r.append(el('span', 'rk', String(i + 1)), nm, val); body.appendChild(r);
   });
   show();

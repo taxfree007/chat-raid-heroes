@@ -5997,11 +5997,11 @@ const SLAY_BOSSES = {
   gristlesnout: 'Gristlesnout', harrowjack: 'Harrowjack', mahobbs: 'Ma Hobbs', thistlewick: 'Mr. Thistlewick', vintermoor: 'Lord Vintermoor', vorgrim: 'Vorgrim', ruukar: 'Ruukar', dravaxis: 'Dravaxis', candelaine: 'Mother Candelaine', dirgemont: 'Maestro Dirgemont', vaelsorrow: "Vael'Sorrow",
 };
 const SLAY_IDS = Object.keys(SLAY_BOSSES);
-// Monster Hunter's last step stays at 51, all there were before Vintermoor Manor: viewers had reached it already
+// had: who keeps the last step whatever the count says. Monster Hunter's grew with new bosses (51 to 54), and d.mountAch tells who had got its mount before
 // mounts: { step: mount id }: the last step of these gives a mount (Season 1), which the shop no longer sells
 const ACH = [
   { id: 'boss',   name: 'Boss Hunter',     text: 'bosses beaten',              steps: [100, 500, 1500, 4000], titles: { 3: 'the Bossbane', 4: 'the Unending' } },
-  { id: 'slay',   name: 'Monster Hunter',  text: 'different bosses beaten',    steps: [10, 20, 30, 51], titles: {}, mounts: { 4: 'drake' },
+  { id: 'slay',   name: 'Monster Hunter',  text: 'different bosses beaten',    steps: [10, 20, 30, SLAY_IDS.length], titles: {}, mounts: { 4: 'drake' }, had: d => !!(d.mountAch && d.mountAch.drake),
     state: d => (d && d.slain ? SLAY_IDS.filter(id => d.slain[id]).length : 0) },
   { id: 'raid',   name: 'Raider',          text: 'raid clears',                steps: [1, 10, 25, 60],        titles: { 3: 'Raidwarden', 4: 'the Raidborn' }, mounts: { 4: 'gryphon' } },
   { id: 'farm',   name: 'Harrowfield',     text: 'Harrowfield Farm clears',    steps: [1, 5, 15, 30],         titles: { 4: 'the Harvester' } },
@@ -6093,8 +6093,8 @@ function drawTitle(c, text, x, y, tier, t = 0) {   // a title in its frame, cent
   c.restore();
 }
 const achValue = (d, X) => { const v = +((d && d.ach) || {})[X.id] || 0; return X.state && d ? Math.max(v, X.state(d)) : v; };
-const achStep = (X, v) => X.steps.filter(n => v >= n).length;   // 0 to the number of steps (4; Many Faces 3)
-const achTitles = d => Object.values(TITLES).filter(T => (T.legacy ? !!(founderT(d) & 1) : achStep(T.A, achValue(d, T.A)) >= T.step));   // the ones earned
+const achStep = (X, v, d) => (d && X.had && X.had(d) ? X.steps.length : X.steps.filter(n => v >= n).length);   // 0 to the number of steps (4; Many Faces 3). d: whose it is, for a step they keep (had)
+const achTitles = d => Object.values(TITLES).filter(T => (T.legacy ? !!(founderT(d) & 1) : achStep(T.A, achValue(d, T.A), d) >= T.step));   // the ones earned
 const wornTitle = d => (d && d.title && TITLES[d.title] ? TITLES[d.title].name : '');   // checked when it is put on: earned steps never go back
 
 // ───────────────────────── web page pictures ─────────────────────────
