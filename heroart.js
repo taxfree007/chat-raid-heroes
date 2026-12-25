@@ -914,7 +914,7 @@ const SKILLS = {
     SK('wall', 'Shield Wall', 14, 'sta', 'def', 'Takes 60% less damage and holds the boss on you for 6 seconds, then slams it for 12% of your health.'),
     SK('mortal', 'Mortal Strike', 9, 'main', 'dmg', 'One heavy blow for 3.2 times your damage.'),
     SK('clap', 'Thunder Clap', 12, 'main', 'dmg', 'Hits the boss and weakens it: its swings do 25% less for 6 seconds.'),
-    SK('rally', 'Rallying Cry', 22, 'sta', 'def', 'Shields every hero for 12% of your health for 8 seconds.'),
+    SK('rally', 'Rallying Cry', 22, 'sta', 'def', 'Shields every hero for 8% of your health for 8 seconds.'),
     SK('execute', 'Execute', 10, 'crit', 'dmg', 'A finishing blow that grows with your Crit, and hits twice as hard once the boss is below 30% health.'),
     SK('bladestorm', 'Bladestorm', 18, 'haste', 'dmg', 'Eight fast hits in two seconds. Haste adds more.'),
     SK('avatar', 'Avatar of War', 30, 'main', 'buff', 'For 10 seconds you deal double damage and take 50% less.'),
