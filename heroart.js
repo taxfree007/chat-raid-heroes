@@ -323,6 +323,13 @@ const NAMED = {
   pagethirteen: { rarity: 'legendary', name: 'Page Thirteen', slot: 'weapon', type: 'dagger', stat: 'int', style: 0, tint: 4, fx: 'arcane', extra: ['crit', 'power'], eff: 'missiles', text: 'Cut from the book so that nobody would read it.' },
   unfinished: { rarity: 'legendary', name: 'Ring of Unfinished Sentences', slot: 'ring', stat: 'int', style: 3, tint: 1, fx: 'arcane', extra: ['crit', 'haste'], eff: 'echo', text: 'And then the wizard said' },
   mothamber:  { rarity: 'legendary', name: 'Moth in Amber', slot: 'trinket', stat: 'int', style: 3, tint: 3, fx: 'thunder', extra: ['crit', 'speed'], eff: 'momentum', text: 'Its wings have never stopped.' },
+  // Legendary, and only from Vintermoor Manor (from: 'manor', NAMED_FROM below): two for each main stat, so six more that every class has two of
+  sundayapron: { rarity: 'legendary', from: 'manor', name: "Ma Hobbs's Sunday Apron", slot: 'chest', stat: 'str', style: 1, tint: 0, fx: 'fire', extra: ['crit', 'armor'], eff: 'vengeance', text: 'Most of that is gravy.' },
+  stiffcollar: { rarity: 'legendary', from: 'manor', name: 'Collar of the Stiff Upper Lip', slot: 'shoulders', stat: 'str', style: 2, tint: 7, fx: 'arcane', extra: ['crit', 'armor'], eff: 'thorns', text: 'One does not flinch. One takes notes.' },
+  missingsilver: { rarity: 'legendary', from: 'manor', name: 'Gloves of the Missing Silver', slot: 'gloves', stat: 'agi', style: 1, tint: 6, fx: 'shadow', extra: ['crit', 'speed'], eff: 'shadowstep', text: 'Twelve forks went in. Eleven came out.' },
+  uninvited:  { rarity: 'legendary', from: 'manor', name: 'Cloak of the Uninvited', slot: 'back', stat: 'agi', style: 2, tint: 0, fx: 'blood', extra: ['crit', 'cdmg'], eff: 'secondwind', text: 'Nobody asked. Everybody assumed.' },
+  thirteenth: { rarity: 'legendary', from: 'manor', name: 'Crown of the Thirteenth Guest', slot: 'head', stat: 'int', style: 2, tint: 4, fx: 'arcane', extra: ['crit', 'haste'], eff: 'warsong', text: 'The table was set for twelve.' },
+  napkin:     { rarity: 'legendary', from: 'manor', name: "The Endless Host's Napkin", slot: 'belt', stat: 'int', style: 0, tint: 0, fx: 'blood', extra: ['crit', 'haste'], eff: 'frostward', text: 'Tied twice around, for the seventh course.' },
   // Mythic
   kingdomfall: { rarity: 'mythic', name: 'Kingdomfall', slot: 'weapon', type: 'mace', stat: 'str', style: 0, tint: 3, fx: 'fire', extra: ['crit', 'cdmg'], eff: 'searing', text: 'Seven crowns were melted into its head.' },
   thousanddents: { rarity: 'mythic', name: 'Cuirass of a Thousand Dents', slot: 'chest', stat: 'str', style: 3, tint: 7, fx: 'blood', extra: ['crit', 'armor'], eff: 'vengeance', text: 'The thousand and first is yours to give.' },
@@ -336,7 +343,7 @@ const NAMED = {
   frozenhour: { rarity: 'mythic', name: 'Robe of the Frozen Hour', slot: 'chest', stat: 'int', style: 3, tint: 1, fx: 'frost', extra: ['crit', 'haste'], eff: 'frostward', text: 'It is always eleven to midnight.' },
   fallingchoir: { rarity: 'mythic', name: 'Veil of the Falling Choir', slot: 'back', stat: 'int', style: 1, tint: 4, fx: 'shadow', extra: ['crit', 'speed'], eff: 'warsong', text: 'They sang all the way down.' },
 };
-const NAMED_COLOR = '#d8c08a';
+const NAMED_COLOR = '#d8c08a', NAMED_FROM = { manor: 'Vintermoor Manor' };   // a storied item with from drops nowhere else
 const namedType = N => N.slot === 'weapon' ? N.type : N.slot === 'back' ? 'cloak' : N.slot === 'ring' || N.slot === 'trinket' ? N.slot : CLASSES[CLASS_KEYS.find(k => CLASSES[k].stat === N.stat)].armor;
 const namedClasses = N => CLASS_KEYS.filter(k => CLASSES[k].stat === N.stat && (N.cls ? N.cls.includes(k) : N.slot !== 'weapon' || CLASSES[k].weapons.includes(N.type)));
 const setCount = (d, id) => SET_SLOTS.reduce((n, s) => n + (d && d.gear && d.gear[s] && d.gear[s].set === id ? 1 : 0), 0);
@@ -554,7 +561,7 @@ function itemLines(it, cls, level, d) {
     if (d) for (let i = 0; i < 4; i += 2) { const p = LSET_SLOTS[i], q = LSET_SLOTS[i + 1]; out.push({ k: 'setp', text: LS.pieces[p], color: lit(p), right: LS.pieces[q], rcolor: lit(q) }); }
     LS.bonus.forEach((b, i) => out.push({ k: 'equip', text: `(${LSET_AT[i]}) Set: ${b}`, color: n >= LSET_AT[i] ? '#1eff00' : '#8d8578' }));
   }
-  const NM = it.named && NAMED[it.named]; if (NM) out.push({ k: 'fx', text: '“' + NM.text + '”', color: NAMED_COLOR });
+  const NM = it.named && NAMED[it.named]; if (NM) out.push({ k: 'fx', text: '“' + NM.text + '”' + (NM.from ? ' Only from ' + NAMED_FROM[NM.from] + '.' : ''), color: NAMED_COLOR });
   const RS = it.set && RAID_SETS[it.set];
   if (RS) {   // the set: its name, the bonuses (green when on) and, for a hero, the six pieces two to a row (the worn ones lit)
     const n = d ? setCount(d, it.set) : 0, lit = s => (d && d.gear && d.gear[s] && d.gear[s].set === it.set ? '#ffe9a8' : '#7d7668');
@@ -656,6 +663,10 @@ const PET_DATA = {
   skyling: { name: 'Skyling', icon: '🐋', kind: 'whalesong', every: 8, v: [null, null, null, null, null, 100], text: v => `Every 8 seconds it sings a whale song: it spouts a bolt at the enemy for ${v}% of your damage, and every hero in the fight does 12% more damage for 4 seconds.`, short: v => `whale song: ${v}% damage bolt, +12% raid damage`,
     names: ['', '', '', '', '', 'Skyling'],
     cols: [null, null, null, null, null, ['#7d93a8', '#d8e8f0', '#8fe0ff']] },
+  // the haunted teapot of Vintermoor Manor: only Lord Vintermoor drops it, very rarely (R1.pet in game.js), and only as a Unique
+  teapot: { name: 'Teapot', icon: '🫖', kind: 'tea', every: 7, v: [null, null, null, null, null, 120], text: v => `Every 7 seconds it pours a round of midnight tea: the enemy is scalded for ${v}% of your damage, and every hero in the fight heals for 15% of your damage.`, short: v => `tea every 7 s: ${v}% damage, heals the whole raid`,
+    names: ['', '', '', '', '', 'Earl, the Midnight Teapot'],
+    cols: [null, null, null, null, null, ['#cdd5e2', '#9a2440', '#ffc07a']] },
 };
 // The Founder's Fox: the beta founders' pet (LEGACY, level 30 in the beta). It is a look, not an item: it stands in
 // for the pet worn, whose buff stays, or keeps the hero company when no pet is worn. look.fpet = 1 hides it.
@@ -1758,8 +1769,9 @@ function drawRing(o, t, seed) {
 // A pet beside its hero. it is the pet item, x where it stands (its near edge), shY the hero's shoulder height: the
 // flying ones hover there. It grows with its rarity (n = 1 uncommon … 5 mythic): rare pets wear a collar, epic ones
 // stand in a pool of light, legendary and mythic ones glow and shed sparks. p.petAct (1 → 0) is a leap as it acts.
-const PET_SIZE = [0, 1.15, 1.25, 1.38, 1.55, 1.72, 1.8], PET_FLY = { owl: 4, bat: 6, dragon: 8, wisp: 8, phoenix: 4, moonling: 9, skyling: 9 };
+const PET_SIZE = [0, 1.15, 1.25, 1.38, 1.55, 1.72, 1.8], PET_FLY = { owl: 4, bat: 6, dragon: 8, wisp: 8, phoenix: 4, moonling: 9, skyling: 9, teapot: 6 };
 function drawPet(it, x, t, seed, p, shY) {
+  const frac = v => v - Math.floor(v);
   const P = it && (it.type === 'fox' ? FOX_PET : PET_DATA[it.type]), n = P ? RARITY_KEYS.indexOf(it.rarity) + 1 : 0, C = n ? P.cols[n - 1] : null; if (!C) return;
   const [main, alt, glow] = C, kind = it.type, sc = PET_SIZE[n], fly = PET_FLY[kind], act = p.petAct || 0, ga = ctx.globalAlpha;
   const hop = p.moving && !fly ? Math.abs(Math.sin(t * 9 + seed + 1)) * 3 : 0, blink = Math.sin(t * 1.3 + seed) > 0.97;
@@ -1971,6 +1983,21 @@ function drawPet(it, x, t, seed, p, shY) {
     ctx.strokeStyle = '#2a3440'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(9.6, -0.6); ctx.quadraticCurveTo(7.6, 0.4 + m, 5, 0.2); ctx.stroke();
     if (act > 0.2) { ctx.save(); ctx.globalAlpha = ga * act; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 0.7; for (let i = 0; i < 3; i++) { const a = -0.6 + i * 0.6, r = 5 + (1 - act) * 6; ctx.beginPath(); ctx.arc(10, -3, r, a - 0.25, a + 0.25); ctx.stroke(); } ctx.restore(); }   // its song
     ctx.save(); ctx.globalAlpha = ga * 0.7; ctx.fillStyle = '#d8f0ff'; for (let i = 0; i < 2; i++) { const f = frac(t * 0.8 + i * 0.5 + seed); circle(2 + i * 1.5, -10 - f * 6, 0.6 * (1 - f)); } ctx.restore();   // a spout
+  } else if (kind === 'teapot') {   // a haunted silver teapot with a wine-red band, a gold knob and a ghost's tail; it tips over to pour
+    const sw = Math.sin(t * 2.1 + seed), pour = Math.sin(act * Math.PI), hop2 = Math.max(0, Math.sin(t * 1.7 + seed)) * 0.5 + pour * 2.2;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= 0.2 + 0.06 * sw + act * 0.3; ctx.fillStyle = glow; oval(0, -3, 13, 10); ctx.restore();
+    ctx.save(); ctx.globalAlpha = ga * 0.55; ctx.fillStyle = '#d8e4ff'; ctx.beginPath(); ctx.moveTo(-4.4, 1); ctx.quadraticCurveTo(-3.4 + sw, 6, -6.4 + sw * 2, 9.4); ctx.quadraticCurveTo(1 + sw, 7.4, 4.2, 1); ctx.closePath(); ctx.fill(); ctx.restore();   // the ghost it hangs on
+    ctx.translate(0, -3); ctx.rotate(pour * 0.62 + sw * 0.05); ctx.translate(0, 3);
+    ctx.lineCap = 'round'; for (const [c, w] of [[rim, 2.9], [p2sh(main, -0.12), 1.7]]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(-5.6, -6.4); ctx.bezierCurveTo(-12.6, -9.4, -12.4, 0.6, -5.8, -0.6); ctx.stroke(); }   // the handle
+    const spout = () => { ctx.moveTo(5, -1.4); ctx.quadraticCurveTo(9.4, -1.6, 9.8, -7.6); ctx.lineTo(12.6, -8.6); ctx.quadraticCurveTo(12.2, 0.8, 5, 1.6); ctx.closePath(); };
+    p2rim(() => { spout(); p2E(0, -3, 7.2, 5.6); p2E(0, 2.4, 4.2, 1.1); }, rim); glowOff();
+    p2fill(spout, p2lin(main, 6, -8, 12, 0, 0.3, -0.3)); p2fill(() => p2E(0, 2.4, 4.2, 1.1), p2sh(main, -0.25)); p2fill(() => p2E(0, -3, 7.2, 5.6), p2rad(main, -1.6, -5, 8.4, 0.42, -0.3));
+    ctx.save(); ctx.beginPath(); ctx.ellipse(0, -3, 7.2, 5.6, 0, 0, TAU); ctx.clip(); ctx.fillStyle = alt; ctx.beginPath(); ctx.ellipse(0, -7.4, 9, 2.6, 0, 0, Math.PI); ctx.fill(); ctx.fillStyle = GOLD; ctx.beginPath(); ctx.ellipse(0, -7.2, 9, 3.2, 0, 0, Math.PI); ctx.ellipse(0, -7.3, 9, 2.6, 0, Math.PI, 0, true); ctx.fill(); ctx.restore();
+    ctx.save(); ctx.translate(-0.4, -8.1 - hop2); ctx.rotate(sw * 0.1 - pour * 0.3); p2part(() => { ctx.moveTo(-4.4, 0.4); ctx.quadraticCurveTo(0, -4.4, 4.4, 0.4); ctx.closePath(); }, p2lin(main, -4, -2, 4, 0, 0.35, -0.25), rim, 0.45); p2ball(0, -2.8, 1.25, GOLD, 0.6); ctx.restore();   // the lid, which will not sit still
+    p2eye(-1.4, -3.2, 1.15, glow, blink); p2eye(3, -3.2, 1.15, glow, blink); ctx.strokeStyle = '#2a1a2a'; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(-1, -0.6); ctx.quadraticCurveTo(0.9, 1 + pour, 2.8, -0.6); ctx.stroke();
+    ctx.lineWidth = 0.35; ctx.beginPath(); ctx.arc(3, -3.2, 1.9, 0, TAU); ctx.strokeStyle = GOLD; ctx.stroke();   // a monocle, of course
+    if (pour > 0.15) { ctx.strokeStyle = '#c8783a'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(12, -8); ctx.quadraticCurveTo(16, -7.4, 16.4, -1); ctx.stroke(); }
+    ctx.save(); ctx.fillStyle = '#ffffff'; for (let i = 0; i < 3; i++) { const q = frac(t * 0.55 + i / 3 + seed); ctx.globalAlpha = ga * 0.5 * (1 - q); circle(11.4 + Math.sin(t * 2 + i * 2) * 1.2, -9.4 - q * 8, 0.8 + q * 1.5); } ctx.restore();   // steam
   } else if (kind === 'fox') {   // old gold, dark socks, a white-tipped brush of a tail and a little star on its brow
     const sw = Math.sin(t * 2.6 + seed), ta = 0.78 + sw * 0.12, tx = -10.5, ty = -8.6 + sw * 0.4, ex = tx - Math.cos(ta) * 5, ey = ty - Math.sin(ta) * 5;
     const legs = () => { p2R(-5, -3.2, 2.3, 3.2, 0.6); p2R(3.2, -3.2, 2.3, 3.2, 0.6); };
@@ -5255,7 +5282,7 @@ const drawSkillIcon = (() => {
 // cost: the list price in gold (the game's mountCost setting scales it). speed: how much faster the rider moves.
 // legH, bx, bh: leg length, half body length and half body height, in hero sizes. fly: how high it hovers. z: drawn this
 // much bigger, so the dearer mounts tower over the first ones.
-// Season 1 boss mounts: drop: the boss they drop from (CFG.mountDrop % each kill, to a hero of the fight whose viewer
+// Season 1 boss mounts: drop: the boss they drop from (CFG.mountDrop % each kill, rolled for by the heroes of the fight whose viewer
 // lacks it), never sold (cost 0); from: that boss for the page; aura: the light around them. Season resets are
 // to keep them (d.mountDrops records when and from whom each one came).
 const MOUNTS = {
@@ -5967,16 +5994,18 @@ const SLAY_BOSSES = {
   sythria: 'Sythria', rotjaw: 'Old Rotjaw', kragmaw: 'Kragmaw', vessira: 'Vessira', zephyra: 'Zephyra', umbrak: 'Umbrak', drownbeard: 'Captain Drownbeard', voltaris: 'Voltaris', grimtide: 'Grimtide', cindermaw: 'Cindermaw', seraphis: 'Seraphis',
   hollowking: 'The Hollow King', malgrim: 'Malgrim', xaltheth: "Xal'theth", astraeon: 'Astraeon', ignaroth: 'Ignaroth', mistergrin: 'Mister Grin', yggroth: 'Yggroth', veyla: "Vey'la", ozzra: 'Ozzra', maelvira: 'Maelvira', gorehowl: 'Gorehowl',
   vharzul: 'Vharzul', nethrax: 'Nethrax', chronyx: 'Chronyx', elemyr: 'Elemyr', morvaen: 'Morvaen', velkara: 'Velkara', brazgor: 'Brazgor', quessaril: 'Quessaril',
-  gristlesnout: 'Gristlesnout', harrowjack: 'Harrowjack', vorgrim: 'Vorgrim', ruukar: 'Ruukar', dravaxis: 'Dravaxis', candelaine: 'Mother Candelaine', dirgemont: 'Maestro Dirgemont', vaelsorrow: "Vael'Sorrow",
+  gristlesnout: 'Gristlesnout', harrowjack: 'Harrowjack', mahobbs: 'Ma Hobbs', thistlewick: 'Mr. Thistlewick', vintermoor: 'Lord Vintermoor', vorgrim: 'Vorgrim', ruukar: 'Ruukar', dravaxis: 'Dravaxis', candelaine: 'Mother Candelaine', dirgemont: 'Maestro Dirgemont', vaelsorrow: "Vael'Sorrow",
 };
 const SLAY_IDS = Object.keys(SLAY_BOSSES);
+// Monster Hunter's last step stays at 51, all there were before Vintermoor Manor: viewers had reached it already
 // mounts: { step: mount id }: the last step of these gives a mount (Season 1), which the shop no longer sells
 const ACH = [
   { id: 'boss',   name: 'Boss Hunter',     text: 'bosses beaten',              steps: [100, 500, 1500, 4000], titles: { 3: 'the Bossbane', 4: 'the Unending' } },
-  { id: 'slay',   name: 'Monster Hunter',  text: 'different bosses beaten',    steps: [10, 20, 30, SLAY_IDS.length], titles: {}, mounts: { 4: 'drake' },
+  { id: 'slay',   name: 'Monster Hunter',  text: 'different bosses beaten',    steps: [10, 20, 30, 51], titles: {}, mounts: { 4: 'drake' },
     state: d => (d && d.slain ? SLAY_IDS.filter(id => d.slain[id]).length : 0) },
   { id: 'raid',   name: 'Raider',          text: 'raid clears',                steps: [1, 10, 25, 60],        titles: { 3: 'Raidwarden', 4: 'the Raidborn' }, mounts: { 4: 'gryphon' } },
   { id: 'farm',   name: 'Harrowfield',     text: 'Harrowfield Farm clears',    steps: [1, 5, 15, 30],         titles: { 4: 'the Harvester' } },
+  { id: 'manor',  name: 'Vintermoor',      text: 'Vintermoor Manor clears',    steps: [1, 5, 15, 30],         titles: { 4: 'the Thirteenth Guest' } },
   { id: 'wyrm',   name: 'Wyrmhollow',      text: 'Wyrmhollow clears',          steps: [1, 5, 15, 30],         titles: { 4: 'Wyrmslayer' } },
   { id: 'cath',   name: 'Cathedral',       text: 'Cathedral clears',           steps: [1, 5, 15, 30],         titles: { 4: 'the Choirbreaker' } },
   { id: 'delve',  name: 'Delver',          text: 'dungeon rooms beaten',       steps: [25, 150, 500, 1500],   titles: { 4: 'the Deep Delver' } },
@@ -6103,7 +6132,7 @@ function tipAura(cv, tip, it, ts) {
   return true;
 }
 
-window.ChatRaidArt = { SLAY_BOSSES, SLAY_IDS, ACH_MOUNT, STABLE_BUFF, STALLS, stallsBought, stallOpen, stallNextBuy, stableOf, stableBuffs, paintHero, tipAura, LEGACY, legacyOf, legacyT, legacyMark, sealTag, founderT, shownPet, gildOn, FOX_PET, FOX_ITEM, FOUNDER_LOOKS, ACH, ACH_BY, ROMAN, TITLES, TITLE_FRAMES, drawTitle, titleKey, achValue, achStep, achTitles, wornTitle, LSETS, LSET_SLOTS, LSET_AT, LSET_COLOR, lsetFor, lsetPieceName, lsetCount, lsetOf, NAMED, NAMED_COLOR, namedType, namedClasses, RAID_SETS, SET_SLOTS, SET_HIT, SET_COLOR, SET_AT, SET_PROC, raidSetFor, setPieceName, setCount, setOf, skillSlots, beats, sellPrice, buyPrice, SHOP_SEASON, SHOP_FREE, SHOP_KEYS, DAY_MS, seasonDay, dayKey, streamDay, shopTier, shopNextTier, tierTop, backOdds, shopKeyCount, shopKeyHas, MBOX, boxOdds, boxDay, goldOf, ITEM_SLOTS, slotsFor, SLOT_WEIGHT, HASTE_CAP, HIT_CAP, MISS, RINGS, CLOAKS, SKILLS, SKILL_UNLOCKS, skillStat, skillList, activeSkills, autoSkills, drawSkillIcon,
+window.ChatRaidArt = { SLAY_BOSSES, SLAY_IDS, ACH_MOUNT, STABLE_BUFF, STALLS, stallsBought, stallOpen, stallNextBuy, stableOf, stableBuffs, paintHero, tipAura, LEGACY, legacyOf, legacyT, legacyMark, sealTag, founderT, shownPet, gildOn, FOX_PET, FOX_ITEM, FOUNDER_LOOKS, ACH, ACH_BY, ROMAN, TITLES, TITLE_FRAMES, drawTitle, titleKey, achValue, achStep, achTitles, wornTitle, LSETS, LSET_SLOTS, LSET_AT, LSET_COLOR, lsetFor, lsetPieceName, lsetCount, lsetOf, NAMED, NAMED_COLOR, NAMED_FROM, namedType, namedClasses, RAID_SETS, SET_SLOTS, SET_HIT, SET_COLOR, SET_AT, SET_PROC, raidSetFor, setPieceName, setCount, setOf, skillSlots, beats, sellPrice, buyPrice, SHOP_SEASON, SHOP_FREE, SHOP_KEYS, DAY_MS, seasonDay, dayKey, streamDay, shopTier, shopNextTier, tierTop, backOdds, shopKeyCount, shopKeyHas, MBOX, boxOdds, boxDay, goldOf, ITEM_SLOTS, slotsFor, SLOT_WEIGHT, HASTE_CAP, HIT_CAP, MISS, RINGS, CLOAKS, SKILLS, SKILL_UNLOCKS, skillStat, skillList, activeSkills, autoSkills, drawSkillIcon,
   RACES, RACE_KEYS, CLASSES, CLASS_KEYS, SLOTS, SLOT_NAMES, ICONS, RARITY, RARITY_KEYS, MAX_LEVEL, xpNeed, typeLabel, gearPower, itemLevel, heroItemLevel, baseLevel, heroBaseLevel, itemKey, allItems, ownedCopy, itemsFor, itemReq, itemLines, fillTip, STATS, rollStats, itemStats, STAT_K, pct1, mainStat, statLine, statsOf, heroHeight, shade,
   starterName, BODIES, HAIR_STYLES, HAIR_COLORS, BEARDS, EYES, MARKS, DYES, BUILDS, HEIGHTS, FACES, FEATURE, FEATURE_SIZES, ACCESSORIES, ACCENTS, PET_DATA, PET_KINDS, petsOf, petBuff, makePet, SPECIAL_CLASS, SPECIAL_DATA, SPECIAL_KINDS, SPECIAL_RAR, specialsOf, specialBuff, makeSpecial, drawCompanion: (c, it, t, seed, p) => { ctx = c; return drawCompanion(it, t, seed, p); }, HEAD_SIZES, JAWS, EYE_SHAPES, BROWS, NOSES, RAGS, RAG_STYLES, FEET,
   LOOK_FIELDS, defaultLook, lookOf, relook, encodeLook, decodeLook, drawHero, drawCat, drawItem, drawItemIcon, itemIcon, iconEl, mountIcon, mountIconEl, itemAura, hasAura, UNIQUES, MOON_GEAR, MOON_COLOR, LEVI_COLOR, gearFrom, moonGear, MOUNTS, MOUNT_IDS, mountRaise, mountBob, mountLean, drawMount: (c, ...a) => { ctx = c; return drawMount(...a); }, drawMounted, FX, TINTS, BASE_CRIT, CRIT_CAP, CRIT_MULT, CDMG_CAP, ARMOR_CAP, SPEED_CAP, POWER_CAP, SPELL_K, ALTAR_RARITIES, altarOK, ALTAR_UP, ALTAR_CORRUPT, CORRUPT, CORRUPT_LVL, CORRUPT_COLOR, corruptOf, corrupts, ELEMENTALS, ENCH_TIERS, ENCH_ON, ENCHANTS, ENCH_START, enchOf, enchFits, enchParts, enchColor, EFFECTS, EFFECT_KIND, effectOf, WEAPON_NAMES, ARMOR_NAMES, TRINKETS };

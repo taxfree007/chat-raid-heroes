@@ -21,7 +21,7 @@ if (location.search) {   // a theme or font in the address goes along to the oth
 }
 
 // the picture in the middle of each medal
-const ICON = { slay: '📖', boss: '💀', raid: '🛡️', farm: '🌾', wyrm: '🐉', cath: '⛪', delve: '🗝️', duel: '🤺', brawl: '👊', ambush: '🗡️', trial: '💪', moon: '🌕',
+const ICON = { slay: '📖', boss: '💀', raid: '🛡️', farm: '🌾', manor: '🍽️', wyrm: '🐉', cath: '⛪', delve: '🗝️', duel: '🤺', brawl: '👊', ambush: '🗡️', trial: '💪', moon: '🌕',
   quest: '📜', dmg: '💥', heal: '💚', fall: '🤕', days: '📅', myth: '🍀', lv60: '🎭', mounts: '🐴' };
 // the four frames, hardest first, with the colour of their heading; the Founder (legacy.js) gets a group of its own
 const FRAMES = [[4, 'Mythic', '#c77dff'], [3, 'Gold', '#ffcc4d'], [2, 'Silver', '#cfd6e2'], [1, 'Bronze', '#d08a4a']];

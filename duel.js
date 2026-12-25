@@ -130,6 +130,10 @@ const PET_ACT = {
   shield: (F, a) => shield(F, a, a.maxHp * a.pet.v / 100, 12),
   bite: (F, a) => petHit(F, a, 0.5),
   breath: (F, a) => petHit(F, a, 0),
+  // the Unique pets
+  moonbeam: (F, a) => petHit(F, a, 0) && (PET_ACT.mend(F, a), true),
+  whalesong(F, a) { if (!petHit(F, a, 0)) return false; if (!(a.howl > 0) || a.howlK <= 0.12) a.howlK = 0.12; a.howl = Math.max(a.howl || 0, 4); return true; },
+  tea: (F, a) => petHit(F, a, 0) && (heal(F, a, a.st.dmg * 0.15 * PVP_MEND, A.PET_DATA[a.pet.type].icon), true),
   mend: (F, a) => heal(F, a, a.st.dmg * a.pet.v / 100 * PVP_MEND, A.PET_DATA[a.pet.type].icon),
   howl(F, a) { const k = a.pet.v / 100; if (!(a.howl > 0) || k >= a.howlK) a.howlK = k; a.howl = 8; log(F, a, 's', 0, 0, '🐺 Awoooo!'); return true; },
 };

@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 const B = window.CHAT_RAID_BESTIARY, A = window.ChatRaidArt || {};
-const CFG = Object.assign({ raid0Ilvl: 150, raid0Min: 8, raid0Max: 12, raidIlvl: 400, raidHeroes: 10, raid2Ilvl: 450, raid2Min: 10, raid2Max: 15, theme: 'tavern', font: 'classic' }, window.CHAT_RAID_PANEL || {});
+const CFG = Object.assign({ raid0Ilvl: 150, raid0Min: 8, raid0Max: 12, raid1Ilvl: 300, raid1Min: 8, raid1Max: 14, raidIlvl: 400, raidHeroes: 10, raid2Ilvl: 450, raid2Min: 10, raid2Max: 15, theme: 'tavern', font: 'classic' }, window.CHAT_RAID_PANEL || {});
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const R = B.rules, DIFF = R.DIFF;
@@ -35,9 +35,10 @@ const GROUPS = [
 const TAG = { easy: 'Easy', medium: 'Medium', hard: 'Hard', mythic: 'Mythic', raid: 'Raid', world: 'World boss', xmas: 'Christmas', ambush: 'Ambush', trash: 'Raid trash', trial: 'Trial' };
 const RAIDS = {
   harrowfield: { name: 'Harrowfield Farm', trash: 'strawfolk', bosses: B.bosses.filter(b => b.starter).sort((p, q) => p.raid - q.raid), size: () => `${CFG.raid0Min}–${CFG.raid0Max} heroes`, ilvl: () => CFG.raid0Ilvl },
-  wyrmhollow: { name: 'Wyrmhollow Keep', trash: 'scaleborn', bosses: B.bosses.filter(b => b.raid && !b.r2 && !b.starter).sort((p, q) => p.raid - q.raid), size: () => `${CFG.raidHeroes} heroes`, ilvl: () => CFG.raidIlvl },
+  manor: { name: 'Vintermoor Manor', trash: 'manorstaff', bosses: B.bosses.filter(b => b.r1).sort((p, q) => p.raid - q.raid), size: () => `${CFG.raid1Min}–${CFG.raid1Max} heroes`, ilvl: () => CFG.raid1Ilvl },
+  wyrmhollow: { name: 'Wyrmhollow Keep', trash: 'scaleborn', bosses: B.bosses.filter(b => b.raid && !b.r2 && !b.r1 && !b.starter).sort((p, q) => p.raid - q.raid), size: () => `${CFG.raidHeroes} heroes`, ilvl: () => CFG.raidIlvl },
   cathedral: { name: 'The Cathedral of Vaelmont', trash: 'hollowchoir', bosses: B.bosses.filter(b => b.r2).sort((p, q) => p.raid - q.raid), size: () => `${CFG.raid2Min}–${CFG.raid2Max} heroes`, ilvl: () => CFG.raid2Ilvl } };
-const raidOf = b => (b.starter ? RAIDS.harrowfield : b.r2 ? RAIDS.cathedral : RAIDS.wyrmhollow);
+const raidOf = b => (b.starter ? RAIDS.harrowfield : b.r1 ? RAIDS.manor : b.r2 ? RAIDS.cathedral : RAIDS.wyrmhollow);
 const trashRaid = e => Object.keys(RAIDS).find(k => RAIDS[k].trash === e.id);   // the raid a trash gang belongs to
 const dungeon = id => B.dungeons.find(D => D.id === id);
 const place = id => B.places.find(P => P.id === id);
@@ -178,7 +179,7 @@ function elemBoss(box, e) {
   const n = e.raid ? X.raid : X.drop[e.diff] || 1;
   for (let i = 0; i < n; i++) { const k = els[i % els.length]; gift[k] = (gift[k] || 0) + 1; }
   Object.assign(gift, X.rare[e.id] || {});
-  const ks = Object.keys(gift), teach = e.starter && !e.r2 ? X.teach.starter : e.raid ? X.teach.raid : X.teach[e.diff] || 6;
+  const ks = Object.keys(gift), teach = (e.starter && !e.r2) || e.r1 ? X.teach.starter : e.raid ? X.teach.raid : X.teach[e.diff] || 6;
   const p = para(box, `As the last boss of ${e.raid ? 'the raid' : 'its dungeon'}, it leaves every hero who fought it `);
   ks.forEach((k, i) => { if (i) p.append(i === ks.length - 1 ? ' and ' : ', '); const b = el('b', '', `${gift[k]} ${X.names[k].name}`); b.style.color = X.names[k].color; p.append(b); });
   p.append(` elemental${ks.reduce((s, k) => s + gift[k], 0) > 1 ? 's' : ''}, to enchant items with on the hero page. It has a ${teach}% chance to teach the realm an enchant nobody knew yet.`);
@@ -210,6 +211,15 @@ function lootBoss(box, e) {
     para(box, `It drops ${R.R0.items + (e.last ? 1 : 0)} items, one more with 11 heroes or more` + (e.last ? ', and at least one of them is Legendary or Mythic.' : '.') + ' No Unique items and no raid set pieces here: those are in the bigger raids.');
     if (e.own) para(box, `Every Legendary and Mythic item it drops is one of its own: ${list(e.own.map(k => SLOT_WORD[k]))}. Each is named after it, burns with ${EL[e.element][1].toLowerCase()} and has a look of its own. Its Epic and lower items are random.`, 'btext own');
     else para(box, `Its Legendary and Mythic items often burn with its element, ${EL[e.element][1].toLowerCase()}.`);
+  } else if (e.r1) {   // Vintermoor Manor, the middle raid
+    lootBar(box, Object.assign({ uncommon: 0 }, e.lootOdds));
+    para(box, `It drops ${R.R0.items + (e.last ? 1 : 0)} items, one more with 11 heroes or more` + (e.last ? ', and at least one of them is Legendary or Mythic.' : '.') + ' No raid set pieces here: those are in the bigger raids.');
+    para(box, `Its Legendary and Mythic items often burn with ${list((e.lootEl || [e.element]).map(k => EL[k][1].toLowerCase()))}. One Legendary in five is a storied item of the manor, found nowhere else:`);
+    if (ART && A.NAMED) { const forms = el('div', 'bownforms'); for (const N of Object.values(A.NAMED).filter(N => N.from === 'manor')) forms.appendChild(namedTile(N)); box.appendChild(forms); }
+    if (e.last && ART && A.PET_DATA && A.PET_DATA.teapot) {
+      para(box, ['On top of that there is a ', el('b', '', pct(R.R1.pet) + ' chance'), ' of the Midnight Teapot, a Unique pet for any class:']);
+      const T = A.makePet('teapot', 'unique'), forms = el('div', 'bownforms'); forms.appendChild(itemTile(T, Object.keys(A.CLASSES)[0], T.name, A.PET_DATA.teapot.text(A.PET_DATA.teapot.v[5]), RAR.unique && RAR.unique.color)); box.appendChild(forms);
+    }
   } else if (e.group === 'raid') {
     lootBar(box, DIFF.mythic.loot);
     const uq = e.uniq || (e.last ? R.RAID.endUniq : R.RAID.uniq);
@@ -229,7 +239,7 @@ function lootBoss(box, e) {
     } else para(box, `Legendary and Mythic items often burn with its element, ${EL[e.element][1].toLowerCase()}.`);
   }
   if (e.own) ownLoot(box, e);
-  if (e.group === 'raid' && e.last && !e.starter) raidSets(box);
+  if (e.group === 'raid' && e.last && !e.starter && !e.r1) raidSets(box);
   elemBoss(box, e);
   para(box, 'Now and then it also drops a special item for one of the classes that fought it' + (e.group === 'easy' ? '.' : ', more often the harder the boss.'), 'btext dim');
   mountBoss(box, e);
@@ -238,7 +248,7 @@ function lootBoss(box, e) {
 function mountBoss(box, e) {
   const M = Object.values(A.MOUNTS || {}).find(m => m.drop === e.id); if (!M) return;
   const B2 = A.STABLE_BUFF && A.STABLE_BUFF[M.id], p = para(box, '');
-  p.append('🏆 It may drop a mount of its own: the ', el('b', '', M.name), ', 1% of the times it falls, to one hero of the fight who does not have it yet. It can never be bought' + (B2 ? `, and in the stable it gives ${B2.text.replace(/:.*/, '')}.` : '.'));
+  p.append('🏆 It may drop a mount of its own: the ', el('b', '', M.name), ', 1% of the times it falls. Everyone in the fight who does not have it yet can !roll for it. It can never be bought' + (B2 ? `, and in the stable it gives ${B2.text.replace(/:.*/, '')}.` : '.'));
 }
 // ── Season 1: the loot pools, drawn with the hero page's item art (heroart.js) ──
 // A last boss's own pieces look the same every time: game.js BOSS_LOOK picks the colour from its name and the shape
@@ -302,16 +312,20 @@ function heroSets(box) {   // the Legendary sets of four
     para(box, S.bonus.map((b, i) => `${A.LSET_AT[i]} pieces: ${b}`).join(' '), 'btext dim');
   }
 }
+function namedTile(N) {   // one storied item: its picture, who can use it, its effect and where it comes from
+  const r = N.rarity, who = A.namedClasses(N), E = N.eff && A.effectOf({ eff: N.eff, rarity: r });
+  const f = itemTile({ slot: N.slot, type: A.namedType(N), rarity: r, style: N.style, tint: N.tint, fx: N.fx }, who[0], N.name, whoText(who) + (E ? ' · ' + E.E.icon + ' ' + E.E.name : '') + (N.from ? ' · only from ' + A.NAMED_FROM[N.from] : ''), A.RARITY[r].color);
+  f.title = '“' + N.text + '”' + (E ? '\n' + E.E.name + ': ' + E.E.text(E.v) : ''); return f;
+}
 function storied(box, q) {   // the storied items (NAMED), best rarity first; how many were shown
   let n = 0;
   for (const r of A.RARITY_KEYS.slice().reverse()) {
-    const list = Object.values(A.NAMED).filter(N => N.rarity === r && (!lootSlot || (lootSlot === N.slot)) && (!q || q.split(/\s+/).every(w => [N.name, r, SLOT_NAME[N.slot], whoText(A.namedClasses(N)), 'storied'].join(' ').toLowerCase().includes(w))));
+    const list = Object.values(A.NAMED).filter(N => N.rarity === r && (!lootSlot || (lootSlot === N.slot)) && (!q || q.split(/\s+/).every(w => [N.name, r, SLOT_NAME[N.slot], whoText(A.namedClasses(N)), 'storied', N.from ? A.NAMED_FROM[N.from] : ''].join(' ').toLowerCase().includes(w))));
     if (!list.length) continue;
     const h = el('h3', 'bsub', A.RARITY[r].name); h.style.color = A.RARITY[r].color; box.appendChild(h);
     const forms = el('div', 'bownforms');
     for (const N of list) {
-      const who = A.namedClasses(N), E = N.eff && A.effectOf({ eff: N.eff, rarity: r }), f = itemTile({ slot: N.slot, type: A.namedType(N), rarity: r, style: N.style, tint: N.tint, fx: N.fx }, who[0], N.name, whoText(who) + (E ? ' · ' + E.E.icon + ' ' + E.E.name : ''), A.RARITY[r].color);
-      f.title = '“' + N.text + '”' + (E ? '\n' + E.E.name + ': ' + E.E.text(E.v) : ''); forms.appendChild(f); n++;
+      forms.appendChild(namedTile(N)); n++;
     }
     box.appendChild(forms);
   }
@@ -388,7 +402,7 @@ function drawLoot(box, q) {
   }
   if (lootSlot !== 'mount') {
     const h = el('h2', 'bgrp', 'Storied items'), hold = el('div'); h.style.setProperty('--c', A.NAMED_COLOR);
-    const n = storied(hold, q); if (n) { box.appendChild(h); para(box, 'Found anywhere, now and then, in place of an ordinary item. Every class can use three of each rarity.', 'btext dim'); box.appendChild(hold); shown += n; }
+    const n = storied(hold, q); if (n) { box.appendChild(h); para(box, 'Found anywhere, now and then, in place of an ordinary item. Every class can use three of each rarity, and two more Legendaries that only Vintermoor Manor drops.', 'btext dim'); box.appendChild(hold); shown += n; }
   }
   if (!q && !lootSlot) {
     const h = el('h2', 'bgrp', 'Corrupted items'), r = v => (v[0] === v[4] ? v[0] : `${v[0]} to ${v[4]}`); h.style.setProperty('--c', A.CORRUPT_COLOR); box.appendChild(h);
@@ -396,7 +410,7 @@ function drawLoot(box, q) {
     for (const C of Object.values(A.CORRUPT)) para(box, `${C.icon} ${C.name}: ${C.text(r(C.v))}`, 'btext');
   }
   if (!shown) box.appendChild(el('p', 'dim', 'Nothing by that name. Try a dungeon, a boss or a slot.'));
-  const more = el('p', 'btext dim'); more.append('🏆 marks a boss mount: it drops 1% of the times that boss falls, to one hero of the fight who does not have it yet. Every other boss drops random loot of its difficulty. The big raids\' last bosses drop the raid sets, and the Hungering Moon drops treasures of its own: open ');
+  const more = el('p', 'btext dim'); more.append('🏆 marks a boss mount: it drops 1% of the times that boss falls, and everyone in the fight who does not have it yet can !roll for it. Every other boss drops random loot of its difficulty. The big raids\' last bosses drop the raid sets, and the Hungering Moon drops treasures of its own: open ');
   for (const [i, id] of ['dravaxis', 'vaelsorrow', 'morrowmaw'].entries()) {
     const E = ENTRIES.find(x => x.id === id); if (!E) continue;
     if (i) more.append(i === 2 ? ' or ' : ', ');
@@ -411,7 +425,7 @@ function mountCell(items, b) {
   const cell = el('div', 'blit blmount' + (lootSlot && lootSlot !== 'mount' ? ' off' : ''));
   cell.appendChild(A.mountIconEl(M.id, 46, 'bitic')); cell.appendChild(el('div', 'blslot', '🏆 Mount'));
   const SB = A.STABLE_BUFF && A.STABLE_BUFF[M.id];
-  cell.title = `${M.name} (mount): 1% of the times ${b.name} falls, to one hero of the fight who does not have it yet. Never sold.` + (SB ? ` In a stall: ${SB.text}.` : '');
+  cell.title = `${M.name} (mount): 1% of the times ${b.name} falls. Everyone in the fight who does not have it yet can !roll for it. Never sold.` + (SB ? ` In a stall: ${SB.text}.` : '');
   items.appendChild(cell);
 }
 // Season 1: the world bosses, Morrowmaw the Hungering Moon and Vasthrak the Sky Leviathan (game.js: WB, WB_LOOT, LEVI_DEF, MOON_GEAR in heroart.js)

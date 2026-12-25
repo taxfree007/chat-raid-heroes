@@ -275,6 +275,10 @@ const PET_ACT = {
   shield: () => false,
   bite: F => { const r = petHit(F); heal(F, 0); return r; },
   breath: F => petHit(F),
+  // the Unique pets
+  moonbeam: F => { petHit(F); PET_ACT.mend(F); return true; },
+  whalesong: F => { const a = F.a; petHit(F); if (!(a.howl > 0) || a.howlK <= 0.12) a.howlK = 0.12; a.howl = Math.max(a.howl || 0, 4); say(F, '🐋 Whale song!', a.pet.col); return true; },
+  tea: F => { petHit(F); heal(F, F.a.st.dmg * 0.15); say(F, '🫖 Tea time!', F.a.pet.col); return true; },
   mend: F => { if (!hurtOnes(F, 1).length) return false; heal(F, F.a.st.dmg * F.a.pet.v / 100); return true; },
   howl: F => { const a = F.a, k = a.pet.v / 100; if (!(a.howl > 0) || k >= a.howlK) a.howlK = k; a.howl = 8; say(F, '🐺 Awoooo!', a.pet.col); return true; },
 };

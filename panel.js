@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 const A = window.ChatRaidArt;
-const CFG = Object.assign({ raid0Ilvl: 150, raid0Min: 8, raid0Max: 12, raidIlvl: 400, raidHeroes: 10, raid2Ilvl: 450, raid2Max: 15, title: 'Chat Raid', repo: '', branch: 'chat-raid-data', file: 'characters-season1.json', dataUrl: '', channel: '', twitchClientId: '', season: 'Season 1', theme: 'tavern', font: 'classic', themePicker: true, layout: null }, window.CHAT_RAID_PANEL || {});
+const CFG = Object.assign({ raid0Ilvl: 150, raid0Min: 8, raid0Max: 12, raid1Ilvl: 300, raid1Min: 8, raid1Max: 14, raidIlvl: 400, raidHeroes: 10, raid2Ilvl: 450, raid2Max: 15, title: 'Chat Raid', repo: '', branch: 'chat-raid-data', file: 'characters-season1.json', dataUrl: '', channel: '', twitchClientId: '', season: 'Season 1', theme: 'tavern', font: 'classic', themePicker: true, layout: null }, window.CHAT_RAID_PANEL || {});
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const fmt = n => Math.round(n).toLocaleString('en-US');
@@ -1997,6 +1997,8 @@ const ACTS = {
   me: ['!me', '!stats', '!gear'], brawl: ['!brawl', '!teamfight'], leave: ['!leave'], join: ['!join', '!play'],
   raid: ['!raid', '!raid me', '!raid in'],   // any word after !raid still signs up
   candle: ['!candle', '!candle now', '!candle go', '!candle up'], sing: ['!sing', '!sing now', '!sing loud', '!sing along'], rift: ['!rift', '!rift in', '!rift go', '!rift now'],   // the Cathedral
+  serve: ['!serve', '!serve it', '!serve now', '!serve back'], bow: ['!bow', '!bow now', '!bow low', '!bow deep'], cheers: ['!cheers', '!cheers now', '!cheers all', '!cheers sir'], sit: ['!sit', '!sit now', '!sit down', '!sit still'],   // Vintermoor Manor
+  red: ['!red', '!red dish', '!red one', '!red please'], green: ['!green', '!green dish', '!green one', '!green please'], gold: ['!gold', '!gold dish', '!gold one', '!gold please'],
   jump: ['!jump', '!dodge', '!jump now', '!d'], left: ['!left', '!move left', '!walk left', '!step left'], right: ['!right', '!move right', '!walk right', '!step right'],
 };
 const KEYS = { r: 'roll', j: 'join', ' ': 'jump', arrowleft: 'left', arrowright: 'right', c: 'candle', s: 'sing', v: 'rift' };
@@ -2066,18 +2068,27 @@ const playLayout = (() => {
   bar();
   return { apply };
 })();
-const raidNeed = () => Math.max(0, Math.min(...['raid0Ilvl', 'raidIlvl', 'raid2Ilvl'].map(k => Number(CFG[k]) || 0)));   // the item level of the easiest raid (CFG, as in the game's config.js)
+const raidNeed = () => Math.max(0, Math.min(...['raid0Ilvl', 'raid1Ilvl', 'raidIlvl', 'raid2Ilvl'].map(k => Number(CFG[k]) || 0)));   // the item level of the easiest raid (CFG, as in the game's config.js)
 // minutes until the next brawl can start, as far as the page knows (0 = ready)
 const brawlRest = () => (brawl && brawl.at > 0 && brawl.minutes > 0 ? Math.max(0, Math.ceil((brawl.at + brawl.minutes * 60000 - Date.now()) / 60000)) : 0);
 // The raid buttons: only for a viewer whose hero is in the raid now. A save older than RAID_OLD is from an overlay that
 // was closed in the middle of a raid, so it shows nothing. While the viewer is in one, the page asks for new data more often.
 const RAID_OLD = 30 * 60000;
 const myRaid = () => (raidNow && me && raidNow.roster.includes(me) && Date.now() - (+raidNow.at || 0) < RAID_OLD ? raidNow : null);
-const RAID_BOSS = { gristlesnout: 'Gristlesnout', harrowjack: 'Harrowjack', vorgrim: 'Vorgrim', ruukar: 'Ruukar', dravaxis: 'Dravaxis', candelaine: 'Mother Candelaine', dirgemont: 'Maestro Dirgemont', vaelsorrow: "Vael'Sorrow" };
+const RAID_BOSS = { gristlesnout: 'Gristlesnout', harrowjack: 'Harrowjack', mahobbs: 'Ma Hobbs', thistlewick: 'Mr. Thistlewick', vintermoor: 'Lord Vintermoor', vorgrim: 'Vorgrim', ruukar: 'Ruukar', dravaxis: 'Dravaxis', candelaine: 'Mother Candelaine', dirgemont: 'Maestro Dirgemont', vaelsorrow: "Vael'Sorrow" };
 const RAID_BTN = [   // the Cathedral's commands: the boss each one is for, and what the button says it does
   ['candle', 'candelaine', 'Candle', 'Sends !candle: against Mother Candelaine your hero kneels 5 seconds at the nearest dark candle to light it. About one hero per dark candle is enough. Key: C'],
   ['sing', 'dirgemont', 'Sing', 'Sends !sing: during Maestro Dirgemont\'s Requiem your hero joins the choir (fallen heroes too). Not too few, not too many. Key: S'],
   ['rift', 'vaelsorrow', 'Rift', 'Sends !rift: when Vael\'Sorrow\'s Rift opens, the first heroes in fight the Echo of Sorrow. A third of the raid has to go in. Key: V'],
+];
+const MANOR_BTN = [   // the manor's commands, in the same way
+  ['serve', 'mahobbs', 'Serve', 'Sends !serve: when Ma Hobbs hands your hero a hot plate, send it back before it bursts. Only for the heroes who hold one'],
+  ['bow', 'thistlewick', 'Bow', 'Sends !bow: for Mr. Thistlewick, when he asks for it with a "please". Without "please" it is a trap: press nothing'],
+  ['cheers', 'thistlewick', 'Cheers', 'Sends !cheers: for Mr. Thistlewick, when he asks for it with a "please". Without "please" it is a trap: press nothing'],
+  ['sit', 'thistlewick', 'Sit', 'Sends !sit: for Mr. Thistlewick, when he asks for it with a "please". Without "please" it is a trap: press nothing'],
+  ['red', 'vintermoor', 'Red', 'Sends !red: votes for the red dish when Lord Vintermoor serves the Poisoned Course. A wrong vote hurts your hero'],
+  ['green', 'vintermoor', 'Green', 'Sends !green: votes for the green dish when Lord Vintermoor serves the Poisoned Course. A wrong vote hurts your hero'],
+  ['gold', 'vintermoor', 'Gold', 'Sends !gold: votes for the golden dish when Lord Vintermoor serves the Poisoned Course. A wrong vote hurts your hero'],
 ];
 function raidStrip(R, btn) {
   const box = el('div', 'praid'), boss = R.boss === 'trash' ? 'a trash room' : RAID_BOSS[R.boss] || R.boss;
@@ -2087,6 +2098,8 @@ function raidStrip(R, btn) {
     for (const [id, bossId, text, title] of RAID_BTN) row.appendChild(btn(R.boss === bossId ? 'send' : '', text, title, ACTS[id]));
     box.appendChild(row);
   }
+  const mine = R.id === 'manor' ? MANOR_BTN.filter(M => M[1] === R.boss) : [];   // only this boss's: seven at once would not fit
+  if (mine.length) { const row = el('div', 'pextra two'); for (const [id, , text, title] of mine) row.appendChild(btn('send', text, title, ACTS[id])); box.appendChild(row); }
   return box;
 }
 setInterval(() => { if (myRaid() && !document.hidden) load(apiSpare(20)); }, 45000);
@@ -2127,7 +2140,7 @@ function drawPlay() {
     + (rest ? ` The brawlers are resting for about ${rest} more ${rest === 1 ? 'minute' : 'minutes'}.` : ''), ACTS.brawl));
   const rNeed = raidNeed(), ready = il >= rNeed;
   const r1Need = Math.max(0, Number(CFG.raidIlvl) || 0), r2Need = Math.max(0, Number(CFG.raid2Ilvl) || 0);
-  add('raid', btn(ready ? '' : 'short', 'Raid', `Sends !raid: sign up for a raid while its sign-up is open. Harrowfield Farm takes ${CFG.raid0Min} to ${CFG.raid0Max} heroes of item level ${Number(CFG.raid0Ilvl) || 0} or more, Wyrmhollow Keep ${CFG.raidHeroes} of ${r1Need} or more, `
+  add('raid', btn(ready ? '' : 'short', 'Raid', `Sends !raid: sign up for a raid while its sign-up is open. Harrowfield Farm takes ${CFG.raid0Min} to ${CFG.raid0Max} heroes of item level ${Number(CFG.raid0Ilvl) || 0} or more, Vintermoor Manor ${CFG.raid1Min} to ${CFG.raid1Max} of ${Number(CFG.raid1Ilvl) || 0} or more, Wyrmhollow Keep ${CFG.raidHeroes} of ${r1Need} or more, `
     + `the Cathedral of Vaelmont 10 to ${CFG.raid2Max} of ${r2Need} or more; yours is ${il}` + (ready ? '.' : ', so it cannot join yet.') + ' (For a mod it opens the sign-up.)', ACTS.raid));
   add('jump', btn('', 'Jump', 'Sends !jump: leap when a jump room in a dungeon calls for it, or when the ground breaks in the raid', ACTS.jump));
   add('left', btn('', '◀ Left', 'Sends !left: at the two doors it votes for the left door, against Dravaxis it fights the left head, against Harrowjack it runs to the left half, anywhere else your hero steps left', ACTS.left));
@@ -3986,7 +3999,7 @@ function drawStable() {
   let cmd = '', text = '';
   if (M && !own.includes(M.id)) {   // a mount not yours yet: buy it, or where it drops
     const price = mountPrice(M), buff = stbBuffText(M.id);
-    if (M.drop) text = `The ${M.name} can't be bought: ${M.from} drops it, ${mountDropPct}% of the times it falls, to a hero in the fight who doesn't have it yet. In a stall it gives ${buff}.`;
+    if (M.drop) text = `The ${M.name} can't be bought: ${M.from} drops it, ${mountDropPct}% of the times it falls, and everyone in the fight who doesn't have it yet can !roll for it. In a stall it gives ${buff}.`;
     else if (M.ach) { const G = M.ach, need = G.A.steps[G.step - 1], v = A.achValue(c, G.A); text = `The ${M.name} can't be bought: it comes with ${G.A.name} ${A.ROMAN[G.step]}, ${fmt(need)} ${G.A.text}. ${c.name} has ${fmt(Math.min(v, need))} of ${fmt(need)}. In a stall it gives ${buff}.`; }
     else if (gold >= price) { cmd = '!mount buy ' + M.keys[0]; text = `Buy the ${M.name} for ${fmt(price)} gold (${c.name} has ${fmt(gold)}). Your heroes ride it, and in a stall it gives ${buff}.`; }
     else text = `The ${M.name} costs ${fmt(price)} gold. ${c.name} has ${fmt(gold)}. In a stall it gives ${buff}.`;
