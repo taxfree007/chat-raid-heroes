@@ -76,7 +76,7 @@ function setTheme(id, keep) {
 // others. Every other box folds down to its title: tap the title or the − button (kept per browser).
 const LAYOUT_KEY = 'chatRaidPanel.layout';
 const BOXES = [['topbar', 'Search and settings', 'move'], ['heroes', 'Heroes', true], ['mainbox', 'Hero sheet', true],
-  ['skillbox', 'Skills'], ['top', 'Top players'], ['trialrec', 'Strength trial records'], ['drops', 'Latest drops'], ['battlelog', 'Battle log'],
+  ['skillbox', 'Skills'], ['top', 'Top players'], ['trialrec', 'Strength trial records'], ['drops', 'Latest drops'], ['places', 'Last places'], ['battlelog', 'Battle log'],
   ['quests', 'Daily quests'], ['stmade', 'Heroes created'], ['stnow', 'This session']];
 const arrange = (() => {
   const cols = { L: $('tops'), R: $('side'), M: document.querySelector('.wrap') }, holders = {}, home = {}, page = document.querySelector('.page');
@@ -447,6 +447,7 @@ let trial = null;
 // the battle log: the game's messages as the overlay last saved them, [{ t: when, p: [text, or [text, colour]] }], oldest first
 let blog = [];
 let drops = [];   // the last items won, newest first (store.drops in game.js)
+let places = [];   // the last dungeons, raids and world bosses, newest first (store.places in game.js)
 let duels = [];   // the last duels fought, from the data (see the duels section)
 // the shop, as the game last reported it: { at: when it was filled, minutes: how long that lasts, bag: spare items a
 // hero can hold for one slot, items: [an item, or { id, sold: who bought it, login }] }
@@ -681,6 +682,7 @@ async function load(fresh) {
       trial = j.trial && typeof j.trial === 'object' ? j.trial : null;
       blog = Array.isArray(j.log) ? j.log : [];
       drops = Array.isArray(j.drops) ? j.drops : [];
+      places = Array.isArray(j.places) ? j.places : [];
       duels = Array.isArray(j.duels) ? j.duels.filter(R => R && Array.isArray(R.p) && Array.isArray(R.ev)) : [];
       setShop(j.shop); setQuests(j.quests); setSeason(j.season); setBox(j.box);
       ench = j.ench && typeof j.ench === 'object' ? j.ench : null;
@@ -702,6 +704,7 @@ async function load(fresh) {
         { might: 5, secs: 68.2, dmg: 41000, heroes: 4, mvp: 'Bryn', winner: 'Bryn', at: Date.now() - 6 * 86400e3 }] };
       blog = has ? (Array.isArray(local.log) ? local.log : []) : SAMPLE_LOG();
       drops = has ? (Array.isArray(local.drops) ? local.drops : []) : SAMPLE_DROPS();
+      places = has ? (Array.isArray(local.places) ? local.places : []) : SAMPLE_PLACES();
       duels = has ? (Array.isArray(local.duels) ? local.duels : []) : sampleDuels();
       ench = has && local.ench && typeof local.ench === 'object' ? local.ench : null;
       setShop(has ? local.shop && Object.assign({ minutes: 30 }, local.shop) : { at: Date.now() - 11 * 60000, minutes: 30, items: SAMPLE_SHOP });
@@ -724,7 +727,7 @@ async function load(fresh) {
   settleWishes(); applyWishes(); redraw();
 }
 function redraw() {
-  drawStats(); drawTrials(); drawDrops(); drawLog(); drawShop(); drawQuests();
+  drawStats(); drawTrials(); drawDrops(); drawPlaces(); drawLog(); drawShop(); drawQuests();
   if (screen !== 'builder') render();
   freshItemMenu(); freshShopMenu(); duelLoaded(); altarLoaded(); enchLoaded(); if (tab === 'stable') drawStable();
 }
@@ -1615,6 +1618,38 @@ function drawDrops() {
     who.appendChild(document.createTextNode((D.roll ? ` · 🎲 ${D.roll}` : '') + (D.from ? ` · ${D.from}` : '')));
     txt.appendChild(who);
     txt.appendChild(el('span', 'dwhen', D.t ? agoText(+D.t) : ''));
+    row.appendChild(txt); box.appendChild(row);
+  }
+  $('tops').classList.remove('hidden');
+}
+// The last places the chat went to (game.js keeps five): the last boss of the place, how it went and when.
+const PLACE_KIND = { dungeon: ['Dungeon', '🚪'], raid: ['Raid', '🏰'], world: ['World boss', '🌍'] };
+const SAMPLE_PLACES = () => { const n = Date.now(), m = 60000; return [
+  { t: n - 6 * m, kind: 'raid', name: 'Harrowfield Farm', color: '#e8a83a', boss: 'harrowjack', won: true, at: 4, of: 4 },
+  { t: n - 52 * m, kind: 'world', name: 'Morrowmaw', color: '#c9a0ff', boss: 'morrowmaw', won: false, left: 0.37, tries: 3 },
+  { t: n - 95 * m, kind: 'dungeon', name: 'The Cinder Nest', color: '#ff8a4a', boss: 'ignaroth', won: true, at: 3, of: 3 },
+  { t: n - 170 * m, kind: 'raid', name: 'Cathedral of Vaelmont', color: '#e8c56a', boss: 'vaelsorrow', won: false, at: 4, of: 6 },
+  { t: n - 1500 * m, kind: 'world', name: 'Vasthrak', color: '#7fc8ff', boss: 'vasthrak', won: true, left: 0, tries: 5 }]; };
+function drawPlaces() {
+  const box = $('places'); box.textContent = '';
+  const list = (Array.isArray(places) ? places : []).filter(P => P && P.name && PLACE_KIND[P.kind]).slice(0, 5);
+  box.classList.remove('hidden');
+  box.appendChild(el('h2', '', 'Last places'));
+  if (!list.length) { box.appendChild(el('div', 'emptymsg', 'Nowhere yet.')); return; }
+  for (const P of list) {
+    const [kind, icon] = PLACE_KIND[P.kind], world = P.kind === 'world', row = el('div', 'prow'), pic = el('div', 'ppic');
+    if (/^[a-z0-9]+$/.test(P.boss || '')) {
+      const im = el('img'); im.alt = ''; im.loading = 'lazy'; im.decoding = 'async';
+      im.addEventListener('error', () => { pic.textContent = icon; });   // no picture of it
+      im.src = `bestiary/${world ? 'world' : 'boss'}_${P.boss}.webp`; pic.appendChild(im);
+    } else pic.textContent = icon;
+    row.appendChild(pic);
+    const txt = el('div'), nm = el('span', 'pname', String(P.name)), c = safeColor(String(P.color || '')); if (c) nm.style.color = c; txt.appendChild(nm);
+    const how = el('span', 'phow', kind + ' · ');
+    how.appendChild(el('b', P.won ? 'won' : 'lost', P.won ? (world ? 'Slain' : 'Cleared') : world ? `${Math.max(1, Math.round((+P.left || 0) * 100))}% left` : `Wiped in room ${+P.at || 1} of ${+P.of || 1}`));
+    if (world && +P.tries > 0) how.appendChild(document.createTextNode(` · try ${+P.tries}`));
+    txt.appendChild(how);
+    txt.appendChild(el('span', 'pwhen', P.t ? agoText(+P.t) : ''));
     row.appendChild(txt); box.appendChild(row);
   }
   $('tops').classList.remove('hidden');
