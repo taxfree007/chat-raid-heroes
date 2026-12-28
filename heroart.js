@@ -367,9 +367,9 @@ const skillSlots = d => { const s = setOf(d); return s && s.n >= 6 ? 3 : 2; };  
 // anything but a stronger piece of the same set, and a worn set piece is never swapped for an ordinary item (a
 // viewer can still change it with !equip).
 // The altar (Season 1): three spare items of one rarity burn, and one random item of that rarity comes out (game.js
-// sacrificeCmd). These can go on it: gear from Uncommon to Mythic, but no Unique, raid set piece, moon item, pet or special item.
+// sacrificeCmd). These can go on it: gear from Uncommon to Mythic, set pieces too, but no Unique, moon item, pet or special item.
 const ALTAR_RARITIES = ['uncommon', 'rare', 'epic', 'legendary', 'mythic'];
-const altarOK = it => !!it && ALTAR_RARITIES.includes(it.rarity) && it.slot !== 'pet' && it.slot !== 'special' && !it.set && !it.lset && !it.moon && !it.unique;
+const altarOK = it => !!it && ALTAR_RARITIES.includes(it.rarity) && it.slot !== 'pet' && it.slot !== 'special' && !it.moon && !it.unique;
 // What the altar gives back (Season 1). ALTAR_UP % of the time the new item is one rarity higher than the three given up. Mythic is
 // as high as it goes: the altar never makes a Unique. In a roll of its own, so with luck both, ALTAR_CORRUPT % of the time the item
 // comes out corrupted: its item level is CORRUPT_LVL times as high (its main stat and Stamina with it) and it carries one of the
