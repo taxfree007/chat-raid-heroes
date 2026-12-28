@@ -342,8 +342,18 @@ const NAMED = {
   lastlight:  { rarity: 'mythic', name: 'The Last Light of Aldrun', slot: 'weapon', type: 'staff', stat: 'int', style: 1, tint: 6, fx: 'holy', extra: ['crit', 'haste'], eff: 'radiance', text: 'The city fell. The lamp did not.' },
   frozenhour: { rarity: 'mythic', name: 'Robe of the Frozen Hour', slot: 'chest', stat: 'int', style: 3, tint: 1, fx: 'frost', extra: ['crit', 'haste'], eff: 'frostward', text: 'It is always eleven to midnight.' },
   fallingchoir: { rarity: 'mythic', name: 'Veil of the Falling Choir', slot: 'back', stat: 'int', style: 1, tint: 4, fx: 'shadow', extra: ['crit', 'speed'], eff: 'warsong', text: 'They sang all the way down.' },
+  // Mythic, and only from the Hall of Legends (from: 'legends'): three for each main stat, one after each of the three legends, in the colours they wore
+  owlbearhelm: { rarity: 'mythic', from: 'legends', name: 'Helm of the Owlbear', slot: 'head', stat: 'str', style: 2, tint: 2, fx: 'venom', extra: ['crit', 'armor'], eff: 'thorns', text: 'It hoots when you are about to do something brave.' },
+  prayerhands: { rarity: 'mythic', from: 'legends', name: 'Hands of the Unending Prayer', slot: 'gloves', stat: 'str', style: 2, tint: 6, fx: 'holy', extra: ['crit', 'armor'], eff: 'secondwind', text: 'Folded for a whole season. Now they are fists.' },
+  undefeated: { rarity: 'mythic', from: 'legends', name: 'Kingsring of the Undefeated', slot: 'ring', stat: 'str', style: 0, tint: 4, fx: 'fire', extra: ['crit', 'cdmg'], eff: 'berserk', text: 'It says first place on the inside.' },
+  rootwalkers: { rarity: 'mythic', from: 'legends', name: 'Boots of the Rootwalker', slot: 'legs', stat: 'agi', style: 2, tint: 2, fx: 'venom', extra: ['crit', 'speed'], eff: 'shadowstep', text: 'The path grows in front of them.' },
+  stolenvictory: { rarity: 'mythic', from: 'legends', name: 'Cape of the Stolen Victory', slot: 'back', stat: 'agi', style: 1, tint: 5, fx: 'arcane', extra: ['crit', 'cdmg'], eff: 'vengeance', text: 'The champion is still looking for it.' },
+  timeskip:   { rarity: 'mythic', from: 'legends', name: 'Band of the Timeskip Hare', slot: 'ring', stat: 'agi', style: 2, tint: 4, fx: 'thunder', extra: ['crit', 'speed'], eff: 'momentum', text: 'You are already wearing it.' },
+  thirdmoon:  { rarity: 'mythic', from: 'legends', name: 'Crown of the Third Moon', slot: 'head', stat: 'int', style: 1, tint: 4, fx: 'arcane', extra: ['crit', 'haste'], eff: 'warsong', text: 'The other two never mentioned it.' },
+  meteorhands: { rarity: 'mythic', from: 'legends', name: 'Gloves of the Falling Sky', slot: 'gloves', stat: 'int', style: 2, tint: 7, fx: 'fire', extra: ['crit', 'power'], eff: 'vengeance', text: 'Point at something. Then step back.' },
+  wisplight:  { rarity: 'mythic', from: 'legends', name: 'Ring of the Last Wisp', slot: 'ring', stat: 'int', style: 2, tint: 3, fx: 'holy', extra: ['crit', 'haste'], eff: 'echo', text: 'It followed its hero in, and waited.' },
 };
-const NAMED_COLOR = '#d8c08a', NAMED_FROM = { manor: 'Vintermoor Manor' };   // a storied item with from drops nowhere else
+const NAMED_COLOR = '#d8c08a', NAMED_FROM = { manor: 'Vintermoor Manor', legends: 'the Hall of Legends' };   // a storied item with from drops nowhere else
 const namedType = N => N.slot === 'weapon' ? N.type : N.slot === 'back' ? 'cloak' : N.slot === 'ring' || N.slot === 'trinket' ? N.slot : CLASSES[CLASS_KEYS.find(k => CLASSES[k].stat === N.stat)].armor;
 const namedClasses = N => CLASS_KEYS.filter(k => CLASSES[k].stat === N.stat && (N.cls ? N.cls.includes(k) : N.slot !== 'weapon' || CLASSES[k].weapons.includes(N.type)));
 const setCount = (d, id) => SET_SLOTS.reduce((n, s) => n + (d && d.gear && d.gear[s] && d.gear[s].set === id ? 1 : 0), 0);
@@ -667,6 +677,10 @@ const PET_DATA = {
   teapot: { name: 'Teapot', icon: '🫖', kind: 'tea', every: 7, v: [null, null, null, null, null, 120], text: v => `Every 7 seconds it pours a round of midnight tea: the enemy is scalded for ${v}% of your damage, and every hero in the fight heals for 15% of your damage.`, short: v => `tea every 7 s: ${v}% damage, heals the whole raid`,
     names: ['', '', '', '', '', 'Earl, the Midnight Teapot'],
     cols: [null, null, null, null, null, ['#cdd5e2', '#9a2440', '#ffc07a']] },
+  // the champion of the Hall of Legends, pocket size: only the last legend drops it, very rarely (R3.pet in game.js), and only as a Unique
+  champion: { name: 'Tiny Champion', icon: '☄️', kind: 'meteor', every: 8, v: [null, null, null, null, null, 240], text: v => `Every 8 seconds the Tiny Champion calls down a meteor on the enemy for ${v}% of your damage.`, short: v => `meteor for ${v}% damage every 8 s`,
+    names: ['', '', '', '', '', 'Tiny Champion'],
+    cols: [null, null, null, null, null, ['#8a5a3c', '#2f6fd0', '#7fdcff']] },
 };
 // The Founder's Fox: the beta founders' pet (LEGACY, level 30 in the beta). It is a look, not an item: it stands in
 // for the pet worn, whose buff stays, or keeps the hero company when no pet is worn. look.fpet = 1 hides it.
@@ -1998,6 +2012,31 @@ function drawPet(it, x, t, seed, p, shY) {
     ctx.lineWidth = 0.35; ctx.beginPath(); ctx.arc(3, -3.2, 1.9, 0, TAU); ctx.strokeStyle = GOLD; ctx.stroke();   // a monocle, of course
     if (pour > 0.15) { ctx.strokeStyle = '#c8783a'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(12, -8); ctx.quadraticCurveTo(16, -7.4, 16.4, -1); ctx.stroke(); }
     ctx.save(); ctx.fillStyle = '#ffffff'; for (let i = 0; i < 3; i++) { const q = frac(t * 0.55 + i / 3 + seed); ctx.globalAlpha = ga * 0.5 * (1 - q); circle(11.4 + Math.sin(t * 2 + i * 2) * 1.2, -9.4 - q * 8, 0.8 + q * 1.5); } ctx.restore();   // steam
+  } else if (kind === 'champion') {   // a pocket-size minotaur mage in a blue mantle and the crown of the twin moons; the arms go up and a meteor comes down
+    const sw = Math.sin(t * 2.2 + seed), up = Math.sin(act * Math.PI), step = p.moving ? Math.sin(t * 11 + seed) * 1.5 : 0, horn = '#efe3c8', robe = '#22305e';
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= 0.16 + 0.05 * sw + up * 0.35; ctx.fillStyle = glow; oval(0, -9, 13, 12); ctx.restore();
+    const hoofs = () => { p2R(-4.2 + step, -2.2, 3.2, 2.2, 0.7); p2R(1.2 - step, -2.2, 3.2, 2.2, 0.7); };
+    const cape = () => { ctx.moveTo(-3.6, -9.6); ctx.quadraticCurveTo(-9.6 - sw * 0.7, -5, -8.8 - sw * 1.2, -0.8); ctx.quadraticCurveTo(-4, -1.8, 0, -1.4); ctx.lineTo(1, -9.6); ctx.closePath(); };
+    const body = () => { ctx.moveTo(-3.6, -9.8); ctx.quadraticCurveTo(-6.2, -4, -5.4, -1.5); ctx.quadraticCurveTo(0, -0.4, 5.6, -1.5); ctx.quadraticCurveTo(6.2, -4, 4, -9.8); ctx.closePath(); };
+    const horns = () => { for (const s of [-1, 1]) { ctx.moveTo(1.2 + s * 4, -17); ctx.quadraticCurveTo(1.2 + s * 8.6, -17.2, 1.2 + s * 8.4, -21.8); ctx.quadraticCurveTo(1.2 + s * 6.6, -19.6, 1.2 + s * 3, -19.8); ctx.closePath(); } };
+    const ears = () => { p2E(-4.6, -14.9, 2, 1.1); p2E(7, -14.9, 2, 1.1); };
+    p2rim(() => { hoofs(); cape(); body(); ears(); horns(); p2E(1.2, -14.4, 5, 4.7); }, rim); glowOff();
+    p2fill(cape, p2lin(alt, -8, -9, -2, -1, 0.2, -0.35)); p2fill(hoofs, '#2b211e');
+    p2fill(body, p2lin(robe, -4, -9, 5, -1, 0.35, -0.25));
+    p2fill(() => p2P([-0.4, -9.6, 2.2, -9.6, 2.9, -1.2, -0.7, -1.2]), p2lin(GOLD, 0, -9, 0, -1, 0.25, -0.3)); ctx.fillStyle = glow; circle(1, -5.4, 0.9);
+    p2part(() => { ctx.moveTo(-5.4, -7.6); ctx.quadraticCurveTo(1, -12.6, 6.4, -7.6); ctx.quadraticCurveTo(1, -6.2, -5.4, -7.6); ctx.closePath(); }, p2lin(alt, 0, -11, 0, -6, 0.3, -0.25), p2sh(alt, -0.5), 0.4);
+    ctx.lineCap = 'round'; for (const s of [-1, 1]) {   // the arms, up as the spell goes off
+      const hx = 0.6 + s * (6.8 - up * 0.6), hy = -4.6 - up * 9;
+      for (const [c, w] of [[rim, 3], [p2sh(robe, 0.15), 2.1]]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(0.6 + s * 4.6, -7.4); ctx.lineTo(hx, hy); ctx.stroke(); }
+      p2ball(hx, hy, 1.35, main, 0.3);
+    }
+    p2fill(horns, p2lin(horn, 0, -22, 0, -16, 0.2, -0.3)); p2fill(ears, p2sh(main, -0.2));
+    p2fill(() => p2E(1.2, -14.4, 5, 4.7), p2rad(main, 1.2, -14.4, 5)); p2fill(() => p2E(2, -12.1, 3.5, 2.3), p2rad('#d8b08c', 2, -12.1, 3.5));
+    ctx.fillStyle = '#4a2a20'; circle(0.9, -12.3, 0.45); circle(3.2, -12.3, 0.45); ctx.strokeStyle = GOLD; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.arc(2.05, -11.3, 1.1, 0.2, Math.PI - 0.2); ctx.stroke();   // a gold ring in the nose
+    p2eye(-0.8, -15, 1.15, glow, blink); p2eye(3.9, -15, 1.15, glow, blink);
+    p2part(() => p2P([-2.6, -17.6, -3, -20.2, -0.8, -18.9, 1.2, -21.6, 3.2, -18.9, 5.4, -20.2, 5, -17.6]), p2lin(GOLD, 0, -21, 0, -17.6, 0.35, -0.25), p2sh(GOLD, -0.5), 0.4);
+    ctx.save(); glowOn('#c9a0ff', 5); ctx.fillStyle = '#f0e6ff'; for (const s of [-1, 1]) { const mx = 1.2 + s * 3.1, my = -24 + Math.sin(t * 2 + s) * 0.6; ctx.beginPath(); ctx.arc(mx, my, 1.5, 0, TAU); ctx.fill(); } ctx.restore(); ctx.globalAlpha = ga;   // the twin moons
+    if (up > 0.1) { ctx.save(); glowOn('#ff8a3a', 8); ctx.globalAlpha = ga * up; ctx.fillStyle = '#ff8a3a'; circle(0.6, -29, 2.6 * up); ctx.fillStyle = '#ffe9a8'; circle(0.6, -29, 1.4 * up); ctx.restore(); }   // the spark that calls it
   } else if (kind === 'fox') {   // old gold, dark socks, a white-tipped brush of a tail and a little star on its brow
     const sw = Math.sin(t * 2.6 + seed), ta = 0.78 + sw * 0.12, tx = -10.5, ty = -8.6 + sw * 0.4, ex = tx - Math.cos(ta) * 5, ey = ty - Math.sin(ta) * 5;
     const legs = () => { p2R(-5, -3.2, 2.3, 3.2, 0.6); p2R(3.2, -3.2, 2.3, 3.2, 0.6); };
@@ -5994,10 +6033,10 @@ const SLAY_BOSSES = {
   sythria: 'Sythria', rotjaw: 'Old Rotjaw', kragmaw: 'Kragmaw', vessira: 'Vessira', zephyra: 'Zephyra', umbrak: 'Umbrak', drownbeard: 'Captain Drownbeard', voltaris: 'Voltaris', grimtide: 'Grimtide', cindermaw: 'Cindermaw', seraphis: 'Seraphis',
   hollowking: 'The Hollow King', malgrim: 'Malgrim', xaltheth: "Xal'theth", astraeon: 'Astraeon', ignaroth: 'Ignaroth', mistergrin: 'Mister Grin', yggroth: 'Yggroth', veyla: "Vey'la", ozzra: 'Ozzra', maelvira: 'Maelvira', gorehowl: 'Gorehowl',
   vharzul: 'Vharzul', nethrax: 'Nethrax', chronyx: 'Chronyx', elemyr: 'Elemyr', morvaen: 'Morvaen', velkara: 'Velkara', brazgor: 'Brazgor', quessaril: 'Quessaril',
-  gristlesnout: 'Gristlesnout', harrowjack: 'Harrowjack', mahobbs: 'Ma Hobbs', thistlewick: 'Mr. Thistlewick', vintermoor: 'Lord Vintermoor', vorgrim: 'Vorgrim', ruukar: 'Ruukar', dravaxis: 'Dravaxis', candelaine: 'Mother Candelaine', dirgemont: 'Maestro Dirgemont', vaelsorrow: "Vael'Sorrow",
+  gristlesnout: 'Gristlesnout', harrowjack: 'Harrowjack', mahobbs: 'Ma Hobbs', thistlewick: 'Mr. Thistlewick', vintermoor: 'Lord Vintermoor', vorgrim: 'Vorgrim', ruukar: 'Ruukar', dravaxis: 'Dravaxis', candelaine: 'Mother Candelaine', dirgemont: 'Maestro Dirgemont', vaelsorrow: "Vael'Sorrow", legend3: 'MysteryRat', legend2: 'iqipi', legend1: 'nepijau',
 };
 const SLAY_IDS = Object.keys(SLAY_BOSSES);
-// had: who keeps the last step whatever the count says. Monster Hunter's grew with new bosses (51 to 54), and d.mountAch tells who had got its mount before
+// had: who keeps the last step whatever the count says. Monster Hunter's grew with new bosses (51 to 57), and d.mountAch tells who had got its mount before
 // mounts: { step: mount id }: the last step of these gives a mount (Season 1), which the shop no longer sells
 const ACH = [
   { id: 'boss',   name: 'Boss Hunter',     text: 'bosses beaten',              steps: [100, 500, 1500, 4000], titles: { 3: 'the Bossbane', 4: 'the Unending' } },
@@ -6008,6 +6047,7 @@ const ACH = [
   { id: 'manor',  name: 'Vintermoor',      text: 'Vintermoor Manor clears',    steps: [1, 5, 15, 30],         titles: { 4: 'the Thirteenth Guest' } },
   { id: 'wyrm',   name: 'Wyrmhollow',      text: 'Wyrmhollow clears',          steps: [1, 5, 15, 30],         titles: { 4: 'Wyrmslayer' } },
   { id: 'cath',   name: 'Cathedral',       text: 'Cathedral clears',           steps: [1, 5, 15, 30],         titles: { 4: 'the Choirbreaker' } },
+  { id: 'legends', name: 'Hall of Legends', text: 'Hall of Legends clears',    steps: [1, 5, 15, 30],         titles: { 1: 'Legendslayer' } },   // all three echoes beaten once: the hardest first step there is
   { id: 'delve',  name: 'Delver',          text: 'dungeon rooms beaten',       steps: [25, 150, 500, 1500],   titles: { 4: 'the Deep Delver' } },
   { id: 'duel',   name: 'Duelist',         text: 'duels won',                  steps: [5, 25, 75, 200],       titles: { 3: 'the Duelist', 4: 'Blademaster' } },
   { id: 'brawl',  name: 'Brawler',         text: 'brawls won',                 steps: [5, 25, 75, 200],       titles: { 4: 'Last One Standing' } },
@@ -6033,7 +6073,7 @@ const ACH_BY = {}; for (const X of ACH) ACH_BY[X.id] = X;
 const ACH_MOUNT = {}; for (const X of ACH) for (const s of Object.keys(X.mounts || {})) { const id = X.mounts[s]; if (MOUNTS[id]) MOUNTS[id].ach = ACH_MOUNT[id] = { A: X, step: +s }; }
 const titleKey = t => t.toLowerCase().replace(/^the /, '').replace(/[^a-z]/g, '');   // 'the Deep Delver' → 'deepdelver', as in !title deepdelver
 // The frame around a title, 1 to 4: Bronze for a step III title, Silver for step IV, and these, the hardest, higher.
-const TITLE_TIER = { manyfaced: 2, deepdelver: 3, blademaster: 3, lastonestanding: 3, unsurprised: 3, lifebinder: 3, unending: 4, raidborn: 4, worldbreaker: 4, oldguard: 4 };
+const TITLE_TIER = { manyfaced: 2, deepdelver: 3, blademaster: 3, lastonestanding: 3, unsurprised: 3, lifebinder: 3, legendslayer: 3, unending: 4, raidborn: 4, worldbreaker: 4, oldguard: 4 };
 const TITLES = {};   // key → { key, name, A, step, tier }
 for (const X of ACH) for (const k of Object.keys(X.titles)) { const key = titleKey(X.titles[k]); TITLES[key] = { key, name: X.titles[k], A: X, step: +k, tier: TITLE_TIER[key] || (+k >= 4 ? 2 : 1) }; }
 // ───────────────────────── legacy ─────────────────────────

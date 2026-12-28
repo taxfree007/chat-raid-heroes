@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 const B = window.CHAT_RAID_BESTIARY, A = window.ChatRaidArt || {};
-const CFG = Object.assign({ raid0Ilvl: 150, raid0Min: 8, raid0Max: 12, raid1Ilvl: 300, raid1Min: 8, raid1Max: 14, raidIlvl: 400, raidHeroes: 10, raid2Ilvl: 450, raid2Min: 10, raid2Max: 15, theme: 'tavern', font: 'classic' }, window.CHAT_RAID_PANEL || {});
+const CFG = Object.assign({ raid0Ilvl: 150, raid0Min: 8, raid0Max: 12, raid1Ilvl: 300, raid1Min: 8, raid1Max: 14, raidIlvl: 400, raidHeroes: 10, raid2Ilvl: 450, raid2Min: 10, raid2Max: 15, raid3Ilvl: 1000, raid3Min: 10, raid3Max: 15, theme: 'tavern', font: 'classic' }, window.CHAT_RAID_PANEL || {});
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const R = B.rules, DIFF = R.DIFF;
@@ -36,9 +36,10 @@ const TAG = { easy: 'Easy', medium: 'Medium', hard: 'Hard', mythic: 'Mythic', ra
 const RAIDS = {
   harrowfield: { name: 'Harrowfield Farm', trash: 'strawfolk', bosses: B.bosses.filter(b => b.starter).sort((p, q) => p.raid - q.raid), size: () => `${CFG.raid0Min}–${CFG.raid0Max} heroes`, ilvl: () => CFG.raid0Ilvl },
   manor: { name: 'Vintermoor Manor', trash: 'manorstaff', bosses: B.bosses.filter(b => b.r1).sort((p, q) => p.raid - q.raid), size: () => `${CFG.raid1Min}–${CFG.raid1Max} heroes`, ilvl: () => CFG.raid1Ilvl },
-  wyrmhollow: { name: 'Wyrmhollow Keep', trash: 'scaleborn', bosses: B.bosses.filter(b => b.raid && !b.r2 && !b.r1 && !b.starter).sort((p, q) => p.raid - q.raid), size: () => `${CFG.raidHeroes} heroes`, ilvl: () => CFG.raidIlvl },
-  cathedral: { name: 'The Cathedral of Vaelmont', trash: 'hollowchoir', bosses: B.bosses.filter(b => b.r2).sort((p, q) => p.raid - q.raid), size: () => `${CFG.raid2Min}–${CFG.raid2Max} heroes`, ilvl: () => CFG.raid2Ilvl } };
-const raidOf = b => (b.starter ? RAIDS.harrowfield : b.r1 ? RAIDS.manor : b.r2 ? RAIDS.cathedral : RAIDS.wyrmhollow);
+  wyrmhollow: { name: 'Wyrmhollow Keep', trash: 'scaleborn', bosses: B.bosses.filter(b => b.raid && !b.r3 && !b.r2 && !b.r1 && !b.starter).sort((p, q) => p.raid - q.raid), size: () => `${CFG.raidHeroes} heroes`, ilvl: () => CFG.raidIlvl },
+  cathedral: { name: 'The Cathedral of Vaelmont', trash: 'hollowchoir', bosses: B.bosses.filter(b => b.r2).sort((p, q) => p.raid - q.raid), size: () => `${CFG.raid2Min}–${CFG.raid2Max} heroes`, ilvl: () => CFG.raid2Ilvl },
+  legends: { name: 'The Hall of Legends', trash: 'echoes', bosses: B.bosses.filter(b => b.r3).sort((p, q) => p.raid - q.raid), size: () => `${CFG.raid3Min}–${CFG.raid3Max} heroes`, ilvl: () => CFG.raid3Ilvl } };
+const raidOf = b => (b.starter ? RAIDS.harrowfield : b.r1 ? RAIDS.manor : b.r2 ? RAIDS.cathedral : b.r3 ? RAIDS.legends : RAIDS.wyrmhollow);
 const trashRaid = e => Object.keys(RAIDS).find(k => RAIDS[k].trash === e.id);   // the raid a trash gang belongs to
 const dungeon = id => B.dungeons.find(D => D.id === id);
 const place = id => B.places.find(P => P.id === id);
@@ -64,6 +65,7 @@ async function loadGrow() {
   const id = location.hash.slice(1); if (GROW && id && $('bsheet').open) open(id, false);   // the page opened on a boss before the numbers came
 }
 function growBoss(box, e) {
+  if (e.r3) return;   // the legends do not grow
   const k = (GROW && GROW.kills[e.id]) || 0, pc = GROW ? Math.round(Math.min(GROW.max, k * GROW.step) * 100) : 0;
   const all = GROW ? Math.round(GROW.max / GROW.step) : 0;
   section(box, 'It remembers');
@@ -220,6 +222,16 @@ function lootBoss(box, e) {
       para(box, ['On top of that there is a ', el('b', '', pct(R.R1.pet) + ' chance'), ' of the Midnight Teapot, a Unique pet for any class:']);
       const T = A.makePet('teapot', 'unique'), forms = el('div', 'bownforms'); forms.appendChild(itemTile(T, Object.keys(A.CLASSES)[0], T.name, A.PET_DATA.teapot.text(A.PET_DATA.teapot.v[5]), RAR.unique && RAR.unique.color)); box.appendChild(forms);
     }
+  } else if (e.r3) {   // the Hall of Legends, the end game raid
+    lootBar(box, Object.assign({ uncommon: 0 }, e.lootOdds));
+    para(box, `The best loot in the game: two items, three with 13 heroes or more` + (e.last ? ', and two on top as the last boss. At least one is Mythic. Pieces of the raid sets come as well.' : '.') + ` A Mythic item can be a Unique instead (${e.uniq}%).`);
+    if (e.lootEl) para(box, `Its Legendary and Mythic items often burn with ${list(e.lootEl.map(k => EL[k][1].toLowerCase()))}.`);
+    para(box, 'About a third of its Mythics are storied items found nowhere else:');
+    if (ART && A.NAMED) { const forms = el('div', 'bownforms'); for (const N of Object.values(A.NAMED).filter(N => N.from === 'legends')) forms.appendChild(namedTile(N)); box.appendChild(forms); }
+    if (e.last && ART && A.PET_DATA && A.PET_DATA.champion) {
+      para(box, ['On top of that there is a ', el('b', '', pct(R.R3.pet) + ' chance'), ' of the Tiny Champion, a Unique pet for any class:']);
+      const T = A.makePet('champion', 'unique'), forms = el('div', 'bownforms'); forms.appendChild(itemTile(T, Object.keys(A.CLASSES)[0], T.name, A.PET_DATA.champion.text(A.PET_DATA.champion.v[5]), RAR.unique && RAR.unique.color)); box.appendChild(forms);
+    }
   } else if (e.group === 'raid') {
     lootBar(box, DIFF.mythic.loot);
     const uq = e.uniq || (e.last ? R.RAID.endUniq : R.RAID.uniq);
@@ -349,11 +361,12 @@ function lootCells(b) {
   if (b.own) return SLOT_ORDER.filter(s => b.own.includes(s)).map(s => { const F = ownForms(b, s); return { slot: s, it: F[0].it, cls: F[0].cls, tip: F.map(x => `${x.name} (${whoText(x.who)})`).join('\n') }; });
   if (!b.raid || !b.last) return [];
   const all = Object.keys(A.CLASSES);
-  if (b.r1) {
-    const out = Object.values(A.NAMED || {}).filter(N => N.from === 'manor').sort((p, q) => SLOT_ORDER.indexOf(p.slot) - SLOT_ORDER.indexOf(q.slot)).map(N => {
+  if (b.r1 || b.r3) {
+    const out = Object.values(A.NAMED || {}).filter(N => N.from === (b.r3 ? 'legends' : 'manor')).sort((p, q) => SLOT_ORDER.indexOf(p.slot) - SLOT_ORDER.indexOf(q.slot)).map(N => {
       const who = A.namedClasses(N); return { slot: N.slot, it: { slot: N.slot, type: A.namedType(N), rarity: N.rarity, style: N.style, tint: N.tint, fx: N.fx }, cls: who[0], tip: `${N.name} (${whoText(who)})` };
     });
-    if (A.PET_DATA && A.PET_DATA.teapot) { const T = A.makePet('teapot', 'unique'); out.push({ slot: 'pet', it: T, cls: all[0], label: 'Pet', tip: `The Midnight Teapot (Unique pet, every class): ${pct(R.R1.pet)} chance` }); }
+    if (b.r3 && A.PET_DATA && A.PET_DATA.champion) out.push({ slot: 'pet', it: A.makePet('champion', 'unique'), cls: all[0], label: 'Pet', tip: `The Tiny Champion (Unique pet, every class): ${pct(R.R3.pet)} chance` });
+    if (b.r1 && A.PET_DATA && A.PET_DATA.teapot) { const T = A.makePet('teapot', 'unique'); out.push({ slot: 'pet', it: T, cls: all[0], label: 'Pet', tip: `The Midnight Teapot (Unique pet, every class): ${pct(R.R1.pet)} chance` }); }
     return out;
   }
   const sets = Object.entries(A.RAID_SETS || {});
@@ -363,7 +376,7 @@ function lootCells(b) {
       tip: sets.map(([i, X]) => `${A.setPieceName(i, slot)} (${whoText(all.filter(k => A.CLASSES[k].armor === X.armor))})`).join('\n') };
   }) : [];
 }
-const RAID_NOTE = { harrowfield: 'the starter raid', manor: 'storied items of its own', wyrmhollow: 'raid sets', cathedral: 'raid sets' };
+const RAID_NOTE = { harrowfield: 'the starter raid', manor: 'storied items of its own', wyrmhollow: 'raid sets', cathedral: 'raid sets', legends: 'storied items of its own' };
 function drawLoot(box, q) {
   if (!ART) { box.appendChild(el('p', 'dim', 'The item pictures could not load. Open a boss to read what it drops.')); return; }
   const chipsRow = el('div', 'bfilt');
@@ -424,7 +437,7 @@ function drawLoot(box, q) {
   }
   if (lootSlot !== 'mount') {
     const h = el('h2', 'bgrp', 'Storied items'), hold = el('div'); h.style.setProperty('--c', A.NAMED_COLOR);
-    const n = storied(hold, q); if (n) { box.appendChild(h); para(box, 'Found anywhere, now and then, in place of an ordinary item. Every class can use three of each rarity, and two more Legendaries that only Vintermoor Manor drops.', 'btext dim'); box.appendChild(hold); shown += n; }
+    const n = storied(hold, q); if (n) { box.appendChild(h); para(box, 'Found anywhere, now and then, in place of an ordinary item. Every class can use three of each rarity, two more Legendaries that only Vintermoor Manor drops, and three more Mythics that only the Hall of Legends drops.', 'btext dim'); box.appendChild(hold); shown += n; }
   }
   if (!q && !lootSlot) {
     const h = el('h2', 'bgrp', 'Corrupted items'), r = v => (v[0] === v[4] ? v[0] : `${v[0]} to ${v[4]}`); h.style.setProperty('--c', A.CORRUPT_COLOR); box.appendChild(h);

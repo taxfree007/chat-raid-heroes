@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 const A = window.ChatRaidArt;
-const CFG = Object.assign({ raid0Ilvl: 150, raid0Min: 8, raid0Max: 12, raid1Ilvl: 300, raid1Min: 8, raid1Max: 14, raidIlvl: 400, raidHeroes: 10, raid2Ilvl: 450, raid2Max: 15, title: 'Chat Raid', repo: '', branch: 'chat-raid-data', file: 'characters-season1.json', dataUrl: '', channel: '', twitchClientId: '', season: 'Season 1', theme: 'tavern', font: 'classic', themePicker: true, layout: null }, window.CHAT_RAID_PANEL || {});
+const CFG = Object.assign({ raid0Ilvl: 150, raid0Min: 8, raid0Max: 12, raid1Ilvl: 300, raid1Min: 8, raid1Max: 14, raidIlvl: 400, raidHeroes: 10, raid2Ilvl: 450, raid2Max: 15, raid3Ilvl: 1000, raid3Min: 10, raid3Max: 15, title: 'Chat Raid', repo: '', branch: 'chat-raid-data', file: 'characters-season1.json', dataUrl: '', channel: '', twitchClientId: '', season: 'Season 1', theme: 'tavern', font: 'classic', themePicker: true, layout: null }, window.CHAT_RAID_PANEL || {});
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const fmt = n => Math.round(n).toLocaleString('en-US');
@@ -2034,6 +2034,7 @@ const ACTS = {
   candle: ['!candle', '!candle now', '!candle go', '!candle up'], sing: ['!sing', '!sing now', '!sing loud', '!sing along'], rift: ['!rift', '!rift in', '!rift go', '!rift now'],   // the Cathedral
   serve: ['!serve', '!serve it', '!serve now', '!serve back'], bow: ['!bow', '!bow now', '!bow low', '!bow deep'], cheers: ['!cheers', '!cheers now', '!cheers all', '!cheers sir'], sit: ['!sit', '!sit now', '!sit down', '!sit still'],   // Vintermoor Manor
   red: ['!red', '!red dish', '!red one', '!red please'], green: ['!green', '!green dish', '!green one', '!green please'], gold: ['!gold', '!gold dish', '!gold one', '!gold please'],
+  cut: ['!cut', '!cut now', '!cut it', '!cut free'], stack: ['!stack', '!stack now', '!stack up', '!stack in'], grab: ['!grab', '!grab it', '!grab now', '!grab gold'],   // the Hall of Legends
   jump: ['!jump', '!dodge', '!jump now', '!d'], left: ['!left', '!move left', '!walk left', '!step left'], right: ['!right', '!move right', '!walk right', '!step right'],
 };
 const KEYS = { r: 'roll', j: 'join', ' ': 'jump', arrowleft: 'left', arrowright: 'right', c: 'candle', s: 'sing', v: 'rift' };
@@ -2103,14 +2104,14 @@ const playLayout = (() => {
   bar();
   return { apply };
 })();
-const raidNeed = () => Math.max(0, Math.min(...['raid0Ilvl', 'raid1Ilvl', 'raidIlvl', 'raid2Ilvl'].map(k => Number(CFG[k]) || 0)));   // the item level of the easiest raid (CFG, as in the game's config.js)
+const raidNeed = () => Math.max(0, Math.min(...['raid0Ilvl', 'raid1Ilvl', 'raidIlvl', 'raid2Ilvl', 'raid3Ilvl'].map(k => Number(CFG[k]) || 0)));   // the item level of the easiest raid (CFG, as in the game's config.js)
 // minutes until the next brawl can start, as far as the page knows (0 = ready)
 const brawlRest = () => (brawl && brawl.at > 0 && brawl.minutes > 0 ? Math.max(0, Math.ceil((brawl.at + brawl.minutes * 60000 - Date.now()) / 60000)) : 0);
 // The raid buttons: only for a viewer whose hero is in the raid now. A save older than RAID_OLD is from an overlay that
 // was closed in the middle of a raid, so it shows nothing. While the viewer is in one, the page asks for new data more often.
 const RAID_OLD = 30 * 60000;
 const myRaid = () => (raidNow && me && raidNow.roster.includes(me) && Date.now() - (+raidNow.at || 0) < RAID_OLD ? raidNow : null);
-const RAID_BOSS = { gristlesnout: 'Gristlesnout', harrowjack: 'Harrowjack', mahobbs: 'Ma Hobbs', thistlewick: 'Mr. Thistlewick', vintermoor: 'Lord Vintermoor', vorgrim: 'Vorgrim', ruukar: 'Ruukar', dravaxis: 'Dravaxis', candelaine: 'Mother Candelaine', dirgemont: 'Maestro Dirgemont', vaelsorrow: "Vael'Sorrow" };
+const RAID_BOSS = { gristlesnout: 'Gristlesnout', harrowjack: 'Harrowjack', mahobbs: 'Ma Hobbs', thistlewick: 'Mr. Thistlewick', vintermoor: 'Lord Vintermoor', vorgrim: 'Vorgrim', ruukar: 'Ruukar', dravaxis: 'Dravaxis', candelaine: 'Mother Candelaine', dirgemont: 'Maestro Dirgemont', vaelsorrow: "Vael'Sorrow", legend3: 'MysteryRat', legend2: 'iqipi', legend1: 'nepijau' };
 const RAID_BTN = [   // the Cathedral's commands: the boss each one is for, and what the button says it does
   ['candle', 'candelaine', 'Candle', 'Sends !candle: against Mother Candelaine your hero kneels 5 seconds at the nearest dark candle to light it. About one hero per dark candle is enough. Key: C'],
   ['sing', 'dirgemont', 'Sing', 'Sends !sing: during Maestro Dirgemont\'s Requiem your hero joins the choir (fallen heroes too). Not too few, not too many. Key: S'],
@@ -2125,6 +2126,12 @@ const MANOR_BTN = [   // the manor's commands, in the same way
   ['green', 'vintermoor', 'Green', 'Sends !green: votes for the green dish when Lord Vintermoor serves the Poisoned Course. A wrong vote hurts your hero'],
   ['gold', 'vintermoor', 'Gold', 'Sends !gold: votes for the golden dish when Lord Vintermoor serves the Poisoned Course. A wrong vote hurts your hero'],
 ];
+const LEGEND_BTN = [   // the Hall of Legends' (iqipi's fight needs no typing). The champion's last phase brings the roots back
+  ['cut', 'legend3', 'Cut', 'Sends !cut: when Rootsong ties up part of the raid, free the hero held longest. Heroes in the roots cannot free themselves'],
+  ['stack', 'legend1', 'Stack', 'Sends !stack: run under the meteor to share the blow. The more heroes, the better'],
+  ['grab', 'legend1', 'Grab', 'Sends !grab: take gold from the Dragonhoard Mimic for more damage. Only the first three get it, everyone later is swallowed'],
+  ['cut', 'legend1', 'Cut', 'Sends !cut: when Rootsong ties up part of the raid, free the hero held longest. Heroes in the roots cannot free themselves'],
+];
 function raidStrip(R, btn) {
   const box = el('div', 'praid'), boss = R.boss === 'trash' ? 'a trash room' : RAID_BOSS[R.boss] || R.boss;
   const t = box.appendChild(el('div', 'praidt', `⚔ In the raid · ${boss} · room ${R.room} of ${R.rooms}`)); t.title = `Your hero is in ${R.name}.`;
@@ -2133,7 +2140,7 @@ function raidStrip(R, btn) {
     for (const [id, bossId, text, title] of RAID_BTN) row.appendChild(btn(R.boss === bossId ? 'send' : '', text, title, ACTS[id]));
     box.appendChild(row);
   }
-  const mine = R.id === 'manor' ? MANOR_BTN.filter(M => M[1] === R.boss) : [];   // only this boss's: seven at once would not fit
+  const mine = (R.id === 'manor' ? MANOR_BTN : R.id === 'legends' ? LEGEND_BTN : []).filter(M => M[1] === R.boss);   // only this boss's: seven at once would not fit
   if (mine.length) { const row = el('div', 'pextra two'); for (const [id, , text, title] of mine) row.appendChild(btn('send', text, title, ACTS[id])); box.appendChild(row); }
   return box;
 }
