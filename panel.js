@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 const A = window.ChatRaidArt;
-const CFG = Object.assign({ raid0Ilvl: 150, raid0Min: 8, raid0Max: 12, raid1Ilvl: 300, raid1Min: 8, raid1Max: 14, raidIlvl: 400, raidHeroes: 10, raid2Ilvl: 450, raid2Max: 15, raid3Ilvl: 1000, raid3Min: 10, raid3Max: 15, title: 'Chat Raid', repo: '', branch: 'chat-raid-data', file: 'characters-season1.json', dataUrl: '', channel: '', twitchClientId: '', season: 'Season 1', theme: 'tavern', font: 'classic', themePicker: true, layout: null }, window.CHAT_RAID_PANEL || {});
+const CFG = Object.assign({ raid0Ilvl: 150, raid0Min: 4, raid0Max: 12, raid1Ilvl: 300, raid1Min: 4, raid1Max: 14, raidIlvl: 400, raidMin: 4, raidHeroes: 10, raid2Ilvl: 450, raid2Min: 4, raid2Max: 15, raid3Ilvl: 1000, raid3Min: 10, raid3Max: 15, title: 'Chat Raid', repo: '', branch: 'chat-raid-data', file: 'characters-season1.json', dataUrl: '', channel: '', twitchClientId: '', season: 'Season 1', theme: 'tavern', font: 'classic', themePicker: true, layout: null }, window.CHAT_RAID_PANEL || {});
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const fmt = n => Math.round(n).toLocaleString('en-US');
@@ -2182,8 +2182,8 @@ function drawPlay() {
     + (rest ? ` The brawlers are resting for about ${rest} more ${rest === 1 ? 'minute' : 'minutes'}.` : ''), ACTS.brawl));
   const rNeed = raidNeed(), ready = il >= rNeed;
   const r1Need = Math.max(0, Number(CFG.raidIlvl) || 0), r2Need = Math.max(0, Number(CFG.raid2Ilvl) || 0);
-  add('raid', btn(ready ? '' : 'short', 'Raid', `Sends !raid: sign up for a raid while its sign-up is open. Harrowfield Farm takes ${CFG.raid0Min} to ${CFG.raid0Max} heroes of item level ${Number(CFG.raid0Ilvl) || 0} or more, Vintermoor Manor ${CFG.raid1Min} to ${CFG.raid1Max} of ${Number(CFG.raid1Ilvl) || 0} or more, Wyrmhollow Keep ${CFG.raidHeroes} of ${r1Need} or more, `
-    + `the Cathedral of Vaelmont 10 to ${CFG.raid2Max} of ${r2Need} or more; yours is ${il}` + (ready ? '.' : ', so it cannot join yet.'), ACTS.raid));
+  add('raid', btn(ready ? '' : 'short', 'Raid', `Sends !raid: sign up for a raid while its sign-up is open. Harrowfield Farm takes ${CFG.raid0Min} to ${CFG.raid0Max} heroes of item level ${Number(CFG.raid0Ilvl) || 0} or more, Vintermoor Manor ${CFG.raid1Min} to ${CFG.raid1Max} of ${Number(CFG.raid1Ilvl) || 0} or more, Wyrmhollow Keep ${CFG.raidMin} to ${CFG.raidHeroes} of ${r1Need} or more, `
+    + `the Cathedral of Vaelmont ${CFG.raid2Min} to ${CFG.raid2Max} of ${r2Need} or more; yours is ${il}` + (ready ? '.' : ', so it cannot join yet.'), ACTS.raid));
   add('jump', btn('', 'Jump', 'Sends !jump: leap when a jump room in a dungeon calls for it, or when the ground breaks in the raid', ACTS.jump));
   add('left', btn('', '◀ Left', 'Sends !left: at the two doors it votes for the left door, against Dravaxis it fights the left head, against Harrowjack it runs to the left half, anywhere else your hero steps left', ACTS.left));
   add('right', btn('', 'Right ▶', 'Sends !right: at the two doors it votes for the right door, against Dravaxis it fights the right head, against Harrowjack it runs to the right half, anywhere else your hero steps right', ACTS.right));

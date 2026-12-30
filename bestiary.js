@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 const B = window.CHAT_RAID_BESTIARY, A = window.ChatRaidArt || {};
-const CFG = Object.assign({ raid0Ilvl: 150, raid0Min: 8, raid0Max: 12, raid1Ilvl: 300, raid1Min: 8, raid1Max: 14, raidIlvl: 400, raidHeroes: 10, raid2Ilvl: 450, raid2Min: 10, raid2Max: 15, raid3Ilvl: 1000, raid3Min: 10, raid3Max: 15, theme: 'tavern', font: 'classic' }, window.CHAT_RAID_PANEL || {});
+const CFG = Object.assign({ raid0Ilvl: 150, raid0Min: 4, raid0Max: 12, raid1Ilvl: 300, raid1Min: 4, raid1Max: 14, raidIlvl: 400, raidMin: 4, raidHeroes: 10, raid2Ilvl: 450, raid2Min: 4, raid2Max: 15, raid3Ilvl: 1000, raid3Min: 10, raid3Max: 15, theme: 'tavern', font: 'classic' }, window.CHAT_RAID_PANEL || {});
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const R = B.rules, DIFF = R.DIFF;
@@ -36,7 +36,7 @@ const TAG = { easy: 'Easy', medium: 'Medium', hard: 'Hard', mythic: 'Mythic', ra
 const RAIDS = {
   harrowfield: { name: 'Harrowfield Farm', trash: 'strawfolk', bosses: B.bosses.filter(b => b.starter).sort((p, q) => p.raid - q.raid), size: () => `${CFG.raid0Min}–${CFG.raid0Max} heroes`, ilvl: () => CFG.raid0Ilvl },
   manor: { name: 'Vintermoor Manor', trash: 'manorstaff', bosses: B.bosses.filter(b => b.r1).sort((p, q) => p.raid - q.raid), size: () => `${CFG.raid1Min}–${CFG.raid1Max} heroes`, ilvl: () => CFG.raid1Ilvl },
-  wyrmhollow: { name: 'Wyrmhollow Keep', trash: 'scaleborn', bosses: B.bosses.filter(b => b.raid && !b.r3 && !b.r2 && !b.r1 && !b.starter).sort((p, q) => p.raid - q.raid), size: () => `${CFG.raidHeroes} heroes`, ilvl: () => CFG.raidIlvl },
+  wyrmhollow: { name: 'Wyrmhollow Keep', trash: 'scaleborn', bosses: B.bosses.filter(b => b.raid && !b.r3 && !b.r2 && !b.r1 && !b.starter).sort((p, q) => p.raid - q.raid), size: () => `${CFG.raidMin}–${CFG.raidHeroes} heroes`, ilvl: () => CFG.raidIlvl },
   cathedral: { name: 'The Cathedral of Vaelmont', trash: 'hollowchoir', bosses: B.bosses.filter(b => b.r2).sort((p, q) => p.raid - q.raid), size: () => `${CFG.raid2Min}–${CFG.raid2Max} heroes`, ilvl: () => CFG.raid2Ilvl },
   legends: { name: 'The Hall of Legends', trash: 'echoes', bosses: B.bosses.filter(b => b.r3).sort((p, q) => p.raid - q.raid), size: () => `${CFG.raid3Min}–${CFG.raid3Max} heroes`, ilvl: () => CFG.raid3Ilvl } };
 const raidOf = b => (b.starter ? RAIDS.harrowfield : b.r1 ? RAIDS.manor : b.r2 ? RAIDS.cathedral : b.r3 ? RAIDS.legends : RAIDS.wyrmhollow);
@@ -250,6 +250,7 @@ function lootBoss(box, e) {
       para(box, 'In a random room its Legendary and Mythic items often burn with its element.');
     } else para(box, `Legendary and Mythic items often burn with its element, ${EL[e.element][1].toLowerCase()}.`);
   }
+  if (e.group === 'raid' && !e.r3) para(box, 'A raid of fewer than 8 heroes gets fewer items, but every class can roll for each: only its rarity shows, and it is made for whoever wins.');
   if (e.own) ownLoot(box, e);
   if (e.group === 'raid' && e.last && !e.starter && !e.r1) raidSets(box);
   elemBoss(box, e);
