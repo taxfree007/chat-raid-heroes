@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 const B = window.CHAT_RAID_BESTIARY, A = window.ChatRaidArt || {};
-const CFG = Object.assign({ raid0Ilvl: 150, raid0Min: 4, raid0Max: 12, raid1Ilvl: 300, raid1Min: 4, raid1Max: 14, raidIlvl: 400, raidMin: 4, raidHeroes: 10, raid2Ilvl: 450, raid2Min: 4, raid2Max: 15, raid3Ilvl: 1000, raid3Min: 10, raid3Max: 15, theme: 'tavern', font: 'classic' }, window.CHAT_RAID_PANEL || {});
+const CFG = Object.assign({ raid0Ilvl: 150, raid0Min: 4, raid0Max: 12, raid1Ilvl: 300, raid1Min: 4, raid1Max: 14, raidIlvl: 400, raidMin: 4, raidHeroes: 10, raid2Ilvl: 450, raid2Min: 4, raid2Max: 15, raid3Ilvl: 1000, raid3Min: 4, raid3Max: 15, theme: 'tavern', font: 'classic' }, window.CHAT_RAID_PANEL || {});
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const R = B.rules, DIFF = R.DIFF;
@@ -250,7 +250,7 @@ function lootBoss(box, e) {
       para(box, 'In a random room its Legendary and Mythic items often burn with its element.');
     } else para(box, `Legendary and Mythic items often burn with its element, ${EL[e.element][1].toLowerCase()}.`);
   }
-  if (e.group === 'raid' && !e.r3) para(box, 'A raid of fewer than 8 heroes gets fewer items, but every class can roll for each: only its rarity shows, and it is made for whoever wins.');
+  if (e.group === 'raid') para(box, 'A raid of fewer than 8 heroes gets fewer items, but every class can roll for each: only its rarity shows, and it is made for whoever wins.');
   if (e.own) ownLoot(box, e);
   if (e.group === 'raid' && e.last && !e.starter && !e.r1) raidSets(box);
   elemBoss(box, e);

@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 const A = window.ChatRaidArt;
-const CFG = Object.assign({ raid0Ilvl: 150, raid0Min: 4, raid0Max: 12, raid1Ilvl: 300, raid1Min: 4, raid1Max: 14, raidIlvl: 400, raidMin: 4, raidHeroes: 10, raid2Ilvl: 450, raid2Min: 4, raid2Max: 15, raid3Ilvl: 1000, raid3Min: 10, raid3Max: 15, title: 'Chat Raid', repo: '', branch: 'chat-raid-data', file: 'characters-season1.json', dataUrl: '', channel: '', twitchClientId: '', season: 'Season 1', theme: 'tavern', font: 'classic', themePicker: true, layout: null }, window.CHAT_RAID_PANEL || {});
+const CFG = Object.assign({ raid0Ilvl: 150, raid0Min: 4, raid0Max: 12, raid1Ilvl: 300, raid1Min: 4, raid1Max: 14, raidIlvl: 400, raidMin: 4, raidHeroes: 10, raid2Ilvl: 450, raid2Min: 4, raid2Max: 15, raid3Ilvl: 1000, raid3Min: 4, raid3Max: 15, title: 'Chat Raid', repo: '', branch: 'chat-raid-data', file: 'characters-season1.json', dataUrl: '', channel: '', twitchClientId: '', season: 'Season 1', theme: 'tavern', font: 'classic', themePicker: true, layout: null }, window.CHAT_RAID_PANEL || {});
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const fmt = n => Math.round(n).toLocaleString('en-US');
