@@ -2183,7 +2183,7 @@ function drawPlay() {
   const rNeed = raidNeed(), ready = il >= rNeed;
   const r1Need = Math.max(0, Number(CFG.raidIlvl) || 0), r2Need = Math.max(0, Number(CFG.raid2Ilvl) || 0);
   add('raid', btn(ready ? '' : 'short', 'Raid', `Sends !raid: sign up for a raid while its sign-up is open. Harrowfield Farm takes ${CFG.raid0Min} to ${CFG.raid0Max} heroes of item level ${Number(CFG.raid0Ilvl) || 0} or more, Vintermoor Manor ${CFG.raid1Min} to ${CFG.raid1Max} of ${Number(CFG.raid1Ilvl) || 0} or more, Wyrmhollow Keep ${CFG.raidHeroes} of ${r1Need} or more, `
-    + `the Cathedral of Vaelmont 10 to ${CFG.raid2Max} of ${r2Need} or more; yours is ${il}` + (ready ? '.' : ', so it cannot join yet.') + ' (For a mod it opens the sign-up.)', ACTS.raid));
+    + `the Cathedral of Vaelmont 10 to ${CFG.raid2Max} of ${r2Need} or more; yours is ${il}` + (ready ? '.' : ', so it cannot join yet.'), ACTS.raid));
   add('jump', btn('', 'Jump', 'Sends !jump: leap when a jump room in a dungeon calls for it, or when the ground breaks in the raid', ACTS.jump));
   add('left', btn('', '◀ Left', 'Sends !left: at the two doors it votes for the left door, against Dravaxis it fights the left head, against Harrowjack it runs to the left half, anywhere else your hero steps left', ACTS.left));
   add('right', btn('', 'Right ▶', 'Sends !right: at the two doors it votes for the right door, against Dravaxis it fights the right head, against Harrowjack it runs to the right half, anywhere else your hero steps right', ACTS.right));
